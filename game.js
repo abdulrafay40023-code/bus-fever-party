@@ -417,6 +417,9 @@
     }
 
     playButtonClick() {
+      const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (this._lastBtnClickMs && nowMs - this._lastBtnClickMs < 95) return;
+      this._lastBtnClickMs = nowMs;
       this.playTone(560, 'sine', 0.06, 0.45, 760);
     }
 
@@ -2581,7 +2584,7 @@
           loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=83')";
         }
         // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops, active sessions & offline mode!)
-        const CLIENT_BUILD_TAG = 'bus-rush-party-v108';
+        const CLIENT_BUILD_TAG = 'bus-rush-party-v109';
         this._isServerOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
         this._detectedDeviceModel = '';
         if (typeof navigator !== 'undefined' && navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === 'function') {
@@ -3548,6 +3551,7 @@
     openModal(id) {
       const el = document.getElementById(id);
       if (!el) return;
+      el._openedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
       if (id === 'modal-win') {
         el.style.setProperty('display', 'flex', 'important');
       } else {
@@ -12293,7 +12297,7 @@
       window.addEventListener('mouseup', stopFastSpin, { passive: true });
       window.addEventListener('blur', stopFastSpin, { passive: true });
 
-      const bindTap = (id, fn, cooldownMs = 380) => {
+      const bindTap = (id, fn, cooldownMs = 240) => {
         const el = document.getElementById(id);
         if (!el) return;
         let lastFire = 0;
@@ -12310,8 +12314,6 @@
           try { sound.init(); } catch (err) {}
           fn(e);
         };
-        el.addEventListener('pointerdown', handler);
-        el.addEventListener('touchstart', handler, { passive: false });
         el.addEventListener('click', handler);
       };
 
@@ -12883,6 +12885,8 @@
         const mEl = document.getElementById(mId);
         if (mEl) {
           mEl.addEventListener('click', (e) => {
+            const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            if (nowMs - (mEl._openedAt || 0) < 320) return;
             if (e.target === mEl && !(mId === 'modal-spin' && this._isSpinning)) {
               if (mId === 'modal-profile') {
                 const inp = document.getElementById('profile-name-input');
@@ -13027,9 +13031,12 @@
       bindTap('toggle-sfx', () => {
         sound.sfxEnabled = !sound.sfxEnabled;
         this.profile.sfx = sound.sfxEnabled;
+        if (sound.sfxEnabled) {
+          try { sound.playButtonClick(); } catch (err) {}
+        }
         this.syncSettingsButtons();
-        this.saveGameProgress(false);
-      }, 200);
+        this.saveGameProgress(false, true);
+      }, 120);
       bindTap('toggle-music', () => {
         sound.musicEnabled = !sound.musicEnabled;
         this.profile.music = sound.musicEnabled;
@@ -13038,17 +13045,19 @@
           else sound.startMusic();
         } else {
           sound.stopMusic();
+          const la = document.getElementById('loading-live-audio');
+          if (la) { try { la.pause(); la.muted = true; } catch (e) {} }
         }
         this.syncSettingsButtons();
-        this.saveGameProgress(false);
-      }, 200);
+        this.saveGameProgress(false, true);
+      }, 120);
       bindTap('toggle-vibe', () => {
         sound.vibeEnabled = !sound.vibeEnabled;
         this.profile.vibe = sound.vibeEnabled;
         if (sound.vibeEnabled) sound.vibrate(25);
         this.syncSettingsButtons();
-        this.saveGameProgress(false);
-      }, 200);
+        this.saveGameProgress(false, true);
+      }, 120);
 
       window.addEventListener('pointerdown', () => {
         sound.init();
