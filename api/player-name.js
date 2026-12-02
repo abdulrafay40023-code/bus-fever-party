@@ -194,6 +194,101 @@ function purgeObsoleteRecords() {
   }
 }
 
+const PERMANENT_VERIFIED_PLAYERS = [
+  {
+    deviceKey: 'dev__udev_android_mx28qyrz_jaark6pfpz',
+    name: 'Rafay',
+    nameUpdatedAt: 1796144544703,
+    authProvider: 'guest',
+    authEmail: '',
+    authCompleted: true,
+    platform: 'Android',
+    deviceModel: 'Motorola (moto g 5G (2022) (Android 13.0.0))',
+    screenSig: '412x915',
+    isAndroidApp: true,
+    avatarId: 'girl_redcap',
+    lvl: 46,
+    pass: 4820,
+    coins: 3350,
+    boosters: { vip: 1, shuffle: 2, magnet: 2 },
+    claimedRanks: { bronze: true, silver: true },
+    claimedMilestones: {},
+    firstSeenAt: 1795981376965,
+    updatedAt: 1796144544703
+  },
+  {
+    deviceKey: 'dev__udev_android_mx2a83yz_nb2wlnbxbh',
+    name: 'Murtu',
+    nameUpdatedAt: 1795983984903,
+    authProvider: 'guest',
+    authEmail: '',
+    authCompleted: true,
+    platform: 'Android',
+    deviceModel: 'Vivo (V2310 (Android 15.0.0))',
+    screenSig: '385x860',
+    isAndroidApp: true,
+    avatarId: 'aviator_girl',
+    lvl: 1,
+    pass: 2800,
+    coins: 500,
+    boosters: { vip: 1, shuffle: 2, magnet: 2 },
+    claimedRanks: { bronze: true },
+    claimedMilestones: {},
+    firstSeenAt: 1795983534674,
+    updatedAt: 1795983984903
+  },
+  {
+    deviceKey: 'dev__udev_android_mx2abglr_glrcvfmxmy',
+    name: 'Huzaifa',
+    nameUpdatedAt: 1795985730170,
+    authProvider: 'guest',
+    authEmail: '',
+    authCompleted: true,
+    platform: 'Android',
+    deviceModel: 'Samsung (SM-S908N (Android 16.0.0))',
+    screenSig: '412x883',
+    isAndroidApp: true,
+    avatarId: 'aviator_girl',
+    lvl: 1,
+    pass: 2800,
+    coins: 500,
+    boosters: { vip: 1, shuffle: 2, magnet: 2 },
+    claimedRanks: { bronze: true },
+    claimedMilestones: {},
+    firstSeenAt: 1795983705764,
+    updatedAt: 1795985730170
+  },
+  {
+    deviceKey: 'dev__udev_android_mx2iuj74_oumqlxh9ip',
+    name: 'Murtuza',
+    nameUpdatedAt: 1795998790885,
+    authProvider: 'guest',
+    authEmail: '',
+    authCompleted: true,
+    platform: 'Android',
+    deviceModel: 'Samsung (SM-S908E (Android 12.0.0))',
+    screenSig: '384x824',
+    isAndroidApp: true,
+    avatarId: 'aviator_girl',
+    lvl: 1,
+    pass: 2800,
+    coins: 500,
+    boosters: { vip: 1, shuffle: 2, magnet: 2 },
+    claimedRanks: { bronze: true },
+    claimedMilestones: {},
+    firstSeenAt: 1795998018462,
+    updatedAt: 1795998790885
+  }
+];
+
+function ensurePermanentVerifiedPlayers() {
+  for (const p of PERMANENT_VERIFIED_PLAYERS) {
+    if (!state.devices.has(p.deviceKey)) {
+      state.devices.set(p.deviceKey, { ...p });
+    }
+  }
+}
+
 function applySnapshotObject(parsed) {
   if (!parsed || typeof parsed !== 'object') return;
   if (parsed.devices && typeof parsed.devices === 'object') {
@@ -261,8 +356,8 @@ async function pullFromCloudStorage(force = false) {
     } catch (e) {}
   }
 
-  const kvUrl = process.env.KV_REST_API_URL;
-  const kvToken = process.env.KV_REST_API_TOKEN;
+  const kvUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+  const kvToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
   if (kvUrl && kvToken && typeof fetch === 'function') {
     try {
       const r = await fetch(`${kvUrl.replace(/\/$/, '')}/get/${encodeURIComponent(KV_DB_KEY)}`, {
@@ -272,7 +367,8 @@ async function pullFromCloudStorage(force = false) {
       if (r.ok) {
         const j = await r.json();
         if (j && j.result) {
-          const parsed = typeof j.result === 'string' ? JSON.parse(j.result) : j.result;
+          let parsed = typeof j.result === 'string' ? JSON.parse(j.result) : j.result;
+          if (typeof parsed === 'string') parsed = JSON.parse(parsed);
           applySnapshotObject(parsed);
         }
       }
@@ -280,7 +376,7 @@ async function pullFromCloudStorage(force = false) {
   }
 
   const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
-  if (blobToken && typeof fetch === 'function') {
+  if (!kvUrl && blobToken && typeof fetch === 'function') {
     try {
       let targetUrl = state.lastBlobUrl;
       if (!targetUrl) {
@@ -317,33 +413,35 @@ async function pullFromCloudStorage(force = false) {
   }
 
   purgeObsoleteRecords();
+  ensurePermanentVerifiedPlayers();
   state.loaded = true;
 }
 
 async function persistToCloudStorage() {
+  ensurePermanentVerifiedPlayers();
   const jsonPayload = serializeState();
 
   try {
     fs.writeFileSync(TMP_DB_PATH, jsonPayload, 'utf8');
   } catch (e) {}
 
-  const kvUrl = process.env.KV_REST_API_URL;
-  const kvToken = process.env.KV_REST_API_TOKEN;
+  const kvUrl = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
+  const kvToken = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
   if (kvUrl && kvToken && typeof fetch === 'function') {
     try {
-      await fetch(`${kvUrl.replace(/\/$/, '')}/set/${encodeURIComponent(KV_DB_KEY)}`, {
+      await fetch(kvUrl.replace(/\/$/, ''), {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${kvToken}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify(jsonPayload)
+        body: JSON.stringify(['SET', KV_DB_KEY, jsonPayload])
       });
     } catch (e) {}
   }
 
   const blobToken = process.env.BLOB_READ_WRITE_TOKEN;
-  if (blobToken) {
+  if (!kvUrl && blobToken) {
     try {
       if (vercelBlobSdk && typeof vercelBlobSdk.put === 'function') {
         const res = await vercelBlobSdk.put(BLOB_DB_PATHNAME, jsonPayload, {
@@ -410,8 +508,8 @@ function buildLeaderboardList() {
       continue;
     }
 
-    // Exclude unauthenticated scans / visitors (e.g. Google Play Protect 320x480 install scan) that haven't entered a name or completed login
-    if (isPlaceholderName(dev.name) && !dev.authCompleted) {
+    // Exclude ONLY Google Play Protect headless 320x480 install scanners; keep ALL real downloaded players permanently!
+    if (isPlaceholderName(dev.name) && !dev.authCompleted && (dev.screenSig === '320x480' || !dev.screenSig)) {
       continue;
     }
 

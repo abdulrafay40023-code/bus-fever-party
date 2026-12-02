@@ -6463,3 +6463,23 @@ body, #app-wrapper, #game-container {
   0%, 100% { transform: scale(1); }
   45% { transform: scale(1.09); }
 }
+
+/* =========================================================================
+   LEVEL 5000 FINAL BOSS: FIERY DRAGON BANNER TITLE
+   ========================================================================= */
+.level-title.boss-5000 {
+  background: linear-gradient(180deg, #7f1d1d 0%, #2a0808 100%);
+  border: 2.5px solid #ff7b00;
+  border-radius: 14px;
+  padding: 5px 12px;
+  color: #fef08a;
+  font-size: 17.5px;
+  line-height: 1.1;
+  white-space: nowrap;
+  letter-spacing: 0.3px;
+  box-shadow:
+    0 0 18px rgba(255, 85, 0, 0.85),
+    inset 0 0 10px rgba(255, 174, 0, 0.45),
+    0 4px 12px rgba(0, 0, 0, 0.7);
+  text-shadow: 0 2px 6px rgba(220, 38, 38, 0.9), 0 0 10px rgba(250, 204, 21, 0.65);
+}

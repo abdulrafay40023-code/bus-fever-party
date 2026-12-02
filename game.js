@@ -707,7 +707,96 @@
       if (clampedLvl === 1) {
         return this.buildLevel1();
       }
+      if (clampedLvl === 5000) {
+        return this.buildLevel5000VolcanicBoss();
+      }
       return this.buildProgressiveHardLevel(clampedLvl);
+    }
+
+    static buildLevel5000VolcanicBoss() {
+      // LEVEL 5000 FINAL BOSS: Volcanic Dragon Fortress — Extreme Interlocking Maze Around 4 Glowing Lava Pit Cages!
+      // 49 tightly interlocked heavy buses & cars across ALL 9 colors (~1,360+ passengers), zero overlap with the 4 Lava Pits at (±2.35, 3.05) & (±2.35, 7.85)!
+      const layout = [
+        // Row 1 (Top Fortress Wall, z = 0.72)
+        { x: -4.85, z: 0.72, dir: 'RIGHT', type: 'bus', cap: 40 },
+        { x: -3.20, z: 0.72, dir: 'LEFT',  type: 'bus', cap: 24 },
+        { x: -1.55, z: 0.72, dir: 'RIGHT', type: 'bus', cap: 40 },
+        { x:  0.00, z: 0.72, dir: 'DOWN',  type: 'car', cap: 16 },
+        { x:  1.55, z: 0.72, dir: 'LEFT',  type: 'bus', cap: 40 },
+        { x:  3.20, z: 0.72, dir: 'RIGHT', type: 'bus', cap: 24 },
+        { x:  4.85, z: 0.72, dir: 'LEFT',  type: 'bus', cap: 40 },
+
+        // Row 2 (Upper Lava Pit Perimeter, z = 2.12)
+        { x: -5.30, z: 2.12, dir: 'DOWN',  type: 'car', cap: 16 },
+        { x: -4.15, z: 2.12, dir: 'UP',    type: 'car', cap: 16 },
+        { x: -0.98, z: 2.12, dir: 'DOWN',  type: 'car', cap: 16 },
+        { x:  0.98, z: 2.12, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  4.15, z: 2.12, dir: 'DOWN',  type: 'car', cap: 16 },
+        { x:  5.30, z: 2.12, dir: 'UP',    type: 'car', cap: 16 },
+
+        // Row 3 (Flanking Top 2 Lava Pits & Center Spine, z = 3.62)
+        { x: -5.35, z: 3.62, dir: 'UP',    type: 'car', cap: 16 },
+        { x: -4.18, z: 3.62, dir: 'RIGHT', type: 'bus', cap: 24 },
+        { x: -0.98, z: 3.62, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  0.00, z: 3.62, dir: 'DOWN',  type: 'bus', cap: 40 },
+        { x:  0.98, z: 3.62, dir: 'DOWN',  type: 'car', cap: 16 },
+        { x:  4.18, z: 3.62, dir: 'LEFT',  type: 'bus', cap: 24 },
+        { x:  5.35, z: 3.62, dir: 'DOWN',  type: 'car', cap: 16 },
+
+        // Row 4 (Central Obsidian Cross-Bridge Between Upper & Lower Lava Pits, z = 5.45)
+        { x: -5.25, z: 5.45, dir: 'RIGHT', type: 'car', cap: 16 },
+        { x: -3.85, z: 5.45, dir: 'LEFT',  type: 'bus', cap: 40 },
+        { x: -2.35, z: 5.45, dir: 'RIGHT', type: 'bus', cap: 40 },
+        { x: -0.98, z: 5.45, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  0.00, z: 5.45, dir: 'UP',    type: 'bus', cap: 40 },
+        { x:  0.98, z: 5.45, dir: 'DOWN',  type: 'car', cap: 16 },
+        { x:  2.35, z: 5.45, dir: 'LEFT',  type: 'bus', cap: 40 },
+        { x:  3.85, z: 5.45, dir: 'RIGHT', type: 'bus', cap: 40 },
+        { x:  5.25, z: 5.45, dir: 'LEFT',  type: 'car', cap: 16 },
+
+        // Row 5 (Flanking Bottom 2 Lava Pits & Center Spine, z = 7.25)
+        { x: -5.35, z: 7.25, dir: 'DOWN',  type: 'car', cap: 16 },
+        { x: -4.15, z: 7.25, dir: 'LEFT',  type: 'bus', cap: 24 },
+        { x: -0.98, z: 7.25, dir: 'DOWN',  type: 'car', cap: 16 },
+        { x:  0.00, z: 7.25, dir: 'UP',    type: 'bus', cap: 40 },
+        { x:  0.98, z: 7.25, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  4.15, z: 7.25, dir: 'RIGHT', type: 'bus', cap: 24 },
+        { x:  5.35, z: 7.25, dir: 'UP',    type: 'car', cap: 16 },
+
+        // Row 6 (Lower Lava Pit Perimeter, z = 8.75)
+        { x: -5.20, z: 8.75, dir: 'UP',    type: 'bus', cap: 40 },
+        { x: -4.05, z: 8.75, dir: 'DOWN',  type: 'car', cap: 16 },
+        { x: -0.95, z: 8.75, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  0.95, z: 8.75, dir: 'DOWN',  type: 'car', cap: 16 },
+        { x:  4.05, z: 8.75, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  5.20, z: 8.75, dir: 'DOWN',  type: 'bus', cap: 40 },
+
+        // Row 7 (Bottom Fortress Wall, z = 10.22)
+        { x: -4.85, z: 10.22, dir: 'LEFT',  type: 'bus', cap: 40 },
+        { x: -3.20, z: 10.22, dir: 'RIGHT', type: 'bus', cap: 24 },
+        { x: -1.55, z: 10.22, dir: 'LEFT',  type: 'bus', cap: 40 },
+        { x:  0.00, z: 10.22, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  1.55, z: 10.22, dir: 'RIGHT', type: 'bus', cap: 40 },
+        { x:  3.20, z: 10.22, dir: 'LEFT',  type: 'bus', cap: 24 },
+        { x:  4.85, z: 10.22, dir: 'RIGHT', type: 'bus', cap: 40 }
+      ];
+
+      const bossColors = ['pink', 'red', 'yellow', 'green', 'blue', 'purple', 'orange', 'cyan', 'brown'];
+      const vehicles = layout.map((s, idx) => ({
+        id: `lvl5000_boss_${idx}`,
+        x: s.x,
+        z: s.z,
+        dir: s.dir,
+        type: s.type,
+        subType: s.type === 'bus' ? 'bus' : (idx % 3 === 0 ? 'van' : 'car'),
+        color: bossColors[(idx * 5 + Math.floor(idx / 3)) % bossColors.length],
+        cap: s.cap,
+        tilt: 0,
+        scale: s.type === 'bus' ? 0.56 : 0.69
+      }));
+
+      this.enforceCleanVehicleSpacing(vehicles, 0.05);
+      return this.finalizeWithRevolvingFeederQueues(5000, vehicles);
     }
 
     static buildLevel1() {
@@ -2584,7 +2673,7 @@
           loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=83')";
         }
         // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops, active sessions & offline mode!)
-        const CLIENT_BUILD_TAG = 'bus-rush-party-v110';
+        const CLIENT_BUILD_TAG = 'bus-rush-party-v111';
         this._isServerOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
         this._detectedDeviceModel = '';
         if (typeof navigator !== 'undefined' && navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === 'function') {
@@ -6141,6 +6230,22 @@
 
     getEnvironmentThemeForLevel(levelNum = 1) {
       const lvl = Math.max(1, levelNum || 1);
+      if (lvl === 5000) {
+        return {
+          id: 'volcanic_dragon_boss_5000',
+          name: 'Volcanic Dragon Fortress',
+          worldEra: 4,
+          farGrassHex: 0x160707,
+          farLotHex: 0x180a08,
+          grassStops: ['#160606', '#2b0d09', '#190807'],
+          lotStops: ['#322b33', '#272129', '#1d181f'],
+          roadStops: ['#2b2a34', '#22212a', '#191820'],
+          curbTop: '#ff7b00',
+          curbSide: '#7f1d1d',
+          dappleRgba: 'rgba(255, 85, 0, 0.34)',
+          archType: 'volcanic_dragon_5000'
+        };
+      }
       const worldEra = LevelGenerator.getWorldEraForLevel(lvl);
       const archetype = LevelGenerator.getArchetypeForLevel(lvl);
 
@@ -6563,7 +6668,117 @@
           ctx.restore();
         };
 
-        if (theme.worldEra === 3 && archetype === 5) {
+        if (theme.id === 'volcanic_dragon_boss_5000') {
+          // LEVEL 5000 VOLCANIC DRAGON FORTRESS: Molten Lava Seas, Obsidian Cliffs, Stone Fortress Walls & 4 Glowing Lava Pit Cages!
+          ctx.save();
+          // 1. Upper Volcanic Molten Lava Rivers on Left & Right Cliffs + Magma Glow around Citadel!
+          const drawLavaRiver = (pts, wPx) => {
+            ctx.save();
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.strokeStyle = '#991b1b';
+            ctx.lineWidth = wPx + 16;
+            ctx.beginPath();
+            pts.forEach(([x, z], idx) => (idx === 0 ? ctx.moveTo(px(x), py(z)) : ctx.lineTo(px(x), py(z))));
+            ctx.stroke();
+            ctx.strokeStyle = '#ff4500';
+            ctx.lineWidth = wPx + 6;
+            ctx.stroke();
+            ctx.strokeStyle = '#ffae00';
+            ctx.lineWidth = Math.max(4, wPx - 8);
+            ctx.stroke();
+            ctx.strokeStyle = '#fef08a';
+            ctx.lineWidth = Math.max(2, wPx * 0.35);
+            ctx.stroke();
+            ctx.restore();
+          };
+          drawLavaRiver([[-11.5, -13.5], [-8.2, -11.2], [-6.8, -8.5], [-8.6, -5.8], [-11.5, -3.5]], 34);
+          drawLavaRiver([[11.5, -13.5], [8.2, -11.2], [6.8, -8.5], [8.6, -5.8], [11.5, -3.5]], 34);
+          drawLavaRiver([[-7.5, -14.2], [-3.2, -13.2], [0, -13.9], [3.2, -13.2], [7.5, -14.2]], 22);
+
+          // Glowing Lava Sea peeking outside the Lower Fortress Stone Walls!
+          const lavaLeft = ctx.createLinearGradient(px(-10.5), 0, px(-6.1), 0);
+          lavaLeft.addColorStop(0, '#ff3b00');
+          lavaLeft.addColorStop(0.55, '#ff8800');
+          lavaLeft.addColorStop(1, '#26181c');
+          ctx.fillStyle = lavaLeft;
+          ctx.fillRect(0, curbY, px(-6.1), ch - curbY);
+
+          const lavaRight = ctx.createLinearGradient(px(6.1), 0, px(10.5), 0);
+          lavaRight.addColorStop(0, '#26181c');
+          lavaRight.addColorStop(0.45, '#ff8800');
+          lavaRight.addColorStop(1, '#ff3b00');
+          ctx.fillStyle = lavaRight;
+          ctx.fillRect(px(6.1), curbY, cw - px(6.1), ch - curbY);
+
+          const lavaBot = ctx.createLinearGradient(0, py(11.0), 0, py(14.5));
+          lavaBot.addColorStop(0, '#26181c');
+          lavaBot.addColorStop(0.55, '#ff5500');
+          lavaBot.addColorStop(1, '#ffaa00');
+          ctx.fillStyle = lavaBot;
+          ctx.fillRect(0, py(11.0), cw, ch - py(11.0));
+
+          // Stone Fortress Courtyard Battlement Border (Left, Right, Bottom)
+          ctx.fillStyle = '#3f3842';
+          ctx.strokeStyle = '#18141c';
+          ctx.lineWidth = 4;
+          ctx.fillRect(px(-6.45), py(-0.55), 0.55 * S, 11.95 * S);
+          ctx.strokeRect(px(-6.45), py(-0.55), 0.55 * S, 11.95 * S);
+          ctx.fillRect(px(5.90), py(-0.55), 0.55 * S, 11.95 * S);
+          ctx.strokeRect(px(5.90), py(-0.55), 0.55 * S, 11.95 * S);
+          ctx.fillRect(px(-6.45), py(10.95), 12.90 * S, 0.55 * S);
+          ctx.strokeRect(px(-6.45), py(10.95), 12.90 * S, 0.55 * S);
+
+          // 4 Symmetrical Sunken Glowing Lava Pit Cages with Iron Grates!
+          const lavaPits = [
+            [-2.35, 3.05],
+            [2.35, 3.05],
+            [-2.35, 7.85],
+            [2.35, 7.85]
+          ];
+          lavaPits.forEach(([lx, lz]) => {
+            const halfW = 0.92 * S;
+            const halfH = 0.88 * S;
+            const cx = px(lx);
+            const cy = py(lz);
+
+            // Outer dark fortress stone border
+            ctx.fillStyle = '#4a3f4a';
+            ctx.fillRect(cx - halfW - 9, cy - halfH - 9, (halfW + 9) * 2, (halfH + 9) * 2);
+            ctx.strokeStyle = '#1c151d';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(cx - halfW - 9, cy - halfH - 9, (halfW + 9) * 2, (halfH + 9) * 2);
+
+            // Blazing molten magma pit center
+            const pitGrad = ctx.createRadialGradient(cx, cy, 4, cx, cy, halfW * 1.15);
+            pitGrad.addColorStop(0, '#fff499');
+            pitGrad.addColorStop(0.42, '#ff8800');
+            pitGrad.addColorStop(0.78, '#dc2626');
+            pitGrad.addColorStop(1, '#450a0a');
+            ctx.fillStyle = pitGrad;
+            ctx.fillRect(cx - halfW, cy - halfH, halfW * 2, halfH * 2);
+
+            // Iron prison grate crisscrossing over lava
+            ctx.strokeStyle = 'rgba(24, 18, 22, 0.82)';
+            ctx.lineWidth = 2.6;
+            for (let g = -2; g <= 2; g++) {
+              ctx.beginPath();
+              ctx.moveTo(cx + g * (halfW * 0.38), cy - halfH);
+              ctx.lineTo(cx + g * (halfW * 0.38), cy + halfH);
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.moveTo(cx - halfW, cy + g * (halfH * 0.38));
+              ctx.lineTo(cx + halfW, cy + g * (halfH * 0.38));
+              ctx.stroke();
+            }
+
+            // Inner glowing lava rim highlight
+            ctx.strokeStyle = '#ff9900';
+            ctx.lineWidth = 2.2;
+            ctx.strokeRect(cx - halfW, cy - halfH, halfW * 2, halfH * 2);
+          });
+          ctx.restore();
+        } else if (theme.worldEra === 3 && archetype === 5) {
           // Image 7: Square Stone Central Courtyard with Flowerbeds & Circular Turquoise Fountain!
           ctx.save();
           ctx.fillStyle = '#e2e8f0';
@@ -6785,6 +7000,10 @@
       this._currentArchIdx = archIdx;
 
       // 1. Roadside 3D Glass Bus Stop Shelters & Park Benches on Left & Right Aprons (x = ±5.55, z = -5.85)
+      if (archType === 'volcanic_dragon_5000') {
+        this.addVolcanicDragonFortress3D();
+        return;
+      }
       this.addBusStopShelter3D(-5.58, -5.82, -1, lvl);
       this.addBusStopShelter3D(5.58, -5.82, 1, lvl);
 
@@ -6924,6 +7143,141 @@
 
       // 3. Mount the Pixar 3D Architectural Landmark Sprite DEAD-CENTER inside the Center Grass Island!
       this.syncLevelArchitecturePropsOverlay();
+    }
+
+    addVolcanicDragonFortress3D() {
+      const oldCenterSprite = document.getElementById('lvl-arch-center');
+      if (oldCenterSprite) oldCenterSprite.remove();
+      const obsidianMat = new THREE.MeshStandardMaterial({ color: 0x26212c, roughness: 0.72, metalness: 0.28 });
+      const darkStoneMat = new THREE.MeshStandardMaterial({ color: 0x3b313f, roughness: 0.78, metalness: 0.18 });
+      const ironMat = new THREE.MeshStandardMaterial({ color: 0x18141c, roughness: 0.45, metalness: 0.75 });
+      const lavaGlowMat = new THREE.MeshBasicMaterial({ color: 0xff5500 });
+      const fireCoreMat = new THREE.MeshBasicMaterial({ color: 0xffe066 });
+      const rubyMat = new THREE.MeshStandardMaterial({ color: 0xff1e42, emissive: 0xdc2626, emissiveIntensity: 0.85, roughness: 0.15, metalness: 0.2 });
+
+      // 1. Central Glowing Ruby Fire Crystal Citadel on the Oval Center Island (0, 0, -9.25)
+      const citadel = new THREE.Group();
+      const base1 = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.75, 0.35, 8), darkStoneMat);
+      base1.position.y = 0.18;
+      const base2 = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.20, 0.40, 8), obsidianMat);
+      base2.position.y = 0.55;
+      const lavaRing = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.08, 8, 20), lavaGlowMat);
+      lavaRing.rotation.x = Math.PI / 2;
+      lavaRing.position.y = 0.40;
+      const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 0), rubyMat);
+      crystal.scale.set(0.88, 1.55, 0.88);
+      crystal.position.y = 1.65;
+      const crystalGlow = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), fireCoreMat);
+      crystalGlow.scale.set(0.75, 1.25, 0.75);
+      crystalGlow.position.y = 1.60;
+      citadel.add(base1, base2, lavaRing, crystal, crystalGlow);
+      // 4 Mini Citadel Spire Braziers
+      [[-1.05, -0.55], [1.05, -0.55], [-1.05, 0.55], [1.05, 0.55]].forEach(([bx, bz]) => {
+        const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.75, 6), obsidianMat);
+        pillar.position.set(bx, 0.42, bz);
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 6), fireCoreMat);
+        flame.position.set(bx, 0.96, bz);
+        citadel.add(pillar, flame);
+      });
+      citadel.position.set(0, 0.04, -9.25);
+      this.envGroup.add(citadel);
+
+      // 2. Twin Sculpted 3D Lava-Breathing Dragon Heads on Left & Right Cliffs!
+      const buildDragonHead = (side) => {
+        const dg = new THREE.Group();
+        // Rocky Volcanic Perch
+        const cliff = new THREE.Mesh(new THREE.DodecahedronGeometry(1.25, 0), obsidianMat);
+        cliff.scale.set(1.1, 0.9, 1.35);
+        cliff.position.y = 0.55;
+        // Dragon Cranium & Ridged Snout
+        const head = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.78, 1.35), darkStoneMat);
+        head.position.set(0, 1.48, 0.15);
+        const snout = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.52, 1.15), obsidianMat);
+        snout.position.set(-side * 0.42, 1.32, 0.75);
+        snout.rotation.y = -side * 0.35;
+        // Sweeping Dragon Horns
+        for (const hSide of [-1, 1]) {
+          const horn = new THREE.Mesh(new THREE.ConeGeometry(0.16, 1.25, 6), ironMat);
+          horn.position.set(hSide * 0.46, 2.02, -0.35);
+          horn.rotation.x = -0.65;
+          horn.rotation.z = hSide * -0.28;
+          dg.add(horn);
+        }
+        // Glowing Fiery Eyes
+        const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), fireCoreMat);
+        eyeL.position.set(-side * 0.25 - 0.22, 1.56, 0.78);
+        const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), fireCoreMat);
+        eyeR.position.set(-side * 0.25 + 0.22, 1.56, 0.78);
+        // Pouring Molten Lava Stream from Dragon's Jaws!
+        const lavaPour = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, 1.35, 10), lavaGlowMat);
+        lavaPour.position.set(-side * 0.58, 0.68, 1.15);
+        const lavaCore = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.22, 1.35, 8), fireCoreMat);
+        lavaCore.position.set(-side * 0.58, 0.68, 1.18);
+        dg.add(cliff, head, snout, eyeL, eyeR, lavaPour, lavaCore);
+        dg.position.set(side * 6.55, 0.02, -10.55);
+        dg.rotation.y = -side * 0.48;
+        this.envGroup.add(dg);
+      };
+      buildDragonHead(-1);
+      buildDragonHead(1);
+
+      // 3. 6 Glowing Neon Fire Portals along the Upper Volcanic Ridge!
+      const portalCols = [0x38e8ff, 0xfacc15, 0xa855f7, 0x22c55e, 0xef4444, 0xec4899];
+      const portalXs = [-4.4, -2.65, -0.9, 0.9, 2.65, 4.4];
+      portalXs.forEach((pxVal, idx) => {
+        const pg = new THREE.Group();
+        const arch = new THREE.Mesh(
+          new THREE.TorusGeometry(0.54, 0.12, 8, 14, Math.PI),
+          new THREE.MeshBasicMaterial({ color: portalCols[idx] })
+        );
+        arch.position.y = 0.25;
+        const inner = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.90, 0.70),
+          new THREE.MeshBasicMaterial({ color: portalCols[idx], transparent: true, opacity: 0.35 })
+        );
+        inner.position.y = 0.40;
+        const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.65, 0.35), obsidianMat);
+        frameL.position.set(-0.56, 0.32, 0);
+        const frameR = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.65, 0.35), obsidianMat);
+        frameR.position.set(0.56, 0.32, 0);
+        pg.add(arch, inner, frameL, frameR);
+        pg.position.set(pxVal, 0.02, -13.15);
+        this.envGroup.add(pg);
+      });
+
+      // 4. 10 Sculpted 3D Flaming Stone Torches Lining the Fortress Courtyard Walls!
+      const addFireTorch = (tx, tz) => {
+        const tg = new THREE.Group();
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.30, 0.85, 6), darkStoneMat);
+        post.position.y = 0.42;
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.20, 0.20, 8), ironMat);
+        bowl.position.y = 0.90;
+        const fOuter = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.62, 7), lavaGlowMat);
+        fOuter.position.y = 1.28;
+        const fInner = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.44, 6), fireCoreMat);
+        fInner.position.y = 1.24;
+        tg.add(post, bowl, fOuter, fInner);
+        tg.position.set(tx, 0.02, tz);
+        this.envGroup.add(tg);
+      };
+      [
+        [-6.15, -0.35], [6.15, -0.35],
+        [-6.15, 3.60],  [6.15, 3.60],
+        [-6.15, 7.60],  [6.15, 7.60],
+        [-6.15, 11.15], [6.15, 11.15],
+        [-2.20, 11.18], [2.20, 11.18]
+      ].forEach(([tx, tz]) => addFireTorch(tx, tz));
+
+      // 5. Raised 3D Iron Corner Spikes Around All 4 Lava Pit Cages!
+      [[-2.35, 3.05], [2.35, 3.05], [-2.35, 7.85], [2.35, 7.85]].forEach(([lx, lz]) => {
+        for (const sx of [-0.96, 0.96]) {
+          for (const sz of [-0.92, 0.92]) {
+            const spike = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.42, 4), ironMat);
+            spike.position.set(lx + sx, 0.22, lz + sz);
+            this.envGroup.add(spike);
+          }
+        }
+      });
     }
 
     addCottageHouse3D(x, z) {
@@ -7311,6 +7665,11 @@
     syncLevelArchitecturePropsOverlay() {
       const layer = document.getElementById('go-awnings-layer');
       if (!layer) return;
+      if (this.levelNum === 5000) {
+        const oldCenter = document.getElementById('lvl-arch-center');
+        if (oldCenter) oldCenter.remove();
+        return;
+      }
 
       // Remove any old left/right upper lawn icons so the upper lawn stays clean
       ['lvl-arch-left', 'lvl-arch-right'].forEach((oldId) => {
@@ -11908,7 +12267,15 @@
 
     updateHUD() {
       const lvlEl = document.getElementById('level-title-text');
-      if (lvlEl) lvlEl.textContent = `Level ${this.levelNum}`;
+      if (lvlEl) {
+        if (this.levelNum === 5000) {
+          lvlEl.textContent = '🐉 Level 5000 🔥';
+          lvlEl.classList.add('boss-5000');
+        } else {
+          lvlEl.textContent = `Level ${this.levelNum}`;
+          lvlEl.classList.remove('boss-5000');
+        }
+      }
       this._lastShownTimerSec = -1;
       this.updateTimerDisplayOnly();
 

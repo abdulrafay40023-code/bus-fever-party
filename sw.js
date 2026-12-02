@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'bus-rush-party-v110';
+﻿const CACHE_NAME = 'bus-rush-party-v111';
 
 const OFFLINE_ASSETS = [
   '/',

@@ -292,6 +292,7 @@
       <button type="button" class="btn w2" data-world="101">🗽 World 2: Lv 101–500 (Cottage &amp; Harbor)</button>
       <button type="button" class="btn w3" data-world="501">🏮 World 3: Lv 501–1000 (Lighthouse, Pagoda &amp; Windmill)</button>
       <button type="button" class="btn w4" data-world="1001">💀 World 4: Lv 1001–1500+ (Horror, Dragon, Skull, Spider &amp; Mecha)</button>
+      <button type="button" class="btn" data-world="5000" style="background:linear-gradient(180deg,#dc2626,#7f1d1d);border-color:#fde047;color:#fef08a;">🔥 Lv 5000 Dragon Boss</button>
     </div>
   </div>
 
@@ -355,7 +356,8 @@
         18: 'Giant Skull',
         19: 'Royal Starburst',
         20: 'Tarantula Spider',
-        21: 'Giant Scorpion'
+        21: 'Giant Scorpion',
+        5000: 'Volcanic Dragon Fortress'
       };
 
       const WORLD_NAMES = {
@@ -376,6 +378,7 @@
 
       function getArchForLevel(lvl) {
         if (lvl === 1) return -1;
+        if (lvl === 5000) return 5000;
         const era = getWorldEra(lvl);
         let pool;
         if (era === 1) pool = [12, 1, 13, 14, 4, 15, 16, 17, 6, 19];
