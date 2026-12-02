@@ -17,9 +17,9 @@
     #app-wrapper { position: fixed; top: 0; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px); width: 100%; height: auto; background: #132238; overflow: hidden; }
   </style>
   <script>
-    window.BFP_HTML_VERSION = 'bus-rush-party-v106';
+    window.BFP_HTML_VERSION = 'bus-rush-party-v107';
   </script>
-  <link rel="stylesheet" href="styles.css?v=106" />
+  <link rel="stylesheet" href="styles.css?v=107" />
 </head>
 <body>
   <div id="app-wrapper">
@@ -61,7 +61,7 @@
         (function () {
           if ('serviceWorker' in navigator && /^https?:/i.test(window.location.protocol)) {
             window.addEventListener('load', function () {
-              navigator.serviceWorker.register('sw.js?v=106', { scope: '/' }).then(function (reg) {
+              navigator.serviceWorker.register('sw.js?v=107', { scope: '/' }).then(function (reg) {
                 if (navigator.onLine !== false && reg && typeof reg.update === 'function') {
                   reg.update().catch(function () {});
                 }
@@ -205,7 +205,7 @@
             </button>
             <button type="button" class="home-coin-pill img-3d-coin-pill" id="btn-home-coins" title="Coins & Shop">
               <img src="home_coin_pill_3d.png?v=36" alt="Coins" class="img-3d-fill" />
-              <span class="home-coin-val" id="home-coin-text">215</span>
+              <span class="home-coin-val" id="home-coin-text">500</span>
             </button>
           </div>
 
@@ -223,7 +223,7 @@
               <span class="coin-gold-badge">
                 <span class="coin-dollar">$</span>
               </span>
-              <span id="shop-coin-text">215</span>
+              <span id="shop-coin-text">500</span>
             </div>
             <div class="top-tab-banner-title">Shop</div>
           </div>
@@ -512,7 +512,7 @@
             <span class="coin-dollar">$</span>
             <span class="coin-plus-dot">+</span>
           </span>
-          <span id="flying-coin-hud-val">215</span>
+          <span id="flying-coin-hud-val">500</span>
         </div>
       </div>
 
@@ -563,7 +563,7 @@
           <div class="top-center-group">
             <div class="level-title" id="level-title-text">Level 1</div>
             <!-- Hidden legacy nodes kept in DOM so zero JS null errors ever occur -->
-            <span id="coin-count-text" style="display:none;">215</span>
+            <span id="coin-count-text" style="display:none;">500</span>
             <span id="level-timer-text" style="display:none;">01:30</span>
             <span id="passenger-left-text" style="display:none;">0</span>
             <span id="hud-player-name" style="display:none;">Player</span>
@@ -618,6 +618,23 @@
         </div>
       </div>
 
+      <!-- =================================================================
+           LEVEL 1 INTERACTIVE GUIDED TUTORIAL OVERLAY (Strict Click-Only!)
+           ================================================================= -->
+      <div id="level1-guide-overlay" style="display:none;" aria-live="polite">
+        <div id="l1g-blocker"></div>
+        <div id="l1g-spotlight">
+          <div class="l1g-ring-pulse"></div>
+        </div>
+        <button type="button" id="l1g-hit-btn" aria-label="Tap guided target"></button>
+        <div id="l1g-hand" aria-hidden="true">👆</div>
+        <div id="l1g-tooltip">
+          <div class="l1g-step-badge" id="l1g-step-badge">STEP 1/7</div>
+          <div class="l1g-title" id="l1g-title">Tap This Bus!</div>
+          <div class="l1g-desc" id="l1g-desc">Matches passenger color &amp; drives to a slot.</div>
+        </div>
+      </div>
+
       <!-- MODAL 0: "Having Fun?" Rating Popup -->
       <div class="modal-backdrop" id="modal-rate">
         <div class="rate-card">
@@ -650,7 +667,7 @@
             <span class="coin-dollar">$</span>
             <span class="coin-plus-dot">+</span>
           </span>
-          <span id="win-total-coins">215</span>
+          <span id="win-total-coins">500</span>
         </div>
 
         <div class="win-character-wrap">
@@ -681,7 +698,7 @@
             <span class="coin-dollar">$</span>
             <span class="coin-plus-dot">+</span>
           </span>
-          <span id="oos-coin-count">215</span>
+          <span id="oos-coin-count">500</span>
         </div>
 
         <div class="oos-stack-wrap" id="oos-stack-wrap">
@@ -796,7 +813,7 @@
           <span class="coin-gold-badge">
             <span class="coin-dollar">$</span>
           </span>
-          <span id="supplies-coin-count">215</span>
+          <span id="supplies-coin-count">500</span>
         </div>
 
         <div class="gas-pump-modal">
@@ -1032,7 +1049,7 @@
           <span class="coin-gold-badge">
             <span class="coin-dollar">$</span>
           </span>
-          <span id="spin-coin-count">215</span>
+          <span id="spin-coin-count">500</span>
         </div>
 
         <!-- Top-Right Orange X Close Button -->
@@ -1230,6 +1247,6 @@
   <!-- Local Bundled Three.js -->
   <script src="three.min.js"></script>
   <!-- Main Bus Rush Party 3D Engine -->
-  <script src="game.js?v=106"></script>
+  <script src="game.js?v=107"></script>
 </body>
 </html>

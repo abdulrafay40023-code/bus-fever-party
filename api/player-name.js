@@ -498,7 +498,7 @@ module.exports = async (req, res) => {
     const incomingTs = Number(body.nameUpdatedAt) || Date.now();
     const incomingLvl = Math.max(1, Math.min(5000, Number(body.lvl) || 1));
     const incomingPass = Math.max(2800, Number(body.pass) || 2800);
-    const incomingCoins = Math.max(0, Number(body.coins) >= 0 ? Number(body.coins) : 215);
+    const incomingCoins = Math.max(0, Number(body.coins) >= 0 ? Number(body.coins) : 500);
     const incomingAvatarId = sanitizeText(body.avatarId, 32) || 'aviator_girl';
     const incomingProvider = body.authProvider === 'google' ? 'google' : 'guest';
     const cleanEmail = sanitizeText(body.authEmail, 64).toLowerCase();

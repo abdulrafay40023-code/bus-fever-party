@@ -701,33 +701,58 @@
 
     static generateLevel(levelNum) {
       const clampedLvl = Math.max(1, Math.min(5000, levelNum));
+      if (clampedLvl === 1) {
+        return this.buildLevel1();
+      }
       return this.buildProgressiveHardLevel(clampedLvl);
     }
 
     static buildLevel1() {
-      // Level 1: 20 Vehicles (Grand Cross & Wing Pattern), 3 Colors (Yellow, Blue, Red) — Small Bus = 16, Large Bus = 24 or 40!
-      const vehicles = [
-        { id: 'l1_1', x: -2.2, z: 0.65, dir: 'LEFT', type: 'bus', color: 'yellow', cap: 24 },
-        { id: 'l1_2', x: 2.2, z: 0.65, dir: 'RIGHT', type: 'bus', color: 'blue', cap: 24 },
-        { id: 'l1_3', x: -3.7, z: 2.65, dir: 'UP', type: 'bus', color: 'red', cap: 40 },
-        { id: 'l1_4', x: -1.8, z: 2.65, dir: 'UP', type: 'car', color: 'yellow', cap: 16 },
-        { id: 'l1_5', x: 0.0, z: 2.65, dir: 'DOWN', type: 'bus', color: 'yellow', cap: 40 },
-        { id: 'l1_6', x: 1.8, z: 2.65, dir: 'UP', type: 'car', color: 'blue', cap: 16 },
-        { id: 'l1_7', x: 3.7, z: 2.65, dir: 'UP', type: 'bus', color: 'red', cap: 24 },
-        { id: 'l1_8', x: -3.2, z: 4.95, dir: 'LEFT', type: 'bus', color: 'blue', cap: 40 },
-        { id: 'l1_9', x: 0.0, z: 5.05, dir: 'DOWN', type: 'car', color: 'red', cap: 16 },
-        { id: 'l1_10', x: 3.2, z: 4.95, dir: 'RIGHT', type: 'bus', color: 'red', cap: 24 },
-        { id: 'l1_11', x: -3.4, z: 7.15, dir: 'LEFT', type: 'car', color: 'yellow', cap: 16 },
-        { id: 'l1_12', x: 0.0, z: 7.25, dir: 'DOWN', type: 'bus', color: 'blue', cap: 24 },
-        { id: 'l1_13', x: 3.4, z: 7.15, dir: 'RIGHT', type: 'car', color: 'yellow', cap: 16 },
-        { id: 'l1_14', x: -2.3, z: 9.35, dir: 'LEFT', type: 'bus', color: 'red', cap: 40 },
-        { id: 'l1_15', x: 0.0, z: 9.45, dir: 'DOWN', type: 'car', color: 'blue', cap: 16 },
-        { id: 'l1_16', x: 2.3, z: 9.35, dir: 'RIGHT', type: 'bus', color: 'yellow', cap: 24 },
-        { id: 'l1_17', x: -2.2, z: 11.15, dir: 'LEFT', type: 'car', color: 'red', cap: 16 },
-        { id: 'l1_18', x: 2.2, z: 11.15, dir: 'RIGHT', type: 'car', color: 'blue', cap: 16 },
-        { id: 'l1_19', x: -5.2, z: 5.05, dir: 'UP', type: 'bus', color: 'yellow', cap: 24 },
-        { id: 'l1_20', x: 5.2, z: 5.05, dir: 'UP', type: 'bus', color: 'blue', cap: 24 }
+      // Level 1 (Balanced Normal Intro — not too hard, not too easy):
+      // 24 well-spaced Vehicles across 5 vibrant colors (Yellow, Red, Blue, Green, Purple), 16 & 24 seaters!
+      const rawVehicles = [
+        // Top row (outer buses immediately unblocked for clear guided start!)
+        { id: 'l1_1', x: -3.2, z: 0.75, dir: 'LEFT', type: 'bus', subType: 'bus', color: 'yellow', cap: 24 },
+        { id: 'l1_2', x: 0.0, z: 0.75, dir: 'UP', type: 'car', subType: 'car', color: 'red', cap: 16 },
+        { id: 'l1_3', x: 3.2, z: 0.75, dir: 'RIGHT', type: 'bus', subType: 'bus', color: 'blue', cap: 24 },
+
+        // Row 2 (5 vehicles)
+        { id: 'l1_4', x: -4.2, z: 2.65, dir: 'UP', type: 'bus', subType: 'bus', color: 'green', cap: 24 },
+        { id: 'l1_5', x: -2.1, z: 2.65, dir: 'UP', type: 'car', subType: 'car', color: 'purple', cap: 16 },
+        { id: 'l1_6', x: 0.0, z: 2.65, dir: 'DOWN', type: 'car', subType: 'van', color: 'yellow', cap: 16 },
+        { id: 'l1_7', x: 2.1, z: 2.65, dir: 'UP', type: 'car', subType: 'car', color: 'red', cap: 16 },
+        { id: 'l1_8', x: 4.2, z: 2.65, dir: 'UP', type: 'bus', subType: 'bus', color: 'purple', cap: 24 },
+
+        // Row 3 (4 vehicles)
+        { id: 'l1_9', x: -3.6, z: 4.65, dir: 'LEFT', type: 'bus', subType: 'bus', color: 'blue', cap: 24 },
+        { id: 'l1_10', x: -1.1, z: 4.65, dir: 'LEFT', type: 'car', subType: 'car', color: 'green', cap: 16 },
+        { id: 'l1_11', x: 1.1, z: 4.65, dir: 'RIGHT', type: 'car', subType: 'car', color: 'yellow', cap: 16 },
+        { id: 'l1_12', x: 3.6, z: 4.65, dir: 'RIGHT', type: 'bus', subType: 'bus', color: 'red', cap: 24 },
+
+        // Row 4 (4 vehicles)
+        { id: 'l1_13', x: -3.6, z: 6.65, dir: 'LEFT', type: 'car', subType: 'van', color: 'purple', cap: 16 },
+        { id: 'l1_14', x: -1.1, z: 6.65, dir: 'DOWN', type: 'car', subType: 'car', color: 'blue', cap: 16 },
+        { id: 'l1_15', x: 1.1, z: 6.65, dir: 'DOWN', type: 'car', subType: 'car', color: 'green', cap: 16 },
+        { id: 'l1_16', x: 3.6, z: 6.65, dir: 'RIGHT', type: 'car', subType: 'van', color: 'yellow', cap: 16 },
+
+        // Row 5 (5 vehicles)
+        { id: 'l1_17', x: -4.2, z: 8.65, dir: 'DOWN', type: 'bus', subType: 'bus', color: 'red', cap: 24 },
+        { id: 'l1_18', x: -2.1, z: 8.65, dir: 'LEFT', type: 'car', subType: 'car', color: 'yellow', cap: 16 },
+        { id: 'l1_19', x: 0.0, z: 8.65, dir: 'DOWN', type: 'bus', subType: 'bus', color: 'green', cap: 24 },
+        { id: 'l1_20', x: 2.1, z: 8.65, dir: 'RIGHT', type: 'car', subType: 'car', color: 'purple', cap: 16 },
+        { id: 'l1_21', x: 4.2, z: 8.65, dir: 'DOWN', type: 'bus', subType: 'bus', color: 'blue', cap: 24 },
+
+        // Bottom wings (3 vehicles, clean gap above booster bar)
+        { id: 'l1_22', x: -2.6, z: 10.45, dir: 'LEFT', type: 'car', subType: 'car', color: 'green', cap: 16 },
+        { id: 'l1_23', x: 0.0, z: 10.45, dir: 'DOWN', type: 'car', subType: 'van', color: 'purple', cap: 16 },
+        { id: 'l1_24', x: 2.6, z: 10.45, dir: 'RIGHT', type: 'car', subType: 'car', color: 'red', cap: 16 }
       ];
+      const vehicles = rawVehicles.map((v) => ({
+        ...v,
+        tilt: 0,
+        scale: v.type === 'bus' ? 0.62 : 0.74
+      }));
+      this.enforceCleanVehicleSpacing(vehicles, 0.14);
       return this.finalizeWithRevolvingFeederQueues(1, vehicles);
     }
 
@@ -2482,15 +2507,15 @@
       this.slotBadgesLayer = document.getElementById('slot-badges-layer');
       this.fxLayer = document.getElementById('floating-fx-layer');
 
-      // Persistent Player Profile (Always starts from Level 1 -> Level 2 -> Level 3 -> ...!)
+      // Persistent Player Profile (Always starts from Level 1 with 500 coins!)
       this.profile = {
         playerName: '',
         currentLevel: 1,
         highestLevel: 1,
-        coins: 140,
+        coins: 500,
         boosters: {
-          shuffle: 3,
-          vip: 2,
+          shuffle: 2,
+          vip: 1,
           magnet: 2
         },
         levelStars: {},
@@ -2498,6 +2523,7 @@
         music: true,
         freeSpins: 2,
         nextFreeSpinAt: 0,
+        level1GuideDone: false,
         activeMidLevelState: null
       };
 
@@ -2555,7 +2581,7 @@
           loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=83')";
         }
         // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops, active sessions & offline mode!)
-        const CLIENT_BUILD_TAG = 'bus-rush-party-v106';
+        const CLIENT_BUILD_TAG = 'bus-rush-party-v107';
         this._isServerOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
         this._detectedDeviceModel = '';
         if (typeof navigator !== 'undefined' && navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === 'function') {
@@ -2572,7 +2598,7 @@
         }
         let hasActiveSessionTab = false;
         try {
-          hasActiveSessionTab = !!sessionStorage.getItem('BFP_ACTIVE_SESSION_V106');
+          hasActiveSessionTab = !!sessionStorage.getItem('BFP_ACTIVE_SESSION_V107');
         } catch (e) {}
         const checkServerBuild = (allowColdReload = false) => {
           if (!allowColdReload) return;
@@ -2894,8 +2920,9 @@
           this.profile.freeSpins = Math.max(0, Math.min(2, rawSpins));
           this.profile.nextFreeSpinAt = parsed.nextFreeSpinAt || 0;
         } else {
-          this.profile.coins = 215;
+          this.profile.coins = 500;
           this.profile.boosters = { vip: 1, shuffle: 2, magnet: 2 };
+          this.profile.level1GuideDone = false;
         }
         if (!this.profile.avatar) this.profile.avatar = '🧑🏼';
         if (typeof this.profile.vibe !== 'boolean') this.profile.vibe = true;
@@ -2944,7 +2971,7 @@
         if (!this.profile._coinsAccuracyAuditV76) {
           this.profile._coinsAccuracyAuditV76 = true;
           const completedCount = Math.max(0, (this.profile.currentLevel || 1) - 1);
-          const minBaselineCoins = 215 + completedCount * 50;
+          const minBaselineCoins = 500 + completedCount * 50;
           if ((this.profile.coins || 0) < minBaselineCoins && completedCount > 0 && completedCount <= 30) {
             this.profile.coins = minBaselineCoins;
           }
@@ -2967,6 +2994,34 @@
         }
         if (!this.profile.playerName) {
           this.profile.playerName = 'player_60913';
+        }
+
+        // One-time v107 fresh start for all non-Rafay users (Level 1, 500 coins, guided Level 1 tutorial; keeps Rafay untouched!)
+        if (!this.profile._freshStartResetV107) {
+          const curDevId = this.getOrCreateDeviceId();
+          const curName = String(this.profile.playerName || savedName || '').trim();
+          const isRafay = curDevId === 'udev_android_mx28qyrz_jaark6pfpz' || /^rafay$/i.test(curName);
+          this.profile._freshStartResetV107 = true;
+          if (!isRafay) {
+            this.profile.currentLevel = 1;
+            this.profile.highestLevel = 1;
+            this.profile.coins = 500;
+            this.profile.passengersHelped = 2800;
+            this.profile.levelStars = {};
+            this.profile.boosters = { vip: 1, shuffle: 2, magnet: 2 };
+            this.profile.claimedRanks = { bronze: true };
+            this.profile.claimedMilestones = {};
+            this.profile.level1GuideDone = false;
+            this.profile.activeMidLevelState = null;
+            try {
+              localStorage.removeItem('BFP_GUEST_MIRROR_V2');
+              localStorage.removeItem('BFP_GMAIL_MIRRORS_V2');
+              sessionStorage.removeItem('BFP_ACTIVE_SESSION_V106');
+              sessionStorage.removeItem('BFP_ACTIVE_SESSION_V107');
+            } catch (e) {}
+          } else {
+            this.profile.level1GuideDone = true;
+          }
         }
         try {
           if (localStorage.getItem('BFP_AUTH_LOGGED_IN') === '1' && localStorage.getItem('BFP_AUTH_LOGGED_OUT') !== '1') {
@@ -3009,7 +3064,7 @@
           currentLevel: mergedLvl,
           highestLevel: mergedLvl,
           passengersHelped: mergedPass,
-          coins: typeof this.profile.coins === 'number' ? this.profile.coins : (prevGuest.coins || 215),
+          coins: typeof this.profile.coins === 'number' ? this.profile.coins : (prevGuest.coins || 500),
           boosters: { ...(prevGuest.boosters || {}), ...(this.profile.boosters || {}) },
           selectedAvatarId: this.profile.selectedAvatarId || prevGuest.selectedAvatarId || 'aviator_girl',
           customPhotoDataUrl: this.profile.customPhotoDataUrl || prevGuest.customPhotoDataUrl || '',
@@ -3238,7 +3293,7 @@
       const myAvatarId = (this.profile && this.profile.selectedAvatarId) || 'aviator_girl';
       const myProvider = (this.profile && this.profile.authProvider === 'google') ? 'google' : 'guest';
       const myEmail = (this.profile && this.profile.authEmail) ? String(this.profile.authEmail).trim().toLowerCase() : '';
-      const myCoins = Math.max(0, (this.profile && typeof this.profile.coins === 'number') ? this.profile.coins : 215);
+      const myCoins = Math.max(0, (this.profile && typeof this.profile.coins === 'number') ? this.profile.coins : 500);
       const myTs = (this.profile && this.profile.nameUpdatedAt) || Date.now();
       const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
       const isAndroid = /Android/i.test(ua);
@@ -3754,7 +3809,7 @@
       try {
         const mid = this.buildMidLevelSnapshot();
         if (mid) {
-          sessionStorage.setItem('BFP_ACTIVE_SESSION_V106', JSON.stringify({
+          sessionStorage.setItem('BFP_ACTIVE_SESSION_V107', JSON.stringify({
             v: 106,
             screen: 'game',
             levelNum: mid.levelNum,
@@ -3762,7 +3817,7 @@
             ts: Date.now()
           }));
         } else if (this._inHomeLobby || this.isLevelOver) {
-          sessionStorage.setItem('BFP_ACTIVE_SESSION_V106', JSON.stringify({
+          sessionStorage.setItem('BFP_ACTIVE_SESSION_V107', JSON.stringify({
             v: 106,
             screen: 'home',
             levelNum: Math.max(1, (this.profile && this.profile.currentLevel) || 1),
@@ -3774,7 +3829,7 @@
 
     tryRestoreActiveSessionSnapshot() {
       try {
-        const raw = sessionStorage.getItem('BFP_ACTIVE_SESSION_V106');
+        const raw = sessionStorage.getItem('BFP_ACTIVE_SESSION_V107');
         if (!raw) return false;
         const snap = JSON.parse(raw);
         if (!snap || typeof snap !== 'object') return false;
@@ -3850,6 +3905,7 @@
     // HOME LOBBY SCREEN, TABS, SUPPLIES & AIRPLANE SKY TRANSITION
     // -----------------------------------------------------------------------
     openHomeScreen(animateBoardingFromPrevLevel = null) {
+      this.stopLevel1Guide();
       this._inHomeLobby = true;
       this.isLevelOver = true;
       this._passengersReleased = false;
@@ -5786,6 +5842,9 @@
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       this.renderer.setSize(width, height);
       this.updateSlotOverlays();
+      if (this._l1GuideActive) {
+        this.repositionLevel1Guide();
+      }
     }
 
     // -----------------------------------------------------------------------
@@ -8663,8 +8722,17 @@
       const pctVal = this.levelNum === 6 ? '74.5' : `${64 + ((this.levelNum * 7) % 27)}.${(this.levelNum * 3) % 10}`;
       const tagEl = document.getElementById('challenge-tagline');
       const tagTxt = document.getElementById('challenge-tag-text');
+      const shouldRunGuide = (this.levelNum === 1 && !this.profile.level1GuideDone);
+      this.stopLevel1Guide();
+      if (shouldRunGuide) {
+        this._l1GuidePending = true;
+      }
       if (tagEl && tagTxt) {
-        tagTxt.innerHTML = `<span class="challenge-tag-pct">${pctVal}%</span> of players found this level<br/>tricky too.`;
+        if (shouldRunGuide) {
+          tagTxt.innerHTML = `<span class="challenge-tag-pct">Level 1 Guide</span><br/>Follow the taps to learn!`;
+        } else {
+          tagTxt.innerHTML = `<span class="challenge-tag-pct">${pctVal}%</span> of players found this level<br/>tricky too.`;
+        }
         tagEl.classList.add('show');
       }
 
@@ -8683,6 +8751,15 @@
         this._leftFeederSlideOffset = 0;
         this._rightFeederSlideOffset = 0;
         this.spawnGoGatesIntro();
+        if (this.levelNum === 1 && !this.profile.level1GuideDone && !this._inHomeLobby) {
+          this._l1GuideStartTimer = setTimeout(() => {
+            if (this.levelNum === 1 && !this.profile.level1GuideDone && !this._inHomeLobby) {
+              this.startLevel1Guide();
+            } else {
+              this._l1GuidePending = false;
+            }
+          }, 900);
+        }
       }, gateDelay);
 
       this.updateHUD();
@@ -8861,10 +8938,261 @@
     }
 
     // -----------------------------------------------------------------------
+    // LEVEL 1 STRICT INTERACTIVE GUIDED TUTORIAL (Click-Only Onboarding!)
+    // -----------------------------------------------------------------------
+    pickBestGuidedBus(excludeIds = new Set()) {
+      const freeList = (this.lotVehicles || []).filter(
+        (v) => v && !excludeIds.has(v.id) && !LevelGenerator.findBlockingVehicle(v, this.lotVehicles)
+      );
+      if (freeList.length === 0) return null;
+
+      // Prefer an unblocked vehicle matching the passengers currently in the oval ring!
+      const ringColorScore = {};
+      (this.ovalRingSlots || []).forEach((r) => {
+        if (r && r.count > 0) {
+          ringColorScore[r.color] = (ringColorScore[r.color] || 0) + r.count;
+        }
+      });
+      freeList.sort((a, b) => (ringColorScore[b.color] || 0) - (ringColorScore[a.color] || 0));
+      return freeList[0];
+    }
+
+    startLevel1Guide() {
+      if (this._inHomeLobby || this.isLevelOver || this.levelNum !== 1) {
+        this.stopLevel1Guide();
+        return;
+      }
+      this._l1GuidePending = false;
+      this._l1GuideActive = true;
+      this._l1GuideBusy = false;
+      this._l1GuideUsedBusIds = new Set();
+      this._l1GuideSteps = [
+        {
+          kind: 'bus',
+          title: 'Tap This Bus!',
+          desc: 'Matches waiting passengers & drives to a slot.'
+        },
+        {
+          kind: 'bus',
+          title: 'Tap 2nd Bus!',
+          desc: 'Roof arrows show which way each bus exits.'
+        },
+        {
+          kind: 'element',
+          elId: 'btn-undo',
+          title: 'Undo Button',
+          desc: 'Takes back your last bus move.',
+          action: () => this.undoLastVehicleMove(),
+          delayMs: 650
+        },
+        {
+          kind: 'element',
+          elId: 'btn-hint',
+          title: 'Hint Button',
+          desc: 'Highlights the best bus to move next.',
+          action: () => this.showSmartMoveHint(),
+          delayMs: 850
+        },
+        {
+          kind: 'element',
+          elId: 'btn-restart',
+          title: 'Restart Button',
+          desc: 'Restarts this level from the beginning.',
+          action: () => {
+            try { sound.playButtonClick(); } catch (e) {}
+            const svg = document.querySelector('#btn-restart svg');
+            if (svg) {
+              svg.style.transition = 'transform 0.36s ease';
+              svg.style.transform = 'rotate(-360deg)';
+              setTimeout(() => {
+                svg.style.transition = 'none';
+                svg.style.transform = 'rotate(0deg)';
+              }, 380);
+            }
+          },
+          delayMs: 420
+        },
+        {
+          kind: 'element',
+          elId: 'btn-pause',
+          title: 'Pause & Settings',
+          desc: 'Controls music, sound, home & restart.',
+          action: () => {
+            try { sound.playButtonClick(); } catch (e) {}
+          },
+          delayMs: 360
+        },
+        {
+          kind: 'element',
+          selector: '.bottom-bar',
+          title: 'Power Boosters',
+          desc: 'VIP (Lv.4), Shuffle (Lv.8) & Magnet (Lv.13) help clear tough spots!',
+          action: () => {
+            try { sound.playButtonClick(); } catch (e) {}
+          },
+          delayMs: 120
+        }
+      ];
+      this._l1GuideStepIdx = 0;
+      const ov = document.getElementById('level1-guide-overlay');
+      if (ov) ov.style.display = 'block';
+      this.showLevel1GuideStep(0);
+    }
+
+    stopLevel1Guide() {
+      this._l1GuidePending = false;
+      this._l1GuideActive = false;
+      this._l1GuideBusy = false;
+      this._l1GuideCurrentBus = null;
+      if (this._l1GuideStartTimer) { clearTimeout(this._l1GuideStartTimer); this._l1GuideStartTimer = null; }
+      if (this._l1GuideNextTimer) { clearTimeout(this._l1GuideNextTimer); this._l1GuideNextTimer = null; }
+      const ov = document.getElementById('level1-guide-overlay');
+      if (ov) ov.style.display = 'none';
+    }
+
+    showLevel1GuideStep(stepIdx) {
+      if (!this._l1GuideActive || !this._l1GuideSteps) return;
+      if (stepIdx >= this._l1GuideSteps.length) {
+        this.profile.level1GuideDone = true;
+        this.stopLevel1Guide();
+        this.saveGameProgress(false, true);
+        this.spawnFloatingText(0, -1, '🎉 You are ready! Clear all buses!', '#5ce68b');
+        return;
+      }
+      this._l1GuideStepIdx = stepIdx;
+      this._l1GuideBusy = false;
+      this._l1GuideCurrentBus = null;
+
+      const step = this._l1GuideSteps[stepIdx];
+      if (step.kind === 'bus') {
+        const bus = this.pickBestGuidedBus(this._l1GuideUsedBusIds);
+        if (!bus) {
+          this.showLevel1GuideStep(stepIdx + 1);
+          return;
+        }
+        this._l1GuideCurrentBus = bus;
+      }
+
+      const badgeEl = document.getElementById('l1g-step-badge');
+      const titleEl = document.getElementById('l1g-title');
+      const descEl = document.getElementById('l1g-desc');
+      if (badgeEl) badgeEl.textContent = `GUIDE ${stepIdx + 1}/${this._l1GuideSteps.length}`;
+      if (titleEl) titleEl.textContent = step.title;
+      if (descEl) descEl.textContent = step.desc;
+
+      this.repositionLevel1Guide();
+    }
+
+    repositionLevel1Guide() {
+      if (!this._l1GuideActive || !this._l1GuideSteps) return;
+      const step = this._l1GuideSteps[this._l1GuideStepIdx];
+      const ov = document.getElementById('level1-guide-overlay');
+      const spot = document.getElementById('l1g-spotlight');
+      const hitBtn = document.getElementById('l1g-hit-btn');
+      const hand = document.getElementById('l1g-hand');
+      const tip = document.getElementById('l1g-tooltip');
+      if (!step || !ov || !spot || !hitBtn || !hand || !tip) return;
+
+      const cRect = this.container.getBoundingClientRect();
+      const contW = cRect.width || 400;
+      const contH = cRect.height || 800;
+
+      let left = contW * 0.5 - 38;
+      let top = contH * 0.5 - 34;
+      let width = 76;
+      let height = 68;
+      let radius = '18px';
+
+      if (step.kind === 'bus' && this._l1GuideCurrentBus) {
+        const b = this._l1GuideCurrentBus;
+        const pt = this.projectToScreen(b.x, 0.45, b.z);
+        width = b.type === 'bus' ? 84 : 74;
+        height = b.type === 'bus' ? 76 : 68;
+        left = pt.x - width / 2;
+        top = pt.y - height / 2;
+        radius = '18px';
+      } else if (step.kind === 'element') {
+        const el = step.elId ? document.getElementById(step.elId) : document.querySelector(step.selector);
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        const pad = step.selector === '.bottom-bar' ? 4 : 6;
+        left = (r.left - cRect.left) - pad;
+        top = (r.top - cRect.top) - pad;
+        width = r.width + pad * 2;
+        height = r.height + pad * 2;
+        radius = step.selector === '.bottom-bar' ? '20px' : '50%';
+      }
+
+      left = Math.max(4, Math.min(contW - width - 4, left));
+      top = Math.max(4, Math.min(contH - height - 4, top));
+
+      spot.style.left = `${left}px`;
+      spot.style.top = `${top}px`;
+      spot.style.width = `${width}px`;
+      spot.style.height = `${height}px`;
+      spot.style.borderRadius = radius;
+
+      hitBtn.style.left = `${Math.max(0, left - 6)}px`;
+      hitBtn.style.top = `${Math.max(0, top - 6)}px`;
+      hitBtn.style.width = `${width + 12}px`;
+      hitBtn.style.height = `${height + 12}px`;
+      hitBtn.style.borderRadius = radius;
+
+      const cx = left + width / 2;
+      const cy = top + height / 2;
+      const inUpperHalf = cy < contH * 0.46;
+
+      if (inUpperHalf) {
+        hand.textContent = '👆';
+        hand.style.left = `${Math.max(24, Math.min(contW - 24, cx))}px`;
+        hand.style.top = `${Math.min(contH - 44, top + height + 6)}px`;
+      } else {
+        hand.textContent = '👇';
+        hand.style.left = `${Math.max(24, Math.min(contW - 24, cx))}px`;
+        hand.style.top = `${Math.max(12, top - 42)}px`;
+      }
+
+      const tipW = tip.offsetWidth || Math.min(276, contW * 0.84);
+      const tipH = tip.offsetHeight || 86;
+      const tipLeft = Math.max(12, Math.min(contW - tipW - 12, cx - tipW / 2));
+      let tipTop;
+      if (inUpperHalf) {
+        tipTop = Math.min(contH - tipH - 16, top + height + 50);
+      } else {
+        tipTop = Math.max(66, top - tipH - 52);
+      }
+      tip.style.left = `${tipLeft}px`;
+      tip.style.top = `${tipTop}px`;
+    }
+
+    onLevel1GuideTargetTap() {
+      if (!this._l1GuideActive || this._l1GuideBusy || !this._l1GuideSteps) return;
+      const step = this._l1GuideSteps[this._l1GuideStepIdx];
+      if (!step) return;
+      this._l1GuideBusy = true;
+      sound.init();
+
+      let waitMs = step.delayMs || 700;
+      if (step.kind === 'bus' && this._l1GuideCurrentBus) {
+        const bus = this._l1GuideCurrentBus;
+        this._l1GuideUsedBusIds.add(bus.id);
+        this.handleVehicleTap(bus);
+        waitMs = 850;
+      } else if (typeof step.action === 'function') {
+        step.action();
+      }
+
+      clearTimeout(this._l1GuideNextTimer);
+      this._l1GuideNextTimer = setTimeout(() => {
+        this.showLevel1GuideStep(this._l1GuideStepIdx + 1);
+      }, waitMs);
+    }
+
+    // -----------------------------------------------------------------------
     // PLAYER INTERACTION & VEHICLE MOVEMENT
     // -----------------------------------------------------------------------
     onCanvasPointerDown(event) {
-      if (this.isLevelOver) return;
+      if (this.isLevelOver || this._l1GuideActive || this._l1GuidePending) return;
       sound.init();
 
       const rect = this.canvas.getBoundingClientRect();
@@ -12717,6 +13045,30 @@
       }, { passive: true });
       window.addEventListener('pagehide', () => this.saveGameProgress(false, true));
       window.addEventListener('beforeunload', () => this.saveGameProgress(false, true));
+
+      // Strict Level 1 Interactive Guided Tutorial Controls
+      const l1Hit = document.getElementById('l1g-hit-btn');
+      if (l1Hit) {
+        l1Hit.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.onLevel1GuideTargetTap();
+        });
+      }
+      const l1Blocker = document.getElementById('l1g-blocker');
+      if (l1Blocker) {
+        l1Blocker.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const sp = document.getElementById('l1g-spotlight');
+          if (sp) {
+            sp.classList.remove('l1g-nudge');
+            void sp.offsetWidth;
+            sp.classList.add('l1g-nudge');
+          }
+          try { sound.playCarBlocked(); } catch (err) {}
+        });
+      }
     }
 
     emergencyClearOneSlot() {
