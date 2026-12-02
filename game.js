@@ -675,15 +675,13 @@
      * looks visually distinct and introduces more colors as difficulty increases!
      */
     static getColorsForLevel(levelNum, rand) {
-      if (levelNum === 1) return ['yellow', 'blue', 'red'];
-      if (levelNum === 2) return ['green', 'purple', 'orange'];
-      if (levelNum === 3) return ['yellow', 'blue', 'red'];
+      if (levelNum === 1) return ['yellow', 'blue', 'red', 'green', 'purple', 'orange'];
+      if (levelNum === 2) return ['green', 'purple', 'orange', 'cyan', 'pink', 'blue', 'yellow'];
+      if (levelNum === 3) return ['red', 'blue', 'yellow', 'green', 'pink', 'cyan', 'purple'];
 
-      let numColors = 5;
-      if (levelNum >= 6) numColors = 6;
-      if (levelNum >= 9) numColors = 7;
-      if (levelNum >= 13) numColors = 8;
-      if (levelNum >= 18) numColors = 9;
+      let numColors = 7;
+      if (levelNum >= 6) numColors = 8;
+      if (levelNum >= 9) numColors = 9;
 
       // Rotate starting palette index every level so consecutive levels never feel repetitive
       const rotated = [...ALL_COLOR_KEYS];
@@ -860,10 +858,14 @@
 
       let slots = this.buildDistinctFormationArchetype(archetype, levelNum, rand);
 
-      // Clean non-overlapping parking-lot scale so 48-58 buses keep 100% of their exact hand-crafted formation coordinates
-      // (bus length = 2.49 * 0.43 = 1.07, car length = 1.79 * 0.55 = 0.98) without pushing each other out of shape!
+      // Proportionally expand formation layout gently outward while giving noticeably larger, clearer 3D bus & car sizes
+      // so all 48-58 vehicles preserve 100% of their exact formation silhouette with zero overlap!
+      const isPondArch = (archetype === 5 || archetype === 7 || archetype === 8 || archetype === 9);
+      const expandFactor = isPondArch ? 1.05 : 1.09;
       slots.forEach((s) => {
-        s.scale = s.type === 'bus' ? 0.50 : 0.62;
+        s.x = Number((s.x * expandFactor).toFixed(2));
+        s.z = Number((5.58 + (s.z - 5.58) * expandFactor).toFixed(2));
+        s.scale = s.type === 'bus' ? 0.58 : 0.71;
       });
 
       // Continuous per-level positional & directional mutation ("buses ki assign location change krtey rehna koj alg alg hee")
@@ -1954,8 +1956,8 @@
     static enforceCleanVehicleSpacing(vehicles, minGap = 0.24) {
       if (!vehicles || vehicles.length === 0) return vehicles;
 
-      const lotMinX = -5.25, lotMaxX = 5.25;
-      const lotMinZ = 0.22,  lotMaxZ = 11.10;
+      const lotMinX = -5.58, lotMaxX = 5.58;
+      const lotMinZ = 0.14,  lotMaxZ = 11.28;
       const clampToLot = (v) => {
         const s = v.scale || 1.0;
         const vec = this.getVehicleForward(v);
@@ -2104,7 +2106,7 @@
           const hW = (v.type === 'bus' ? 0.60 : 0.55) * s;
           const extX = hL * Math.abs(vec.fx) + hW * Math.abs(vec.rx);
           const extZ = hL * Math.abs(vec.fz) + hW * Math.abs(vec.rz);
-          return v.x - extX >= -5.28 && v.x + extX <= 5.28 && v.z - extZ >= 0.20 && v.z + extZ <= 11.12;
+          return v.x - extX >= -5.60 && v.x + extX <= 5.60 && v.z - extZ >= 0.12 && v.z + extZ <= 11.30;
         };
 
         // 1. Always prefer a 180-degree reversal keeping exact tilt (preserves 100% of the visual formation & OBB footprint!)
@@ -2552,16 +2554,39 @@
         if (loadingSplash) {
           loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=83')";
         }
-        // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops!)
-        const CLIENT_BUILD_TAG = 'bus-rush-party-v100';
-        const checkServerBuild = () => {
+        // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops, active sessions & offline mode!)
+        const CLIENT_BUILD_TAG = 'bus-rush-party-v106';
+        this._isServerOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
+        this._detectedDeviceModel = '';
+        if (typeof navigator !== 'undefined' && navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === 'function') {
+          navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion'])
+            .then((vals) => {
+              if (vals && vals.model) {
+                this._detectedDeviceModel = `${vals.model}${vals.platformVersion ? ` (Android ${vals.platformVersion})` : ''}`.slice(0, 44);
+                if (navigator.onLine !== false) {
+                  this.syncDevicePlayerRegistry(true, false);
+                }
+              }
+            })
+            .catch(() => {});
+        }
+        let hasActiveSessionTab = false;
+        try {
+          hasActiveSessionTab = !!sessionStorage.getItem('BFP_ACTIVE_SESSION_V106');
+        } catch (e) {}
+        const checkServerBuild = (allowColdReload = false) => {
+          if (!allowColdReload) return;
+          if (hasActiveSessionTab || this._splashDone || (!this._inHomeLobby && this.lotVehicles && this.lotVehicles.length > 0)) return;
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
           if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
           fetch('/sw.js?t=' + Date.now(), { cache: 'no-store' })
             .then((r) => (r && r.ok ? r.text() : ''))
             .then((txt) => {
+              if (this._splashDone || (!this._inHomeLobby && this.lotVehicles && this.lotVehicles.length > 0)) return;
               const m = txt && txt.match(/bus-rush-party-v\d+/);
               const u = new URL(location.href);
-              if (m && m[0] && m[0] !== CLIENT_BUILD_TAG && u.searchParams.get('_v') !== m[0]) {
+              const htmlVer = (typeof window !== 'undefined' && window.BFP_HTML_VERSION) || '';
+              if (m && m[0] && (m[0] !== CLIENT_BUILD_TAG || htmlVer !== m[0]) && u.searchParams.get('_v') !== m[0]) {
                 u.searchParams.set('play', '1');
                 u.searchParams.set('_v', m[0]);
                 location.replace(u.toString());
@@ -2569,28 +2594,45 @@
             })
             .catch(() => {});
         };
-        checkServerBuild();
-        document.addEventListener('visibilitychange', () => {
-          if (!document.hidden) checkServerBuild();
+        checkServerBuild(true);
+        window.addEventListener('online', () => {
+          this._isServerOffline = false;
+          this._lastDeviceServerSyncMs = 0;
+          this.syncDevicePlayerRegistry(true, false, false, false, true);
+        });
+        window.addEventListener('offline', () => {
+          this._isServerOffline = true;
+          try { localStorage.setItem('BFP_PENDING_CLOUD_SYNC', '1'); } catch (e) {}
+          const ranksPanel = document.getElementById('home-panel-ranks');
+          if (ranksPanel && ranksPanel.style.display !== 'none') {
+            this.populateLeaderboard();
+          }
         });
       } catch (e) {}
       this.loadSaveData();
       this.initThreeScene();
       this.bindUIEvents();
 
-      // Run Opening Studio Splash ("TEALS") + 60-FPS Loading Screen (0% -> 100%) immediately with ZERO startup stall!
-      this.runOpeningSplashSequence();
+      const restoredActiveSession = this.tryRestoreActiveSessionSnapshot();
+      if (!restoredActiveSession) {
+        // Run Opening Studio Splash ("TEALS") + 60-FPS Loading Screen (0% -> 100%) immediately with ZERO startup stall!
+        this.runOpeningSplashSequence();
 
-      // Warm up 3D slots, passenger mesh pools, and cached environment texture asynchronously after the opening studio fade!
-      setTimeout(() => {
-        this.initSlots();
-        this.buildPassengerMeshPools();
-      }, 650);
-      setTimeout(() => {
-        const startLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
-        this.buildEnvironment3D(startLvl);
-        this.drawLuckySpinWheel();
-      }, 1150);
+        // Warm up 3D slots, passenger mesh pools, and cached environment texture asynchronously after the opening studio fade!
+        setTimeout(() => {
+          if (this._inHomeLobby || !this.slots || this.slots.length === 0) {
+            this.initSlots();
+            this.buildPassengerMeshPools();
+          }
+        }, 650);
+        setTimeout(() => {
+          const startLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
+          if (this._builtEnvLevelNum !== startLvl || !this.envGroup || this.envGroup.children.length === 0) {
+            this.buildEnvironment3D(startLvl);
+          }
+          this.drawLuckySpinWheel();
+        }, 1150);
+      }
 
       this.lastFrameTime = performance.now();
       this.animate = this.animate.bind(this);
@@ -2815,6 +2857,7 @@
                 } catch (e) {}
               }
               // Open & paint Home Screen FIRST while #splash-loading is still opaque on top, then smoothly fade out #splash-loading!
+              this._splashDone = true;
               this.openHomeScreen();
               requestAnimationFrame(() => {
                 if (loadingEl) loadingEl.classList.add('hidden');
@@ -2873,28 +2916,36 @@
           this._loadCustomPhotoCanvasImg(this.profile.customPhotoDataUrl);
         }
 
-        // Restore Level 30 (Silver Rank, 4.1K passengers) if save was reset to Level 1 when user uninstalled & reinstalled the APK!
-        if (!this.profile._restoredLevel30AfterReinstallV85) {
-          this.profile._restoredLevel30AfterReinstallV85 = true;
-          if ((this.profile.currentLevel || 1) < 30) {
-            this.profile.currentLevel = 30;
-            this.profile.highestLevel = 30;
+        // Restore from local Guest/Gmail mirror backup if primary key was ever reset, while letting brand-new installs start cleanly at Level 1!
+        try {
+          const rawGuestBackup = localStorage.getItem('BFP_GUEST_MIRROR_V2');
+          if (rawGuestBackup) {
+            const gb = JSON.parse(rawGuestBackup);
+            if (gb && typeof gb === 'object') {
+              if ((Number(gb.currentLevel) || 1) > (this.profile.currentLevel || 1)) {
+                this.profile.currentLevel = Number(gb.currentLevel);
+                this.profile.highestLevel = this.profile.currentLevel;
+              }
+              if ((Number(gb.passengersHelped) || 0) > (this.profile.passengersHelped || 0)) {
+                this.profile.passengersHelped = Number(gb.passengersHelped);
+              }
+              if (!raw && typeof gb.coins === 'number') {
+                this.profile.coins = Math.max(this.profile.coins || 0, gb.coins);
+              }
+              if (!this.profile.customPhotoDataUrl && gb.customPhotoDataUrl) {
+                this.profile.customPhotoDataUrl = gb.customPhotoDataUrl;
+                this._loadCustomPhotoCanvasImg(gb.customPhotoDataUrl);
+              }
+            }
           }
-          if ((this.profile.passengersHelped || 0) < 4100) {
-            this.profile.passengersHelped = 4100;
-          }
-          if ((this.profile.coins || 0) < 1950) {
-            this.profile.coins = 1950;
-          }
-          this.profile.claimedRanks = { ...(this.profile.claimedRanks || {}), bronze: true, silver: true };
-        }
+        } catch (e) {}
 
         // Ensure coin balance is never below earned progression and never capped over milestone/rank prizes
         if (!this.profile._coinsAccuracyAuditV76) {
           this.profile._coinsAccuracyAuditV76 = true;
           const completedCount = Math.max(0, (this.profile.currentLevel || 1) - 1);
-          const minBaselineCoins = 250 + completedCount * 50;
-          if ((this.profile.coins || 0) < minBaselineCoins && completedCount <= 30) {
+          const minBaselineCoins = 215 + completedCount * 50;
+          if ((this.profile.coins || 0) < minBaselineCoins && completedCount > 0 && completedCount <= 30) {
             this.profile.coins = minBaselineCoins;
           }
           try {
@@ -2926,6 +2977,7 @@
             localStorage.setItem('BFP_PLAYER_NAME', this.profile.playerName);
           }
           localStorage.setItem(SAVE_KEY, JSON.stringify(this.profile));
+          this.mirrorProgressAcrossLocalAccounts();
         } catch (e) {}
       } catch (e) {
         console.warn('Could not read save data:', e);
@@ -2936,6 +2988,109 @@
       sound.musicEnabled = this.profile.music !== false;
       sound.vibeEnabled = this.profile.vibe !== false;
       this.syncSettingsButtons();
+    }
+
+    mirrorProgressAcrossLocalAccounts(extraEmail = '') {
+      if (!this.profile) return;
+      try {
+        // 1. Always mirror full progress onto this Android/device's Guest slot ("guest pr bhi rahega gmail pr bhi hoga")
+        let prevGuest = {};
+        try {
+          prevGuest = JSON.parse(localStorage.getItem('BFP_GUEST_MIRROR_V2') || '{}') || {};
+        } catch (e) { prevGuest = {}; }
+
+        const mergedLvl = Math.max(1, this.profile.currentLevel || 1, prevGuest.currentLevel || 1);
+        const mergedPass = Math.max(2800, this.profile.passengersHelped || 2800, prevGuest.passengersHelped || 2800);
+        const snap = {
+          playerName: (this.profile.playerName && this.profile.playerName !== 'player_60913')
+            ? this.profile.playerName
+            : (prevGuest.playerName || ''),
+          nameUpdatedAt: this.profile.nameUpdatedAt || prevGuest.nameUpdatedAt || Date.now(),
+          currentLevel: mergedLvl,
+          highestLevel: mergedLvl,
+          passengersHelped: mergedPass,
+          coins: typeof this.profile.coins === 'number' ? this.profile.coins : (prevGuest.coins || 215),
+          boosters: { ...(prevGuest.boosters || {}), ...(this.profile.boosters || {}) },
+          selectedAvatarId: this.profile.selectedAvatarId || prevGuest.selectedAvatarId || 'aviator_girl',
+          customPhotoDataUrl: this.profile.customPhotoDataUrl || prevGuest.customPhotoDataUrl || '',
+          claimedRanks: { ...(prevGuest.claimedRanks || {}), ...(this.profile.claimedRanks || {}) },
+          claimedMilestones: { ...(prevGuest.claimedMilestones || {}), ...(this.profile.claimedMilestones || {}) },
+          authEmail: extraEmail || this.profile.authEmail || prevGuest.authEmail || '',
+          updatedAt: Date.now()
+        };
+        localStorage.setItem('BFP_GUEST_MIRROR_V2', JSON.stringify(snap));
+
+        // 2. Also mirror onto the linked Gmail slot if an email is associated
+        const targetEmail = String(extraEmail || this.profile.authEmail || prevGuest.authEmail || '').trim().toLowerCase();
+        if (targetEmail && targetEmail.includes('@')) {
+          let gmailMap = {};
+          try {
+            gmailMap = JSON.parse(localStorage.getItem('BFP_GMAIL_MIRRORS_V2') || '{}') || {};
+          } catch (e) { gmailMap = {}; }
+          const prevG = gmailMap[targetEmail] || {};
+          gmailMap[targetEmail] = {
+            ...prevG,
+            ...snap,
+            currentLevel: Math.max(snap.currentLevel, prevG.currentLevel || 1),
+            highestLevel: Math.max(snap.highestLevel, prevG.highestLevel || 1),
+            passengersHelped: Math.max(snap.passengersHelped, prevG.passengersHelped || 2800),
+            claimedRanks: { ...(prevG.claimedRanks || {}), ...snap.claimedRanks },
+            claimedMilestones: { ...(prevG.claimedMilestones || {}), ...snap.claimedMilestones },
+            authEmail: targetEmail
+          };
+          localStorage.setItem('BFP_GMAIL_MIRRORS_V2', JSON.stringify(gmailMap));
+        }
+      } catch (e) {}
+    }
+
+    mergeLocalAccountMirrorsIntoProfile(targetEmail = '') {
+      if (!this.profile) return;
+      try {
+        const guestSnap = JSON.parse(localStorage.getItem('BFP_GUEST_MIRROR_V2') || '{}') || {};
+        let gmailSnap = {};
+        const cleanEmail = String(targetEmail || this.profile.authEmail || '').trim().toLowerCase();
+        if (cleanEmail && cleanEmail.includes('@')) {
+          const gmailMap = JSON.parse(localStorage.getItem('BFP_GMAIL_MIRRORS_V2') || '{}') || {};
+          gmailSnap = gmailMap[cleanEmail] || {};
+        }
+
+        const bestLvl = Math.max(1, this.profile.currentLevel || 1, guestSnap.currentLevel || 1, gmailSnap.currentLevel || 1);
+        const bestPass = Math.max(2800, this.profile.passengersHelped || 2800, guestSnap.passengersHelped || 2800, gmailSnap.passengersHelped || 2800);
+        const bestCoins = Math.max(
+          this.profile.coins || 0,
+          typeof guestSnap.coins === 'number' ? guestSnap.coins : 0,
+          typeof gmailSnap.coins === 'number' ? gmailSnap.coins : 0
+        );
+        const bCur = this.profile.boosters || { vip: 1, shuffle: 2, magnet: 2 };
+        const bGst = guestSnap.boosters || { vip: 0, shuffle: 0, magnet: 0 };
+        const bGml = gmailSnap.boosters || { vip: 0, shuffle: 0, magnet: 0 };
+
+        this.profile.currentLevel = bestLvl;
+        this.profile.highestLevel = bestLvl;
+        this.levelNum = bestLvl;
+        this.profile.passengersHelped = bestPass;
+        this.profile.coins = bestCoins;
+        this.profile.boosters = {
+          vip: Math.max(bCur.vip || 0, bGst.vip || 0, bGml.vip || 0),
+          shuffle: Math.max(bCur.shuffle || 0, bGst.shuffle || 0, bGml.shuffle || 0),
+          magnet: Math.max(bCur.magnet || 0, bGst.magnet || 0, bGml.magnet || 0)
+        };
+        this.profile.claimedRanks = {
+          bronze: true,
+          ...(guestSnap.claimedRanks || {}),
+          ...(gmailSnap.claimedRanks || {}),
+          ...(this.profile.claimedRanks || {})
+        };
+        this.profile.claimedMilestones = {
+          ...(guestSnap.claimedMilestones || {}),
+          ...(gmailSnap.claimedMilestones || {}),
+          ...(this.profile.claimedMilestones || {})
+        };
+        if (!this.profile.customPhotoDataUrl && (guestSnap.customPhotoDataUrl || gmailSnap.customPhotoDataUrl)) {
+          this.profile.customPhotoDataUrl = guestSnap.customPhotoDataUrl || gmailSnap.customPhotoDataUrl;
+          this._loadCustomPhotoCanvasImg(this.profile.customPhotoDataUrl);
+        }
+      } catch (e) {}
     }
 
     getDeviceScreenSig() {
@@ -2949,11 +3104,26 @@
       const osTag = /Android/i.test(ua)
         ? 'android'
         : (/iPhone|iPad|iPod/i.test(ua) ? 'ios' : (/Windows/i.test(ua) ? 'win' : 'web'));
-      const deterministicId = `dev_${osTag}_${this.getDeviceScreenSig()}`;
       try {
-        localStorage.setItem('BFP_DEVICE_ID', deterministicId);
-      } catch (e) {}
-      return deterministicId;
+        let existingUid = (localStorage.getItem('BFP_UNIQUE_DEVICE_ID_V2') || '').trim();
+        if (!existingUid && typeof document !== 'undefined' && document.cookie) {
+          const m = document.cookie.match(/(?:^|;\s*)bfp_uid_v2=([^;]+)/);
+          if (m && m[1]) existingUid = decodeURIComponent(m[1]).trim();
+        }
+        if (existingUid && existingUid.length >= 10) {
+          localStorage.setItem('BFP_UNIQUE_DEVICE_ID_V2', existingUid);
+          return existingUid;
+        }
+        const randPart = Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 6);
+        const newUid = `udev_${osTag}_${Date.now().toString(36)}_${randPart}`;
+        localStorage.setItem('BFP_UNIQUE_DEVICE_ID_V2', newUid);
+        if (typeof document !== 'undefined') {
+          document.cookie = `bfp_uid_v2=${encodeURIComponent(newUid)}; path=/; max-age=315360000; SameSite=Lax`;
+        }
+        return newUid;
+      } catch (e) {
+        return `udev_${osTag}_${this.getDeviceScreenSig()}`;
+      }
     }
 
     getDevicePlatformLabel() {
@@ -3038,9 +3208,8 @@
       const curName = this.getEffectivePlayerName();
       if (authInp) {
         authInp.style.borderColor = '#38bdf8';
-        // Only pre-fill name if player already completed login earlier and opened from Profile;
-        // on initial mandatory login, start empty so they must enter their name or sign in with Gmail!
-        if (fromProfile && this.profile && this.profile.authCompletedV90 && curName && curName !== 'player_60913') {
+        // Always pre-fill the player's existing saved name (e.g., "Rafay") when switching Guest <-> Gmail so their name is never wiped!
+        if (curName && curName !== 'player_60913') {
           authInp.value = curName;
         } else {
           authInp.value = '';
@@ -3055,16 +3224,32 @@
       this.openModal('modal-auth-login');
     }
 
-    syncDevicePlayerRegistry(pushToServer = false, forceNameUpdate = false, isGmailLogin = false) {
+    syncDevicePlayerRegistry(
+      pushToServer = false,
+      forceNameUpdate = false,
+      isGmailLogin = false,
+      isGuestSwitch = false,
+      forceLeaderboardRefresh = false
+    ) {
       const myDevId = this.getOrCreateDeviceId();
       const myName = this.getEffectivePlayerName();
       const myLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
       const myPass = Math.max(2800, (this.profile && this.profile.passengersHelped) || (myLvl * 95));
-      const myAvatarId = (this.profile && this.profile.selectedAvatarId) || 'cool_hoodie';
+      const myAvatarId = (this.profile && this.profile.selectedAvatarId) || 'aviator_girl';
       const myProvider = (this.profile && this.profile.authProvider === 'google') ? 'google' : 'guest';
-      const myEmail = (myProvider === 'google' && this.profile && this.profile.authEmail) ? String(this.profile.authEmail).trim().toLowerCase() : '';
-      const myCoins = Math.max(0, (this.profile && this.profile.coins) || 250);
+      const myEmail = (this.profile && this.profile.authEmail) ? String(this.profile.authEmail).trim().toLowerCase() : '';
+      const myCoins = Math.max(0, (this.profile && typeof this.profile.coins === 'number') ? this.profile.coins : 215);
       const myTs = (this.profile && this.profile.nameUpdatedAt) || Date.now();
+      const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+      const isAndroid = /Android/i.test(ua);
+      const isAndroidApp = isAndroid && (
+        /; wv\)/i.test(ua) ||
+        (typeof document !== 'undefined' && document.referrer && document.referrer.indexOf('android-app://') === 0) ||
+        (typeof window !== 'undefined' && window.matchMedia && (
+          window.matchMedia('(display-mode: standalone)').matches ||
+          window.matchMedia('(display-mode: fullscreen)').matches
+        ))
+      );
       const FAKE_NAMES = new Set(['Ayesha K.', 'Hamza_Pro', 'ZainRacer', 'Sara_Bus', 'Bilal_99', 'MinaPlays']);
 
       let regObj = {};
@@ -3103,8 +3288,27 @@
         localStorage.setItem('BFP_DEVICE_REGISTRY_V1', JSON.stringify(regObj));
       } catch (e) {}
 
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        this._isServerOffline = true;
+        try { localStorage.setItem('BFP_PENDING_CLOUD_SYNC', '1'); } catch (e) {}
+        return regObj;
+      }
+
+      let hasPendingOfflineSync = false;
+      try {
+        hasPendingOfflineSync = localStorage.getItem('BFP_PENDING_CLOUD_SYNC') === '1';
+      } catch (e) {}
+
       const nowMs = Date.now();
-      if (!pushToServer && !isGmailLogin && this._lastDeviceServerSyncMs && (nowMs - this._lastDeviceServerSyncMs < 8000)) {
+      if (
+        !pushToServer &&
+        !hasPendingOfflineSync &&
+        !isGmailLogin &&
+        !isGuestSwitch &&
+        !forceLeaderboardRefresh &&
+        this._lastDeviceServerSyncMs &&
+        (nowMs - this._lastDeviceServerSyncMs < 5000)
+      ) {
         return regObj;
       }
       this._lastDeviceServerSyncMs = nowMs;
@@ -3123,8 +3327,14 @@
             nameUpdatedAt: myTs,
             forceNameUpdate: !!forceNameUpdate,
             isGmailLogin: !!isGmailLogin,
+            isGuestSwitch: !!isGuestSwitch,
+            forceLeaderboardRefresh: !!forceLeaderboardRefresh,
+            authCompleted: !!(this.profile && this.profile.authCompletedV90),
             authProvider: myProvider,
-            authEmail: myEmail,
+            authEmail: myProvider === 'google' ? myEmail : (this.profile && this.profile._lastLinkedEmail ? this.profile._lastLinkedEmail : ''),
+            platform: isAndroid ? 'android' : 'web',
+            deviceModel: this._detectedDeviceModel || '',
+            isAndroidApp: !!isAndroidApp,
             avatarId: myAvatarId,
             lvl: myLvl,
             pass: myPass,
@@ -3138,18 +3348,29 @@
           .then((r) => (r && r.ok ? r.json() : null))
           .then((data) => {
             if (!data || !data.ok) return;
+            this._isServerOffline = false;
+            try { localStorage.removeItem('BFP_PENDING_CLOUD_SYNC'); } catch (e) {}
             let profileRestoredOrChanged = false;
 
-            // If logged in with Gmail on any device, restore the player's full saved Gmail ID (level, coins, boosters, avatar, name)!
-            if (myProvider === 'google' && myEmail && data.myDevice) {
+            // Bi-directional cloud restore & merge for BOTH Gmail AND Guest accounts!
+            if (data.myDevice) {
               const cloud = data.myDevice;
-              if (data.restoredFromGmail || isGmailLogin || (Number(cloud.lvl) || 1) > ((this.profile && this.profile.currentLevel) || 1)) {
-                if (cloud.name && cloud.name !== 'player_60913') {
+              const cloudLvl = Number(cloud.lvl) || 1;
+              const curLvl = (this.profile && this.profile.currentLevel) || 1;
+              const shouldMergeProgress =
+                data.restoredFromGmail ||
+                data.restoredFromCloud ||
+                isGmailLogin ||
+                isGuestSwitch ||
+                cloudLvl > curLvl;
+
+              if (shouldMergeProgress) {
+                if (cloud.name && cloud.name !== 'player_60913' && (!forceNameUpdate || curName === 'player_60913')) {
                   this.profile.playerName = String(cloud.name).trim();
                   try { localStorage.setItem('BFP_PLAYER_NAME', this.profile.playerName); } catch (e) {}
                 }
-                if (Number(cloud.lvl) >= 1) {
-                  this.profile.currentLevel = Math.max(this.profile.currentLevel || 1, Number(cloud.lvl));
+                if (cloudLvl >= 1) {
+                  this.profile.currentLevel = Math.max(curLvl, cloudLvl);
                   this.profile.highestLevel = this.profile.currentLevel;
                   this.levelNum = this.profile.currentLevel;
                 }
@@ -3159,11 +3380,16 @@
                 if (typeof cloud.coins === 'number') {
                   this.profile.coins = Math.max(this.profile.coins || 0, cloud.coins);
                 }
-                if (cloud.avatarId) {
+                if (cloud.avatarId && cloudLvl > curLvl && this.profile.selectedAvatarId !== 'custom_photo') {
                   this.profile.selectedAvatarId = cloud.avatarId;
                 }
                 if (cloud.boosters && typeof cloud.boosters === 'object') {
-                  this.profile.boosters = { ...this.profile.boosters, ...cloud.boosters };
+                  const curB = this.profile.boosters || { vip: 1, shuffle: 2, magnet: 2 };
+                  this.profile.boosters = {
+                    vip: Math.max(curB.vip || 0, Number(cloud.boosters.vip) || 0),
+                    shuffle: Math.max(curB.shuffle || 0, Number(cloud.boosters.shuffle) || 0),
+                    magnet: Math.max(curB.magnet || 0, Number(cloud.boosters.magnet) || 0)
+                  };
                 }
                 if (cloud.claimedRanks && typeof cloud.claimedRanks === 'object') {
                   this.profile.claimedRanks = { ...this.profile.claimedRanks, ...cloud.claimedRanks };
@@ -3174,32 +3400,34 @@
                 profileRestoredOrChanged = true;
                 try {
                   localStorage.setItem(SAVE_KEY, JSON.stringify(this.profile));
+                  this.mirrorProgressAcrossLocalAccounts(myEmail);
                 } catch (e) {}
                 if (isGmailLogin) {
-                  this.showAdsUnavailableToast(`☁️ Gmail ID Restored: ${this.profile.playerName} (Lv.${this.profile.currentLevel})`);
+                  this.showAdsUnavailableToast(`☁️ Synced on Guest & Gmail: ${this.profile.playerName} (Lv.${this.profile.currentLevel})`);
                 }
-              }
-            } else if (data.myDevice && data.myDevice.name && data.myDevice.name !== 'player_60913') {
-              const srvName = String(data.myDevice.name).trim();
-              const srvTs = Number(data.myDevice.nameUpdatedAt) || 0;
-              const curName = this.getEffectivePlayerName();
-              if (
-                !forceNameUpdate &&
-                srvName &&
-                (curName === 'player_60913' || srvTs > ((this.profile && this.profile.nameUpdatedAt) || 0))
-              ) {
-                this.profile.playerName = srvName;
-                this.profile.nameUpdatedAt = srvTs || Date.now();
-                profileRestoredOrChanged = true;
-                try {
-                  localStorage.setItem('BFP_PLAYER_NAME', srvName);
-                  localStorage.setItem('BFP_NAME_UPDATED_AT', String(this.profile.nameUpdatedAt));
-                  localStorage.setItem(SAVE_KEY, JSON.stringify(this.profile));
-                } catch (e) {}
+              } else if (cloud.name && cloud.name !== 'player_60913') {
+                const srvName = String(cloud.name).trim();
+                const srvTs = Number(cloud.nameUpdatedAt) || 0;
+                const curEffName = this.getEffectivePlayerName();
+                if (
+                  !forceNameUpdate &&
+                  srvName &&
+                  (curEffName === 'player_60913' || srvTs > ((this.profile && this.profile.nameUpdatedAt) || 0))
+                ) {
+                  this.profile.playerName = srvName;
+                  this.profile.nameUpdatedAt = srvTs || Date.now();
+                  profileRestoredOrChanged = true;
+                  try {
+                    localStorage.setItem('BFP_PLAYER_NAME', srvName);
+                    localStorage.setItem('BFP_NAME_UPDATED_AT', String(this.profile.nameUpdatedAt));
+                    localStorage.setItem(SAVE_KEY, JSON.stringify(this.profile));
+                    this.mirrorProgressAcrossLocalAccounts(myEmail);
+                  } catch (e) {}
+                }
               }
             }
 
-            // Rebuild local device registry strictly from real accounts/devices (1 entry per player!)
+            // Rebuild local device registry strictly from real accounts/devices (1 entry per player, including low-level Android players!)
             const merged = {};
             const finalMyName = this.getEffectivePlayerName();
             merged[myDevId] = {
@@ -3207,7 +3435,7 @@
               name: finalMyName,
               nameUpdatedAt: (this.profile && this.profile.nameUpdatedAt) || Date.now(),
               authProvider: (this.profile && this.profile.authProvider) || 'guest',
-              avatarId: (this.profile && this.profile.selectedAvatarId) || 'cool_hoodie',
+              avatarId: (this.profile && this.profile.selectedAvatarId) || 'aviator_girl',
               lvl: Math.max(1, (this.profile && this.profile.currentLevel) || 1),
               pass: Math.max(2800, (this.profile && this.profile.passengersHelped) || (myLvl * 95)),
               isMyDevice: true
@@ -3240,12 +3468,23 @@
             if (profileRestoredOrChanged) {
               const inp = document.getElementById('profile-name-input');
               if (inp && document.activeElement !== inp) inp.value = finalMyName;
+              const authInp = document.getElementById('auth-guest-name-input');
+              if (authInp && document.activeElement !== authInp && finalMyName !== 'player_60913') {
+                authInp.value = finalMyName;
+              }
               this.updateHUD();
               this.syncPlayerHubUI();
+              if (this._inHomeLobby) {
+                this.startHome3DScene();
+              }
             }
             this._renderLeaderboardRowsFromRegistry(merged);
           })
-          .catch(() => {});
+          .catch(() => {
+            this._isServerOffline = true;
+            try { localStorage.setItem('BFP_PENDING_CLOUD_SYNC', '1'); } catch (e) {}
+            this._renderLeaderboardRowsFromRegistry(regObj);
+          });
       }
 
       return regObj;
@@ -3308,6 +3547,10 @@
     }
 
     playRewardedAd(onReward, placementTitle = 'Bus Rush Party — Free Reward!') {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        this.showAdsUnavailableToast('Offline — Connect to internet for Ads');
+        return;
+      }
       // Hook into native Android / AdMob / Unity / WebView ad bridge ONLY if a real ad SDK is active
       if (window.AndroidAds && typeof window.AndroidAds.showRewardedAd === 'function') {
         try {
@@ -3409,7 +3652,170 @@
       return total;
     }
 
-    saveGameProgress(showToast = false) {
+    buildMidLevelSnapshot() {
+      if (this._inHomeLobby || !this.levelNum) return null;
+      if (this.isLevelOver && this.failReason !== 'slots') return null;
+
+      const slotMap = (this.slots || []).map((s) => {
+        let veh = null;
+        if (s.vehicle) {
+          const effCap = Math.max(0, (s.vehicle.cap || 0) - (s.vehicle.inFlightCount || 0));
+          if (effCap > 0) {
+            veh = {
+              id: s.vehicle.id,
+              cap: effCap,
+              maxCap: s.vehicle.maxCap || s.vehicle.cap || effCap,
+              type: s.vehicle.type,
+              subType: s.vehicle.subType,
+              color: s.vehicle.color,
+              scale: s.vehicle.scale || 1.0
+            };
+          }
+        }
+        return {
+          index: s.index,
+          unlocked: !!s.unlocked,
+          vehicle: veh
+        };
+      });
+
+      let extraDeparted = 0;
+      (this.slots || []).forEach((s) => {
+        if (s.vehicle) {
+          const effCap = Math.max(0, (s.vehicle.cap || 0) - (s.vehicle.inFlightCount || 0));
+          if (effCap === 0) extraDeparted += 1;
+        }
+      });
+
+      (this.movingVehicles || []).forEach((mv) => {
+        if (mv && mv.targetSlot && slotMap[mv.targetSlot.index] && !slotMap[mv.targetSlot.index].vehicle) {
+          const effCap = Math.max(0, (mv.cap || 0) - (mv.inFlightCount || 0));
+          if (effCap > 0) {
+            slotMap[mv.targetSlot.index].vehicle = {
+              id: mv.id,
+              cap: effCap,
+              maxCap: mv.maxCap || mv.cap || effCap,
+              type: mv.type,
+              subType: mv.subType,
+              color: mv.color,
+              scale: mv.scale || 1.0
+            };
+          } else {
+            extraDeparted += 1;
+          }
+        }
+      });
+
+      const lotSnap = (this.lotVehicles || []).map((v) => ({
+        id: v.id,
+        x: v.x,
+        z: v.z,
+        dir: v.dir,
+        tilt: v.tilt || 0,
+        scale: v.scale || 1.0,
+        cap: v.cap,
+        maxCap: v.maxCap || v.cap,
+        type: v.type,
+        subType: v.subType,
+        color: v.color
+      }));
+
+      const ringSnap = (this.ovalRingSlots || []).map((r) =>
+        r && r.count > 0 ? { color: r.color, count: r.count } : null
+      );
+      const leftSnap = (this.leftFeederRows || [])
+        .filter((r) => r && r.count > 0)
+        .map((r) => ({ color: r.color, count: r.count }));
+      const rightSnap = (this.rightFeederRows || [])
+        .filter((r) => r && r.count > 0)
+        .map((r) => ({ color: r.color, count: r.count }));
+
+      const hasAnyActiveVehicle = lotSnap.length > 0 || slotMap.some((s) => !!s.vehicle);
+      if (!hasAnyActiveVehicle) return null;
+
+      return {
+        levelNum: this.levelNum,
+        totalBusesSentThisLevel: this.totalBusesSentThisLevel || 0,
+        totalDepartedThisLevel: (this.totalDepartedThisLevel || 0) + extraDeparted + (this.departingVehicles ? this.departingVehicles.length : 0),
+        totalVehiclesInLevel: this.totalVehiclesInLevel || (lotSnap.length + (this.totalBusesSentThisLevel || 0)),
+        levelTimeTotal: this.levelTimeTotal || 90,
+        levelTimeLeft: this.levelTimeLeft || 90,
+        lotVehicles: lotSnap,
+        slots: slotMap,
+        ovalRingSlots: ringSnap,
+        leftFeederRows: leftSnap,
+        rightFeederRows: rightSnap,
+        undoStack: Array.isArray(this._undoStack) ? this._undoStack.slice(-25) : []
+      };
+    }
+
+    saveSessionSnapshot() {
+      if (!this._splashStarted) return;
+      try {
+        const mid = this.buildMidLevelSnapshot();
+        if (mid) {
+          sessionStorage.setItem('BFP_ACTIVE_SESSION_V106', JSON.stringify({
+            v: 106,
+            screen: 'game',
+            levelNum: mid.levelNum,
+            midLevel: mid,
+            ts: Date.now()
+          }));
+        } else if (this._inHomeLobby || this.isLevelOver) {
+          sessionStorage.setItem('BFP_ACTIVE_SESSION_V106', JSON.stringify({
+            v: 106,
+            screen: 'home',
+            levelNum: Math.max(1, (this.profile && this.profile.currentLevel) || 1),
+            ts: Date.now()
+          }));
+        }
+      } catch (e) {}
+    }
+
+    tryRestoreActiveSessionSnapshot() {
+      try {
+        const raw = sessionStorage.getItem('BFP_ACTIVE_SESSION_V106');
+        if (!raw) return false;
+        const snap = JSON.parse(raw);
+        if (!snap || typeof snap !== 'object') return false;
+
+        const studioEl = document.getElementById('splash-studio');
+        const loadingEl = document.getElementById('splash-loading');
+        if (studioEl) {
+          studioEl.classList.add('hidden');
+          studioEl.style.display = 'none';
+        }
+        if (loadingEl) {
+          loadingEl.classList.add('hidden');
+          loadingEl.style.display = 'none';
+        }
+        this._splashStarted = true;
+        this._splashDone = true;
+
+        this.ensureHomeAssetsLoaded();
+        this.initSlots();
+        this.buildPassengerMeshPools();
+        const curLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
+        this.buildEnvironment3D(curLvl);
+        this.drawLuckySpinWheel();
+
+        if (
+          snap.screen === 'game' &&
+          snap.midLevel &&
+          Number(snap.midLevel.levelNum) === curLvl
+        ) {
+          this.restoreMidLevelState(snap.midLevel);
+          return true;
+        }
+
+        this.openHomeScreen();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    saveGameProgress(showToast = false, immediate = false) {
       if (this._saveDebounceTimer) {
         clearTimeout(this._saveDebounceTimer);
         this._saveDebounceTimer = null;
@@ -3418,13 +3824,16 @@
         try {
           this.profile.activeMidLevelState = null;
           localStorage.setItem(SAVE_KEY, JSON.stringify(this.profile));
-          this.syncDevicePlayerRegistry(false, false);
+          this.saveSessionSnapshot();
+          this.mirrorProgressAcrossLocalAccounts();
+          this.syncDevicePlayerRegistry(true, false);
         } catch (e) {}
       };
-      if (showToast) {
+      if (showToast || immediate) {
         doSave();
-        this.triggerSaveToast();
+        if (showToast) this.triggerSaveToast();
       } else {
+        this.saveSessionSnapshot();
         this._saveDebounceTimer = setTimeout(doSave, 350);
       }
     }
@@ -3445,6 +3854,7 @@
       this.isLevelOver = true;
       this._passengersReleased = false;
       this.levelNum = Math.max(1, this.profile.currentLevel || 1);
+      this.saveSessionSnapshot();
 
       ['modal-win', 'modal-fail', 'modal-rate', 'modal-pause', 'modal-spin', 'modal-supplies', 'modal-profile'].forEach((id) => {
         this.closeModal(id);
@@ -4974,7 +5384,7 @@
       if (!list) return;
       list.style.display = 'flex';
 
-      const regObj = this.syncDevicePlayerRegistry(false, false);
+      const regObj = this.syncDevicePlayerRegistry(true, false, false, false, true);
       this._renderLeaderboardRowsFromRegistry(regObj);
     }
 
@@ -5023,6 +5433,14 @@
       realDevicePlayers.sort((a, b) => (b.lvl !== a.lvl ? b.lvl - a.lvl : (b.pass || 0) - (a.pass || 0)));
 
       list.innerHTML = '';
+
+      const isOfflineNow = (typeof navigator !== 'undefined' && navigator.onLine === false) || !!this._isServerOffline;
+      if (isOfflineNow) {
+        const offBanner = document.createElement('div');
+        offBanner.style.cssText = 'background:rgba(15,23,42,0.88); border:1.5px solid #f59e0b; border-radius:12px; padding:7px 10px; margin-bottom:6px; color:#fef08a; font-size:11.5px; font-weight:800; text-align:center;';
+        offBanner.textContent = '📴 Offline Mode — Your ID & Level progress are saved! Connect to internet for live Global Leaderboard.';
+        list.appendChild(offBanner);
+      }
 
       const renderRowAvatarHtml = (r) => {
         if (r.isMe && this.profile && this.profile.selectedAvatarId === 'custom_photo' && this.profile.customPhotoDataUrl) {
@@ -5267,8 +5685,8 @@
       const height = this.container.clientHeight || 850;
       const aspect = width / height;
 
-      const minWidthWorld = 15.4;
-      let fHeight = 30.8;
+      const minWidthWorld = 14.1;
+      let fHeight = 29.8;
       if (fHeight * aspect < minWidthWorld) {
         fHeight = minWidthWorld / aspect;
       }
@@ -5283,8 +5701,8 @@
         100
       );
 
-      this.camera.position.set(0, 25.4, 13.2);
-      this.camera.lookAt(0, 0, -0.35);
+      this.camera.position.set(0, 25.4, 14.05);
+      this.camera.lookAt(0, 0, 0.55);
 
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.canvas,
@@ -5329,6 +5747,20 @@
       this.pointer = new THREE.Vector2();
 
       window.addEventListener('resize', () => this.onResize());
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', () => this.onResize());
+      }
+      if (this.canvas) {
+        this.canvas.addEventListener('webglcontextlost', (e) => {
+          e.preventDefault();
+        }, false);
+        this.canvas.addEventListener('webglcontextrestored', () => {
+          this.onResize();
+          if (this.renderer && this.scene && this.camera && !this._inHomeLobby) {
+            this.renderer.render(this.scene, this.camera);
+          }
+        }, false);
+      }
     }
 
     onResize() {
@@ -5338,8 +5770,8 @@
       this.viewHeight = height;
       const aspect = width / height;
 
-      const minWidthWorld = 15.4;
-      let fHeight = 30.8;
+      const minWidthWorld = 14.1;
+      let fHeight = 29.8;
       if (fHeight * aspect < minWidthWorld) {
         fHeight = minWidthWorld / aspect;
       }
@@ -7226,7 +7658,7 @@
         tireGeo: busTireGeo,
         hubcapGeo: busHubGeo,
         hlPillGeo,
-        arrowGeo: new THREE.PlaneGeometry(0.68, 1.02),
+        arrowGeo: new THREE.PlaneGeometry(0.74, 1.12),
         arrowMat
       };
     }
@@ -7421,20 +7853,7 @@
           group.add(rail);
         }
 
-        // Visually distinguish 40-Seat Grand Mega Buses (twin chrome AC pods) from 24-Seat Coach Buses (single central AC pod)!
-        if (g.roofPodGeo) {
-          if (vehicleData.cap >= 40) {
-            for (const pz of [-0.64, 0.64]) {
-              const pod = new THREE.Mesh(g.roofPodGeo, this._vehCreamTrimMat);
-              pod.position.set(0, 0.915, pz);
-              group.add(pod);
-            }
-          } else if (vehicleData.cap >= 24) {
-            const pod = new THREE.Mesh(g.roofPodGeo, this._vehCreamTrimMat);
-            pod.position.set(0, 0.915, 0);
-            group.add(pod);
-          }
-        }
+        // Keep center roof 100% open & clean so the directional arrow is never blocked or covered!
 
         for (const sx of [-0.36, 0.36]) {
           const hl = new THREE.Mesh(g.hlPillGeo, this._vehHlMat);
@@ -7454,7 +7873,7 @@
 
         const arrow = new THREE.Mesh(g.arrowGeo, g.arrowMat);
         arrow.rotation.x = -Math.PI / 2;
-        arrow.position.set(0, 0.945, 0);
+        arrow.position.set(0, 0.935, 0);
         group.add(arrow);
       }
 
@@ -7491,8 +7910,8 @@
       ctx.closePath();
 
       ctx.lineJoin = 'round';
-      ctx.lineWidth = 9;
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.58)';
+      ctx.lineWidth = 11;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
       ctx.stroke();
 
       ctx.fillStyle = '#ffffff';
@@ -8276,7 +8695,9 @@
     }
 
     spawnGoGatesIntro() {
-      sound.playGoCheer();
+      if (typeof document === 'undefined' || !document.hidden) {
+        sound.playGoCheer();
+      }
       if (sound.musicEnabled) sound.startMusic();
 
       if (this._goBadgeLeftEl) { this._goBadgeLeftEl.remove(); this._goBadgeLeftEl = null; }
@@ -8302,14 +8723,59 @@
     }
 
     restoreMidLevelState(mid) {
+      this._inHomeLobby = false;
+      const homeEl = document.getElementById('home-lobby-screen');
+      if (homeEl) {
+        homeEl.classList.add('hidden');
+        homeEl.classList.remove('launching');
+        homeEl.style.display = 'none';
+      }
+      const liveVid = document.getElementById('home-live-bg-video');
+      if (liveVid && !liveVid.paused) {
+        liveVid.pause();
+      }
+      if (this._failModalTimer) { clearTimeout(this._failModalTimer); this._failModalTimer = null; }
+      if (this._winCheckTimer) { clearTimeout(this._winCheckTimer); this._winCheckTimer = null; }
+      if (this._goGateDelayTimer) { clearTimeout(this._goGateDelayTimer); this._goGateDelayTimer = null; }
+
+      ['modal-win', 'modal-fail', 'modal-rate', 'modal-pause', 'modal-spin', 'modal-supplies', 'modal-profile'].forEach((id) => {
+        this.closeModal(id);
+      });
+      const oosBanner = document.getElementById('out-of-space-banner');
+      if (oosBanner) oosBanner.classList.remove('show');
+      const tagEl = document.getElementById('challenge-tagline');
+      if (tagEl) tagEl.classList.remove('show');
+      const vipOverlay = document.getElementById('vip-selection-overlay');
+      if (vipOverlay) vipOverlay.style.display = 'none';
+      this.activeBoosterMode = null;
+
+      const hud = document.getElementById('hud-layer');
+      if (hud) {
+        hud.style.display = 'flex';
+        hud.style.opacity = '1';
+      }
+
       this.clearLevelMeshes();
       this.isLevelOver = false;
+      this.failReason = null;
+      this._deadlockHoldSec = 0;
+      this._passengersReleased = true;
+      this._leftFeederSlideOffset = 0;
+      this._rightFeederSlideOffset = 0;
+      this.levelIntroRushProgress = 1;
       this.levelNum = mid.levelNum;
       this.totalBusesSentThisLevel = mid.totalBusesSentThisLevel || 0;
+      this.totalDepartedThisLevel = mid.totalDepartedThisLevel || 0;
       this.levelTimeTotal = mid.levelTimeTotal || 90;
       this.levelTimeLeft = typeof mid.levelTimeLeft === 'number' && mid.levelTimeLeft > 5 ? mid.levelTimeLeft : this.levelTimeTotal;
       this._lastUrgentSecond = -1;
-      this.levelIntroRushProgress = 1;
+      this._undoStack = Array.isArray(mid.undoStack) ? mid.undoStack.slice() : [];
+
+      if (this._builtEnvLevelNum !== this.levelNum || this.envGroup.children.length === 0) {
+        this.buildEnvironment3D(this.levelNum);
+      } else {
+        this.syncLevelArchitecturePropsOverlay();
+      }
 
       (mid.lotVehicles || []).forEach((v) => {
         const vObj = {
@@ -8322,6 +8788,8 @@
         this.lotVehicles.push(vObj);
       });
 
+      this.totalVehiclesInLevel = mid.totalVehiclesInLevel || (this.lotVehicles.length + this.totalBusesSentThisLevel);
+
       (mid.slots || []).forEach((savedSlot) => {
         const slot = this.slots[savedSlot.index];
         if (!slot) return;
@@ -8333,20 +8801,29 @@
           }
         }
         if (savedSlot.vehicle && savedSlot.vehicle.cap > 0) {
+          const pScale = savedSlot.vehicle.type === 'bus' ? 0.84 : 0.88;
           const vObj = {
             ...savedSlot.vehicle,
+            parkedScale: pScale,
+            inFlightCount: 0,
             x: slot.x,
             z: slot.z,
             dir: 'UP',
             tilt: slot.tilt
           };
           vObj.mesh = this.createVehicleMesh(vObj);
+          vObj.mesh.scale.set(pScale, pScale, pScale);
           vObj.mesh.position.set(slot.x, 0, slot.z);
           vObj.mesh.rotation.y = slot.tilt;
           this.vehiclesGroup.add(vObj.mesh);
           slot.vehicle = vObj;
         }
       });
+
+      if (this.lotVehicles.length === 0 && !this.slots.some((s) => s.vehicle !== null)) {
+        this.loadLevel(Math.max(1, this.profile.currentLevel || this.levelNum || 1), false);
+        return;
+      }
 
       this.ovalRingSlots = mid.ovalRingSlots || new Array(RING_SLOT_COUNT).fill(null);
       this.leftFeederRows = mid.leftFeederRows || [];
@@ -8356,7 +8833,11 @@
       this.checkAndAutoUnblockLot();
       this.updateHUD();
       this.updateSlotOverlays();
-      this.spawnFloatingText(0, -1, '💾 Resumed Saved Game!', '#5ce68b');
+      this.updateRevolvingLoopAndFeederMeshes(0, performance.now());
+      if (this.renderer && this.scene && this.camera) {
+        this.renderer.render(this.scene, this.camera);
+      }
+      this.saveSessionSnapshot();
     }
 
     /**
@@ -8639,10 +9120,10 @@
         waypoints.push({ x: targetSlot.x, y: 0, z: targetSlot.z });
       } else {
         // Vector-based exit along exact vehicle nose angle into wide outer perimeter lanes
-        // (Parked vehicles are strictly clamped inside [-5.25, +5.25] x [0.22, 11.10], so perimeter lanes at ±6.48, -1.18, 12.22 have >0.60 units of pure open clearance!)
+        // (Parked vehicles are strictly clamped inside [-5.58, +5.58] x [0.14, 11.28], so perimeter lanes at ±6.54, -1.18, 12.28 have >0.55 units of pure open clearance!)
         const { fx, fz } = LevelGenerator.getVehicleForward(vehicle);
-        const minX = -6.48, maxX = 6.48;
-        const minZ = -1.18, maxZ = 12.22;
+        const minX = -6.54, maxX = 6.54;
+        const minZ = -1.18, maxZ = 12.28;
 
         let sX = Infinity;
         if (fx < -1e-4) sX = Math.max(0.2, (minX - vehicle.x) / fx);
@@ -10526,6 +11007,10 @@
     // -----------------------------------------------------------------------
     animate(now) {
       requestAnimationFrame(this.animate);
+      if (typeof document !== 'undefined' && document.hidden) {
+        this.lastFrameTime = now;
+        return;
+      }
       if (this._inHomeLobby) {
         this.lastFrameTime = now;
         return;
@@ -10537,8 +11022,8 @@
       if (this.cameraPanOffsetZ && Math.abs(this.cameraPanOffsetZ) > 0.01) {
         this.cameraPanOffsetZ *= Math.max(0, 1 - dt * 5.2);
         if (Math.abs(this.cameraPanOffsetZ) <= 0.01) this.cameraPanOffsetZ = 0;
-        this.camera.position.set(0, 25.4, 13.2 + this.cameraPanOffsetZ);
-        this.camera.lookAt(0, 0, -0.35 + this.cameraPanOffsetZ * 0.72);
+        this.camera.position.set(0, 25.4, 14.05 + this.cameraPanOffsetZ);
+        this.camera.lookAt(0, 0, 0.55 + this.cameraPanOffsetZ * 0.72);
       }
 
       // Continuous win-condition safety check when all vehicles have left the lot
@@ -10596,13 +11081,15 @@
         }
         if (yieldToAhead) continue;
 
+        const pScale = mv.parkedScale || (mv.type === 'bus' ? 0.84 : 0.88);
         if (dist <= Math.max(0.24, step * 1.05)) {
           mv.mesh.position.set(target.x, target.y || 0, target.z);
           mv.wpIndex++;
           if (mv.wpIndex >= mv.waypoints.length) {
+            mv.parkedScale = pScale;
             mv.mesh.position.set(mv.targetSlot.x, 0, mv.targetSlot.z);
             mv.mesh.rotation.set(0, mv.targetSlot.tilt, 0);
-            mv.mesh.scale.set(0.95, 0.95, 0.95);
+            mv.mesh.scale.set(pScale, pScale, pScale);
             mv.targetSlot.vehicle = mv;
             mv.targetSlot.reserved = false;
             if (mv.trackRecord) {
@@ -10617,6 +11104,10 @@
           mv.mesh.position.x = nextX;
           mv.mesh.position.y += (dy / dist) * step;
           mv.mesh.position.z = nextZ;
+          // Smoothly ease scale from parking-lot scale to slot scale while driving up
+          const curS = mv.mesh.scale.x || (mv.type === 'bus' ? 0.58 : 0.71);
+          const nextS = curS + (pScale - curS) * Math.min(1, dt * 4.5);
+          mv.mesh.scale.set(nextS, nextS, nextS);
           if (Math.hypot(dx, dz) > 0.04) {
             mv.mesh.rotation.y = nextRotY;
           }
@@ -10743,7 +11234,8 @@
 
             slot.vehicle.bounceTimer = 0.065;
             if (slot.vehicle.mesh) {
-              slot.vehicle.mesh.scale.set(1.08, 1.12, 1.08);
+              const pS = slot.vehicle.parkedScale || (slot.vehicle.type === 'bus' ? 0.84 : 0.88);
+              slot.vehicle.mesh.scale.set(pS * 1.09, pS * 1.13, pS * 1.09);
             }
 
             this.updateSlotBadgeNumbersOnly();
@@ -10752,7 +11244,8 @@
             if (slot.vehicle.cap === 0) {
               const departingBus = slot.vehicle;
               slot.vehicle = null;
-              departingBus.mesh.scale.set(1, 1, 1);
+              const pS = departingBus.parkedScale || (departingBus.type === 'bus' ? 0.84 : 0.88);
+              departingBus.mesh.scale.set(pS, pS, pS);
               sound.playBusDepart();
               this.spawnConfettiBurst(slot.x, slot.z);
 
@@ -10783,7 +11276,8 @@
         if (sv && sv.bounceTimer > 0) {
           sv.bounceTimer -= dt;
           if (sv.bounceTimer <= 0 && sv.mesh) {
-            sv.mesh.scale.set(1, 1, 1);
+            const pS = sv.parkedScale || (sv.type === 'bus' ? 0.84 : 0.88);
+            sv.mesh.scale.set(pS, pS, pS);
           }
         }
       }
@@ -11659,12 +12153,19 @@
         });
       }
 
-      // In-Game Login & Guest Account Modal Handlers (#modal-auth-login — Shows ONLY ONCE until user clicks Logout!)
+      // In-Game Login & Guest Account Modal Handlers (#modal-auth-login — Bi-Directional Guest <-> Gmail Sync!)
       const completeAuthLogin = (provider, emailVal = '') => {
         try { sound.playButtonClick(); } catch (err) {}
         const authInp = document.getElementById('auth-guest-name-input');
         const errEl = document.getElementById('auth-guest-error');
+        const existingSavedName = this.getEffectivePlayerName();
+        const hasRealSavedName = !!(existingSavedName && existingSavedName !== 'player_60913');
+
         let rawName = authInp ? authInp.value.trim() : '';
+        if (!rawName && hasRealSavedName) {
+          rawName = existingSavedName;
+          if (authInp) authInp.value = rawName;
+        }
         if (!rawName && provider === 'google' && emailVal) {
           rawName = emailVal.split('@')[0].slice(0, 16);
           if (authInp) authInp.value = rawName;
@@ -11683,22 +12184,62 @@
         }
         if (errEl) errEl.style.display = 'none';
         if (authInp) authInp.style.borderColor = '#38bdf8';
+
+        const prevProvider = (this.profile && this.profile.authProvider) || 'guest';
+        const prevEmail = (this.profile && this.profile.authEmail) || '';
         const isGmail = provider === 'google' && emailVal && emailVal.includes('@');
+        const cleanEmail = isGmail ? emailVal.trim().toLowerCase().slice(0, 64) : '';
+        const wasGmailToGuest = !isGmail && (prevProvider === 'google' || !!prevEmail || !!(this.profile && this.profile._lastLinkedEmail));
+
+        if (cleanEmail) {
+          this.profile._lastLinkedEmail = cleanEmail;
+        }
         this.profile.authProvider = isGmail ? 'google' : 'guest';
-        this.profile.authEmail = isGmail ? emailVal.trim().toLowerCase().slice(0, 64) : '';
+        this.profile.authEmail = cleanEmail;
         this.profile.authCompletedV87 = true;
         this.profile.authCompletedV90 = true;
+
+        // Merge local Guest & Gmail mirrors so data stays saved on BOTH Guest and Gmail!
+        this.mergeLocalAccountMirrorsIntoProfile(cleanEmail || prevEmail || this.profile._lastLinkedEmail || '');
+
         try {
           localStorage.setItem('BFP_AUTH_LOGGED_IN', '1');
           localStorage.removeItem('BFP_AUTH_LOGGED_OUT');
         } catch (e) {}
-        this.setPlayerNameEverywhere(rawName, false);
-        if (isGmail) {
-          this.syncDevicePlayerRegistry(true, false, true);
-        }
+
+        // Update name & mirror onto both local slots, then sync with cloud
+        const nowTs = Date.now();
+        this.profile.playerName = rawName.slice(0, 16);
+        this.profile.nameUpdatedAt = nowTs;
+        try {
+          localStorage.setItem('BFP_PLAYER_NAME', this.profile.playerName);
+          localStorage.setItem('BFP_NAME_UPDATED_AT', String(nowTs));
+          localStorage.setItem(SAVE_KEY, JSON.stringify(this.profile));
+          this.mirrorProgressAcrossLocalAccounts(cleanEmail || prevEmail || this.profile._lastLinkedEmail || '');
+        } catch (e) {}
+
+        const profInp = document.getElementById('profile-name-input');
+        if (profInp && document.activeElement !== profInp) profInp.value = this.profile.playerName;
+        const hudNameEl = document.getElementById('hud-player-name');
+        if (hudNameEl) hudNameEl.textContent = this.profile.playerName;
+
         this.syncAuthProviderBadgeUI();
+        this.updateHUD();
+        this.syncPlayerHubUI();
+        if (this._inHomeLobby) {
+          this.startHome3DScene();
+        }
+
+        if (isGmail) {
+          this.syncDevicePlayerRegistry(true, false, true, false, true);
+        } else {
+          this.syncDevicePlayerRegistry(true, true, false, wasGmailToGuest, true);
+        }
+        this.populateLeaderboard();
         this.closeModal('modal-auth-login');
-        const label = isGmail ? `🔵 Signed in with Gmail (${this.profile.authEmail})` : `🎮 Welcome, ${rawName}!`;
+        const label = isGmail
+          ? `🔵 Synced Guest & Gmail (${this.profile.authEmail})`
+          : `🎮 Active as Guest (${this.profile.playerName})`;
         this.showAdsUnavailableToast(`✅ ${label}`);
       };
 
@@ -11710,13 +12251,17 @@
 
       bindTap('btn-auth-google', () => {
         try { sound.playButtonClick(); } catch (err) {}
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          this.showAdsUnavailableToast('Offline — Internet required for Google Sign-In');
+          return;
+        }
 
         // Also show the direct Gmail box so the user can either pick via Google OAuth popup OR enter their Gmail directly on any device!
         const subForm = document.getElementById('auth-social-subform');
         const emailInp = document.getElementById('auth-social-email-input');
         if (subForm) subForm.style.display = 'block';
-        if (emailInp && !emailInp.value && this.profile && this.profile.authEmail) {
-          emailInp.value = this.profile.authEmail;
+        if (emailInp && !emailInp.value && this.profile && (this.profile.authEmail || this.profile._lastLinkedEmail)) {
+          emailInp.value = this.profile.authEmail || this.profile._lastLinkedEmail;
         }
 
         // Launch live Google OAuth 2.0 Account Picker via Google Identity Services if available
@@ -11741,7 +12286,11 @@
                         const gName = String(info.given_name || info.name || 'Player').trim().slice(0, 16);
                         const gEmail = String(info.email || '').trim().toLowerCase();
                         const authInp = document.getElementById('auth-guest-name-input');
-                        if (authInp && gName) authInp.value = gName;
+                        const curSaved = this.getEffectivePlayerName();
+                        // Preserve player's existing Guest name (e.g. "Rafay") if already set; only fill Google name if empty!
+                        if (authInp && !authInp.value.trim() && (!curSaved || curSaved === 'player_60913') && gName) {
+                          authInp.value = gName;
+                        }
                         if (emailInp && gEmail) emailInp.value = gEmail;
                         completeAuthLogin('google', gEmail);
                       }
@@ -12148,21 +12697,26 @@
 
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
-          const winOpen = document.getElementById('modal-win').classList.contains('active');
-          const rateOpen = document.getElementById('modal-rate').classList.contains('active');
-          if (this._splashStarted && !this._inHomeLobby && !winOpen && !rateOpen) {
-            this._leftMidLevel = true;
+          this.saveGameProgress(false, true);
+          if (sound.ctx && sound.ctx.state === 'running') {
+            sound.ctx.suspend().catch(() => {});
           }
-          this.saveGameProgress(false);
-        } else if (this._leftMidLevel) {
-          this._leftMidLevel = false;
-          document.getElementById('modal-fail').classList.remove('active');
-          document.getElementById('modal-pause').classList.remove('active');
-          this.loadLevel(this.profile.currentLevel, true);
+        } else {
+          this.lastFrameTime = performance.now();
+          if (sound.ctx && sound.ctx.state === 'suspended' && (sound.musicEnabled || sound.sfxEnabled)) {
+            sound.ctx.resume().catch(() => {});
+          }
+          if (!this._inHomeLobby) {
+            this.onResize();
+          }
         }
       });
 
-      window.addEventListener('beforeunload', () => this.saveGameProgress(false));
+      window.addEventListener('blur', () => {
+        this.saveSessionSnapshot();
+      }, { passive: true });
+      window.addEventListener('pagehide', () => this.saveGameProgress(false, true));
+      window.addEventListener('beforeunload', () => this.saveGameProgress(false, true));
     }
 
     emergencyClearOneSlot() {

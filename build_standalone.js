@@ -1,7 +1,9 @@
 const fs = require('fs');
 const path = require('path');
 
-const distDir = path.join(__dirname, 'dist');
+const distDir = fs.existsSync(path.join(__dirname, 'dist', 'index.html'))
+  ? path.join(__dirname, 'dist')
+  : __dirname;
 
 function toDataUrl(filePath, mime) {
   const buf = fs.readFileSync(filePath);
