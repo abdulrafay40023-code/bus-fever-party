@@ -28,11 +28,11 @@
     },
     blue: {
       id: 'blue',
-      name: 'Blue',
-      hex: 0x1565d8,
-      darkHex: 0x0f3f8c,
-      css: '#1565d8',
-      borderCss: '#93c5fd',
+      name: 'Dark Blue',
+      hex: 0x0b258a,
+      darkHex: 0x05124d,
+      css: '#0b258a',
+      borderCss: '#60a5fa',
       textCss: '#ffffff'
     },
     red: {
@@ -73,12 +73,12 @@
     },
     cyan: {
       id: 'cyan',
-      name: 'Cyan',
-      hex: 0x0284c7,
-      darkHex: 0x075985,
-      css: '#0284c7',
-      borderCss: '#a5f3fc',
-      textCss: '#ffffff'
+      name: 'Light Blue',
+      hex: 0x56e4ff,
+      darkHex: 0x16a8cc,
+      css: '#56e4ff',
+      borderCss: '#e0faff',
+      textCss: '#0f172a'
     },
     orange: {
       id: 'orange',
@@ -2584,7 +2584,7 @@
           loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=83')";
         }
         // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops, active sessions & offline mode!)
-        const CLIENT_BUILD_TAG = 'bus-rush-party-v109';
+        const CLIENT_BUILD_TAG = 'bus-rush-party-v110';
         this._isServerOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
         this._detectedDeviceModel = '';
         if (typeof navigator !== 'undefined' && navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === 'function') {
@@ -2638,29 +2638,62 @@
           }
         });
       } catch (e) {}
-      this.loadSaveData();
-      this.initThreeScene();
-      this.bindUIEvents();
+      const _previewParam = (typeof window !== 'undefined' && window.location && window.location.search)
+        ? new URLSearchParams(window.location.search).get('preview')
+        : null;
+      this._isMapPreviewMode = !!(_previewParam && Number(_previewParam) >= 1);
 
-      const restoredActiveSession = this.tryRestoreActiveSessionSnapshot();
-      if (!restoredActiveSession) {
-        // Run Opening Studio Splash ("TEALS") + 60-FPS Loading Screen (0% -> 100%) immediately with ZERO startup stall!
-        this.runOpeningSplashSequence();
+      if (this._isMapPreviewMode) {
+        this.profile.sfx = false;
+        this.profile.music = false;
+        this.profile.level1GuideDone = true;
+        this.profile.authCompletedV90 = true;
+        sound.sfxEnabled = false;
+        sound.musicEnabled = false;
+        this.initThreeScene();
+        this.bindUIEvents();
+        this._splashStarted = true;
+        this._splashDone = true;
+        this._inHomeLobby = false;
+        ['splash-studio', 'splash-loading', 'home-lobby-screen', 'modal-auth-login', 'level1-guide-overlay', 'challenge-tagline'].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) { el.style.setProperty('display', 'none', 'important'); el.classList.remove('active', 'show'); }
+        });
+        this.initSlots();
+        this.buildPassengerMeshPools();
+        this.onResize();
+        this.loadPreviewLevel(Number(_previewParam));
+        window.previewBusLevel = (n) => this.loadPreviewLevel(n);
+        window.addEventListener('message', (ev) => {
+          if (ev && ev.data && ev.data.type === 'BFP_SET_PREVIEW_LEVEL') {
+            this.loadPreviewLevel(ev.data.level);
+          }
+        });
+      } else {
+        this.loadSaveData();
+        this.initThreeScene();
+        this.bindUIEvents();
 
-        // Warm up 3D slots, passenger mesh pools, and cached environment texture asynchronously after the opening studio fade!
-        setTimeout(() => {
-          if (this._inHomeLobby || !this.slots || this.slots.length === 0) {
-            this.initSlots();
-            this.buildPassengerMeshPools();
-          }
-        }, 650);
-        setTimeout(() => {
-          const startLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
-          if (this._builtEnvLevelNum !== startLvl || !this.envGroup || this.envGroup.children.length === 0) {
-            this.buildEnvironment3D(startLvl);
-          }
-          this.drawLuckySpinWheel();
-        }, 1150);
+        const restoredActiveSession = this.tryRestoreActiveSessionSnapshot();
+        if (!restoredActiveSession) {
+          // Run Opening Studio Splash ("TEALS") + 60-FPS Loading Screen (0% -> 100%) immediately with ZERO startup stall!
+          this.runOpeningSplashSequence();
+
+          // Warm up 3D slots, passenger mesh pools, and cached environment texture asynchronously after the opening studio fade!
+          setTimeout(() => {
+            if (this._inHomeLobby || !this.slots || this.slots.length === 0) {
+              this.initSlots();
+              this.buildPassengerMeshPools();
+            }
+          }, 650);
+          setTimeout(() => {
+            const startLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
+            if (this._builtEnvLevelNum !== startLvl || !this.envGroup || this.envGroup.children.length === 0) {
+              this.buildEnvironment3D(startLvl);
+            }
+            this.drawLuckySpinWheel();
+          }, 1150);
+        }
       }
 
       this.lastFrameTime = performance.now();
@@ -3289,6 +3322,7 @@
       isGuestSwitch = false,
       forceLeaderboardRefresh = false
     ) {
+      if (this._isMapPreviewMode) return {};
       const myDevId = this.getOrCreateDeviceId();
       const myName = this.getEffectivePlayerName();
       const myLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
@@ -3809,7 +3843,7 @@
     }
 
     saveSessionSnapshot() {
-      if (!this._splashStarted) return;
+      if (this._isMapPreviewMode || !this._splashStarted) return;
       try {
         const mid = this.buildMidLevelSnapshot();
         if (mid) {
@@ -3874,7 +3908,53 @@
       }
     }
 
+    loadPreviewLevel(lvlNum) {
+      const clamped = Math.max(1, Math.min(5000, Math.floor(Number(lvlNum) || 1)));
+      this._inHomeLobby = false;
+      this.profile.currentLevel = clamped;
+      this.profile.highestLevel = clamped;
+      this.profile.level1GuideDone = true;
+      this.loadLevel(clamped, false);
+      if (this._goGateDelayTimer) { clearTimeout(this._goGateDelayTimer); this._goGateDelayTimer = null; }
+      if (this._l1GuideStartTimer) { clearTimeout(this._l1GuideStartTimer); this._l1GuideStartTimer = null; }
+      this.stopLevel1Guide();
+      ['splash-studio', 'splash-loading', 'home-lobby-screen', 'modal-auth-login', 'level1-guide-overlay', 'challenge-tagline'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) { el.style.setProperty('display', 'none', 'important'); el.classList.remove('active', 'show'); }
+      });
+      this._passengersReleased = true;
+      this.levelIntroRushProgress = 1;
+      this._leftFeederSlideOffset = 0;
+      this._rightFeederSlideOffset = 0;
+      const baseT = performance.now();
+      for (let step = 0; step < 50; step++) {
+        this.updateRevolvingLoopAndFeederMeshes(0.055, baseT + step * 55);
+      }
+      this.updateHUD();
+      this.updateSlotOverlays();
+      if (this.renderer && this.scene && this.camera) {
+        this.renderer.render(this.scene, this.camera);
+      }
+      const era = LevelGenerator.getWorldEraForLevel(clamped);
+      const arch = clamped === 1 ? -1 : LevelGenerator.getArchetypeForLevel(clamped);
+      const info = {
+        type: 'BFP_PREVIEW_LOADED',
+        lvl: clamped,
+        vehicles: this.lotVehicles.length,
+        passengers: this.getTotalRemainingPassengers(),
+        era,
+        arch
+      };
+      try {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage(info, '*');
+        }
+      } catch (e) {}
+      return info;
+    }
+
     saveGameProgress(showToast = false, immediate = false) {
+      if (this._isMapPreviewMode) return;
       if (this._saveDebounceTimer) {
         clearTimeout(this._saveDebounceTimer);
         this._saveDebounceTimer = null;

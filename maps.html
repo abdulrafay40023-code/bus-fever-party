@@ -3,28 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bus Rush Party — Level 1 to 5000 Visual Map Atlas (v99)</title>
+  <title>Bus Rush Party — Real 3D Live Level Maps (1 – 5000)</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="icon_192.png" />
   <style>
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
       padding: 0;
-      background: #0f172a;
+      min-height: 100%;
+      background: radial-gradient(circle at top, #1e3a8a 0%, #0f172a 58%, #020617 100%);
       color: #f8fafc;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
     }
+
     .topbar {
       position: sticky;
       top: 0;
       z-index: 100;
       background: rgba(15, 23, 42, 0.96);
-      backdrop-filter: blur(10px);
+      backdrop-filter: blur(12px);
       border-bottom: 2px solid #334155;
-      padding: 12px 18px;
+      padding: 10px 16px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
     }
+
     .topbar-row {
       display: flex;
       flex-wrap: wrap;
@@ -32,27 +36,37 @@
       justify-content: space-between;
       gap: 10px;
     }
+
     .brand {
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 900;
-      color: #facc15;
+      color: #fde047;
+      display: flex;
+      align-items: center;
+      gap: 8px;
     }
+
     .controls, .world-tabs {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
     }
+
     .btn {
       background: linear-gradient(180deg, #3b82f6, #1d4ed8);
       color: #fff;
       border: 1.5px solid #93c5fd;
       border-radius: 10px;
-      padding: 7px 13px;
+      padding: 7px 12px;
       font-size: 12.5px;
       font-weight: 800;
       cursor: pointer;
+      transition: transform 0.1s ease, filter 0.15s ease;
     }
+    .btn:hover { filter: brightness(1.1); }
+    .btn:active { transform: scale(0.96); }
+
     .btn.gold {
       background: linear-gradient(180deg, #facc15, #ca8a04);
       color: #0f172a;
@@ -62,546 +76,412 @@
     .btn.w2 { background: linear-gradient(180deg, #0284c7, #0369a1); border-color: #7dd3fc; }
     .btn.w3 { background: linear-gradient(180deg, #d97706, #b45309); border-color: #fde047; }
     .btn.w4 { background: linear-gradient(180deg, #9333ea, #581c87); border-color: #d8b4fe; }
+    .btn.back { background: linear-gradient(180deg, #475569, #1e293b); border-color: #94a3b8; }
+
     .inp {
       background: #1e293b;
       color: #fff;
       border: 1.5px solid #60a5fa;
       border-radius: 10px;
       padding: 7px 10px;
-      width: 110px;
+      width: 96px;
       font-size: 13px;
-      font-weight: 800;
+      font-weight: 900;
+      text-align: center;
     }
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
-      gap: 16px;
-      padding: 18px;
-      max-width: 1680px;
+
+    .workspace {
+      max-width: 1460px;
       margin: 0 auto;
+      padding: 16px;
+      display: grid;
+      grid-template-columns: minmax(330px, 430px) 1fr;
+      gap: 20px;
+      align-items: start;
     }
-    .card {
-      background: #1e293b;
-      border: 2px solid #475569;
-      border-radius: 16px;
-      overflow: hidden;
-      box-shadow: 0 10px 24px rgba(0,0,0,0.45);
+
+    .stage-col {
       display: flex;
       flex-direction: column;
-    }
-    .card-hdr {
-      padding: 8px 12px;
-      background: #0f172a;
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-      border-bottom: 1px solid #334155;
-    }
-    .card-hdr-top {
-      display: flex;
       align-items: center;
-      justify-content: space-between;
+      gap: 10px;
+      position: sticky;
+      top: 112px;
     }
-    .lvl-num {
-      font-size: 15px;
-      font-weight: 900;
-      color: #facc15;
+
+    .phone-frame {
+      width: 100%;
+      max-width: 410px;
+      aspect-ratio: 430 / 840;
+      max-height: calc(100vh - 155px);
+      border-radius: 26px;
+      border: 4px solid #60a5fa;
+      background: #0b1528;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(255,255,255,0.12);
+      overflow: hidden;
+      position: relative;
     }
-    .world-badge {
-      font-size: 10.5px;
-      font-weight: 900;
-      padding: 2px 7px;
-      border-radius: 6px;
-      background: #334155;
-      color: #f8fafc;
+
+    #live-3d-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+      background: #132238;
     }
-    .lvl-meta {
-      font-size: 11px;
+
+    .stage-hint {
+      font-size: 12px;
       font-weight: 700;
       color: #93c5fd;
+      text-align: center;
     }
-    .map-canvas {
-      width: 100%;
-      aspect-ratio: 360 / 520;
-      display: block;
+
+    .panel-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .stats-card {
+      background: rgba(15, 23, 42, 0.88);
+      border: 2px solid #3b82f6;
+      border-radius: 18px;
+      padding: 14px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    .stats-main {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .stats-lvl {
+      font-size: 22px;
+      font-weight: 900;
+      color: #fde047;
+    }
+
+    .stats-sub {
+      font-size: 13px;
+      font-weight: 700;
+      color: #cbd5e1;
+    }
+
+    .stats-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .stat-pill {
+      background: #1e293b;
+      border: 1.5px solid #475569;
+      border-radius: 10px;
+      padding: 6px 12px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+
+    .grid-card {
+      background: rgba(15, 23, 42, 0.86);
+      border: 1.5px solid #334155;
+      border-radius: 18px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .grid-hdr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .grid-title {
+      font-size: 15px;
+      font-weight: 900;
+      color: #e2e8f0;
+    }
+
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+      gap: 8px;
+    }
+
+    .lvl-tile {
+      background: #1e293b;
+      border: 1.5px solid #475569;
+      border-radius: 12px;
+      padding: 8px 6px;
+      color: #f8fafc;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: transform 0.1s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+    .lvl-tile:hover {
+      border-color: #60a5fa;
+      background: #24344e;
+      transform: translateY(-1px);
+    }
+    .lvl-tile.active {
+      background: linear-gradient(180deg, #2563eb, #1e3a8a);
+      border-color: #fde047;
+      box-shadow: 0 0 0 2px rgba(250, 204, 21, 0.45);
+    }
+    .lt-num {
+      font-size: 14px;
+      font-weight: 900;
+      color: #fde047;
+    }
+    .lt-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: #cbd5e1;
+      text-align: center;
+      line-height: 1.2;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    @media (max-width: 860px) {
+      .workspace {
+        grid-template-columns: 1fr;
+      }
+      .stage-col {
+        position: static;
+      }
+      .phone-frame {
+        max-height: 76vh;
+      }
     }
   </style>
 </head>
 <body>
   <div class="topbar">
     <div class="topbar-row">
-      <div class="brand">🚌 Bus Rush Party — Full Scenic Level Maps Atlas (Levels 1 – 1500 & up to 5000)</div>
+      <div class="brand">🚌 Bus Rush Party — Real 3D Live Level Maps (Levels 1 – 5000)</div>
       <div class="controls">
-        <button class="btn" id="btn-prev">◀ Prev 50</button>
-        <span id="page-label" style="font-weight:900; font-size:14px; color:#e2e8f0; min-width:140px; text-align:center;">Levels 1 – 50</span>
-        <button class="btn" id="btn-next">Next 50 ▶</button>
-        <input type="number" id="jump-input" class="inp" min="1" max="5000" placeholder="Level 1-5000" />
-        <button class="btn gold" id="btn-jump">Go to Level</button>
-        <button class="btn" onclick="location.href='/?play=1'">🎮 Back to Game</button>
+        <button type="button" class="btn" id="btn-m10">◀◀ -10</button>
+        <button type="button" class="btn" id="btn-prev1">◀ Prev</button>
+        <input type="number" id="jump-input" class="inp" min="1" max="5000" value="1" />
+        <button type="button" class="btn gold" id="btn-jump">Go</button>
+        <button type="button" class="btn" id="btn-next1">Next ▶</button>
+        <button type="button" class="btn" id="btn-p10">+10 ▶▶</button>
+        <button type="button" class="btn back" onclick="location.href='/?play=1'">🎮 Play Game</button>
       </div>
     </div>
     <div class="world-tabs">
-      <button class="btn w1" onclick="window.jumpToPage(1)">🌍 World 1: Lv 1–100 (Classic Plaza • 48–56 Buses)</button>
-      <button class="btn w2" onclick="window.jumpToPage(101)">🗽 World 2: Lv 101–500 (Cottage Meadow & Statue of Liberty Harbor)</button>
-      <button class="btn w3" onclick="window.jumpToPage(501)">🏮 World 3: Lv 501–1000 (Lighthouse Fountain, Pagoda Lotus & Windmill Farm)</button>
-      <button class="btn w4" onclick="window.jumpToPage(1001)">💀 World 4: Lv 1001–1500 (Horror Graveyard, Dragon, Skull, Spider, Scorpion & Mecha)</button>
+      <button type="button" class="btn w1" data-world="1">🌍 World 1: Lv 1–100 (Classic Plaza)</button>
+      <button type="button" class="btn w2" data-world="101">🗽 World 2: Lv 101–500 (Cottage &amp; Harbor)</button>
+      <button type="button" class="btn w3" data-world="501">🏮 World 3: Lv 501–1000 (Lighthouse, Pagoda &amp; Windmill)</button>
+      <button type="button" class="btn w4" data-world="1001">💀 World 4: Lv 1001–1500+ (Horror, Dragon, Skull, Spider &amp; Mecha)</button>
     </div>
   </div>
-  <div class="grid" id="maps-grid"></div>
 
-  <script>
-    window.BFP_PORTAL_ACTIVE = true;
-  </script>
+  <div class="workspace">
+    <div class="stage-col">
+      <div class="phone-frame">
+        <iframe id="live-3d-frame" src="/?play=1&preview=1" title="Real 3D Live Level Map Preview"></iframe>
+      </div>
+      <div class="stage-hint">⚡ Live Real 3D Engine • Keyboard <b>← / →</b> se bhi next/prev level dekh sakte hain (Progress safe rahega!)</div>
+    </div>
+
+    <div class="panel-col">
+      <div class="stats-card">
+        <div class="stats-main">
+          <div class="stats-lvl" id="stats-lvl">Level 1</div>
+          <div class="stats-sub" id="stats-sub">World 1 • Balanced Normal Welcome Plaza</div>
+        </div>
+        <div class="stats-pills">
+          <div class="stat-pill" id="stat-veh">🚌 24 Vehicles</div>
+          <div class="stat-pill" id="stat-pax">🧍 456 Passengers</div>
+          <div class="stat-pill" id="stat-era">🌍 World 1</div>
+        </div>
+      </div>
+
+      <div class="grid-card">
+        <div class="grid-hdr">
+          <div class="grid-title" id="grid-range-label">Quick Jump: Levels 1 – 50</div>
+          <div class="controls">
+            <button type="button" class="btn" id="btn-prev50">◀ Prev 50</button>
+            <button type="button" class="btn" id="btn-next50">Next 50 ▶</button>
+          </div>
+        </div>
+        <div class="level-grid" id="level-grid"></div>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
-      const COLORS_HEX = {
-        yellow: '#e59e00',
-        blue:   '#1565d8',
-        red:    '#d92323',
-        green:  '#18a82b',
-        purple: '#7e22ce',
-        brown:  '#78350f',
-        cyan:   '#0284c7',
-        orange: '#ea580c',
-        pink:   '#db2777'
-      };
-      const ARCH_NAMES = {
-        0: 'Boy Figure + 4 Flowers',
-        1: 'Swirl Vortex + 3-Col Highway',
-        2: '10×6 Harbor Fortress + Cross',
-        3: 'Giant Crab 🦀 + Ocean Wave',
-        4: '5-Pointed Kaleidoscope Star',
-        5: 'Central Fountain Courtyard',
-        6: 'Sculpted 3D Heart ♡',
-        7: '4-Corner Lotus Ponds + Cross',
-        8: 'Windmill Columns + 45° Diamond',
-        9: 'Haunted Octagon + 45° Diamond',
-        10: 'Fire-Breathing Dragon 🐉',
-        11: 'Horned Mecha Titan 👹',
-        12: '3-Layer Square Spiral [@]',
-        13: '3-Ring Circular Whirlpool (O)',
-        14: '45° Diagonal Criss-Cross',
-        15: 'Giant Monarch Butterfly 🦋',
-        16: '7×7 Rotated 45° Diamond ◇',
-        17: 'Cyber Robot Mask 🤖',
-        18: 'Giant Haunted Skull 💀',
-        19: '5-Pointed Royal Starburst ☆',
-        20: 'Giant 8-Legged Spider 🕷️',
-        21: 'Giant Armored Scorpion 🦂'
-      };
-      const pairedTrackShapes = ['heart', 'infinity', 'heart', 'hexagon', 'octagon', 'star', 'oval', 'diamond', 'clover', 'diamond'];
-      const getTrackShape = (lvl) => lvl === 1 ? 'oval' : lvl === 2 ? 'diamond' : lvl === 3 ? 'heart' : pairedTrackShapes[(lvl - 1) % 10];
-
-      function getWorldThemePreview(lvl, arch) {
-        const era = LevelGen.getWorldEraForLevel(lvl);
-        if (era === 1) {
-          return { badge: 'W1 • Classic Plaza', topCol: '#588c32', apronCol: null, lotCol: '#abb7cc', roadCol: '#414757', isHorror: false, era: 1, scene: 'plaza' };
-        }
-        if (era === 2) {
-          const isCottage = arch === 0 || (arch !== 2 && arch !== 3 && lvl % 2 === 1);
-          if (isCottage) {
-            return { badge: 'W2 • Cottage Meadow', topCol: '#61a336', apronCol: '#e8cfa8', lotCol: '#7eb344', roadCol: '#4e5668', isHorror: false, era: 2, scene: 'cottage' };
-          }
-          return { badge: 'W2 • Liberty Harbor', topCol: '#2589c2', apronCol: '#e5d9c8', lotCol: '#a5b1c4', roadCol: '#454d5e', isHorror: false, era: 2, scene: 'harbor' };
-        }
-        if (era === 3) {
-          if (arch === 5 || (arch !== 7 && arch !== 8 && lvl % 3 === 1)) {
-            return { badge: 'W3 • Lighthouse Bay', topCol: '#2188bf', apronCol: '#edd7b7', lotCol: '#adb8ca', roadCol: '#3f4859', isHorror: false, era: 3, scene: 'lighthouse' };
-          }
-          if (arch === 7 || (arch !== 8 && lvl % 3 === 2)) {
-            return { badge: 'W3 • Pagoda Waterfall', topCol: '#398a55', apronCol: '#e2d5c4', lotCol: '#a9b4c7', roadCol: '#3d4355', isHorror: false, era: 3, scene: 'pagoda' };
-          }
-          return { badge: 'W3 • Dutch Windmill', topCol: '#659930', apronCol: '#e8d2b0', lotCol: '#79ae40', roadCol: '#414555', isHorror: false, era: 3, scene: 'windmill' };
-        }
-        if (arch === 9 || arch === 10 || (arch !== 18 && arch !== 20 && arch !== 21 && arch !== 11 && lvl % 4 === 1)) {
-          return { badge: 'W4 • Haunted Graveyard', topCol: '#1e3329', apronCol: '#cbb598', lotCol: arch === 9 ? '#36543b' : '#282c3d', roadCol: '#1b1e27', isHorror: true, era: 4, scene: 'graveyard' };
-        }
-        if (arch === 18 || (arch !== 20 && arch !== 21 && arch !== 11 && lvl % 4 === 2)) {
-          return { badge: 'W4 • Spooky Carnival', topCol: '#1e1433', apronCol: null, lotCol: '#29233d', roadCol: '#181423', isHorror: true, era: 4, scene: 'carnival' };
-        }
-        if (arch === 20 || arch === 21 || (arch !== 11 && lvl % 4 === 3)) {
-          return { badge: 'W4 • Blood-Moon Crypt', topCol: '#28121a', apronCol: null, lotCol: '#2d2532', roadCol: '#1b151e', isHorror: true, era: 4, scene: 'crypt' };
-        }
-        return { badge: 'W4 • Biohazard Mecha Lab', topCol: '#13242d', apronCol: null, lotCol: '#232f3a', roadCol: '#131b22', isHorror: true, era: 4, scene: 'biohazard' };
-      }
-
-      function getTrackPoint(shape, rawTheta) {
-        const centerZ = -8.55;
-        const c = Math.cos(rawTheta);
-        const s = Math.sin(rawTheta);
-        if (shape === 'diamond') {
-          const p = 1.36;
-          const norm = Math.pow(Math.pow(Math.abs(c), p) + Math.pow(Math.abs(s), p), 1 / p) || 1;
-          return { x: (c / norm) * 3.68, z: centerZ + (s / norm) * 2.38 };
-        }
-        if (shape === 'star') {
-          const wave = 1.0 + 0.135 * Math.cos(5 * (rawTheta - Math.PI * 0.5));
-          return { x: c * 3.58 * wave, z: centerZ + s * 2.28 * wave };
-        }
-        if (shape === 'heart') {
-          const tTheta = rawTheta + 0.14 * Math.sin(2 * rawTheta);
-          const s2 = Math.sin(tTheta);
-          const c2 = Math.cos(tTheta);
-          const topDip = s2 < 0 ? 0.58 * s2 * s2 : -0.14 * s2 * s2;
-          const sideSwell = 1.0 - 0.06 * s2;
-          return { x: c2 * 3.56 * sideSwell, z: centerZ + s2 * 2.24 + topDip };
-        }
-        if (shape === 'infinity') {
-          const tTheta = rawTheta + 0.16 * Math.sin(2 * rawTheta);
-          const s2 = Math.sin(tTheta);
-          const c2 = Math.cos(tTheta);
-          const pinch = 1.0 - 0.22 * s2 * s2;
-          return { x: c2 * 3.62, z: centerZ + s2 * 2.34 * pinch };
-        }
-        if (shape === 'hexagon') {
-          const hexMod = 1.0 + 0.075 * Math.cos(6 * rawTheta);
-          return { x: c * 3.56 * hexMod, z: centerZ + s * 2.24 * hexMod };
-        }
-        if (shape === 'clover') {
-          const petal = 1.0 + 0.11 * Math.cos(4 * (rawTheta + Math.PI * 0.25));
-          return { x: c * 3.56 * petal, z: centerZ + s * 2.24 * petal };
-        }
-        if (shape === 'octagon') {
-          const p = 2.75;
-          const norm = Math.pow(Math.pow(Math.abs(c), p) + Math.pow(Math.abs(s), p), 1 / p) || 1;
-          return { x: (c / norm) * 3.46, z: centerZ + (s / norm) * 2.16 };
-        }
-        const tTheta = rawTheta + 0.20 * Math.sin(2 * rawTheta);
-        return { x: Math.cos(tTheta) * 3.48, z: centerZ + Math.sin(tTheta) * 2.14 };
-      }
-
-      let LevelGen = null;
-      async function loadLevelGen() {
-        const res = await fetch('game.js?v=99');
-        const code = await res.text();
-        const start = code.indexOf('class LevelGenerator');
-        const end = code.indexOf('// MAIN 3D GAME CONTROLLER');
-        const COLORS = { yellow:{}, blue:{}, red:{}, green:{}, purple:{}, brown:{}, cyan:{}, orange:{}, pink:{} };
-        const ALL_COLOR_KEYS = Object.keys(COLORS);
-        const RING_SLOT_COUNT = 32;
-        const ROW_PASSENGERS = 4;
-        LevelGen = eval('(' + code.slice(start, end) + ')');
-        renderPage(1);
-      }
-
-      let currentStart = 1;
       const PAGE_SIZE = 50;
+      const ARCH_NAMES = {
+        [-1]: 'Welcome Plaza',
+        0: 'Boy Figure',
+        1: 'Swirl Highway',
+        2: 'Harbor Fortress',
+        3: 'Giant Crab',
+        4: 'Kaleidoscope Star',
+        5: 'Fountain Courtyard',
+        6: 'Robot Mask',
+        7: 'Lotus Pond Arena',
+        8: 'Windmill Diamond',
+        9: 'Haunted Octagon',
+        10: 'Fire Dragon',
+        11: 'Mecha Titan',
+        12: 'Square Plaza',
+        13: 'Spiral Ring',
+        14: 'Concentric Circle',
+        15: 'Monarch Butterfly',
+        16: '45° Diamond',
+        17: '3D Heart',
+        18: 'Giant Skull',
+        19: 'Royal Starburst',
+        20: 'Tarantula Spider',
+        21: 'Giant Scorpion'
+      };
 
-      function drawTree(ctx, x, y, r, col) {
-        ctx.fillStyle = '#5c3a21';
-        ctx.fillRect(x - r * 0.22, y + r * 0.3, r * 0.44, r * 0.7);
-        ctx.fillStyle = col;
-        ctx.beginPath();
-        ctx.ellipse(x, y, r, r * 0.88, 0, 0, Math.PI * 2);
-        ctx.fill();
+      const WORLD_NAMES = {
+        1: 'World 1 • Classic Plaza',
+        2: 'World 2 • Cottage & Harbor',
+        3: 'World 3 • Lighthouse, Pagoda & Windmill',
+        4: 'World 4 • Haunted Horror & Bosses'
+      };
+
+      function getWorldEra(lvl) {
+        if (lvl <= 100) return 1;
+        const block = Math.floor((lvl - 1) / 500);
+        if (block === 0) return 2;
+        if (block === 1) return 3;
+        if (block === 2) return 4;
+        return ((block - 1) % 4) + 1;
       }
 
-      function drawPumpkin(ctx, x, y, r) {
-        ctx.fillStyle = '#ea580c';
-        ctx.beginPath();
-        ctx.ellipse(x, y, r, r * 0.8, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#fef08a';
-        ctx.fillRect(x - r * 0.45, y - r * 0.25, r * 0.32, r * 0.32);
-        ctx.fillRect(x + r * 0.15, y - r * 0.25, r * 0.32, r * 0.32);
-        ctx.fillRect(x - r * 0.4, y + r * 0.2, r * 0.8, r * 0.2);
+      function getArchForLevel(lvl) {
+        if (lvl === 1) return -1;
+        const era = getWorldEra(lvl);
+        let pool;
+        if (era === 1) pool = [12, 1, 13, 14, 4, 15, 16, 17, 6, 19];
+        else if (era === 2) pool = [0, 2, 3, 1, 4, 15, 12, 13, 14, 6, 16, 17, 19];
+        else if (era === 3) pool = [5, 7, 8, 0, 3, 4, 2, 1, 15, 12, 13, 14, 6, 16, 17, 19];
+        else pool = [9, 10, 18, 20, 21, 11, 4, 3, 0, 5, 7, 8, 15, 12, 13, 14, 6, 16];
+        const offset = era === 1 ? (lvl - 1) : era === 2 ? (lvl - 101) : ((lvl - 1) % 500);
+        return pool[offset % pool.length];
       }
 
-      function drawTombstone(ctx, x, y, w, h) {
-        ctx.fillStyle = '#64748b';
-        ctx.beginPath();
-        ctx.roundRect(x - w * 0.5, y - h * 0.5, w, h, [w * 0.5, w * 0.5, 2, 2]);
-        ctx.fill();
+      let currentLevel = 1;
+      let pageStart = 1;
+      let frameReady = false;
+      const frame = document.getElementById('live-3d-frame');
+      const jumpInput = document.getElementById('jump-input');
+
+      function updateStats(lvl, vehicles, passengers, era, arch) {
+        const wEra = era || getWorldEra(lvl);
+        const aId = typeof arch === 'number' ? arch : getArchForLevel(lvl);
+        document.getElementById('stats-lvl').textContent = `Level ${lvl}`;
+        document.getElementById('stats-sub').textContent = `${WORLD_NAMES[wEra] || 'World 1'} — ${ARCH_NAMES[aId] || '3D Formation'}`;
+        if (typeof vehicles === 'number') {
+          document.getElementById('stat-veh').textContent = `🚌 ${vehicles} Vehicles`;
+        }
+        if (typeof passengers === 'number') {
+          document.getElementById('stat-pax').textContent = `🧍 ${passengers} Passengers`;
+        }
+        document.getElementById('stat-era').textContent = `🌍 World ${wEra}`;
       }
 
-      function drawLevelCanvas(canvas, lvl) {
-        const W = 360, H = 520;
-        canvas.width = W;
-        canvas.height = H;
-        const ctx = canvas.getContext('2d');
-        const d = LevelGen.generateLevel(lvl);
-        const arch = LevelGen.getArchetypeForLevel(lvl);
-        const shape = getTrackShape(lvl);
-        const theme = getWorldThemePreview(lvl, arch);
-
-        // 1. Background zones & scenic landmarks
-        ctx.fillStyle = theme.topCol;
-        ctx.fillRect(0, 0, W, 168);
-        if (theme.apronCol) {
-          ctx.fillStyle = theme.apronCol;
-          ctx.fillRect(0, 82, W, 86);
-        }
-        ctx.fillStyle = theme.roadCol;
-        ctx.fillRect(0, 168, W, 50);
-        ctx.fillStyle = theme.lotCol;
-        ctx.fillRect(0, 218, W, H - 218);
-
-        if (!theme.isHorror && theme.scene !== 'cottage' && theme.scene !== 'windmill') {
-          ctx.fillStyle = '#65a338';
-          ctx.fillRect(0, 218, 16, H - 218);
-          ctx.fillRect(W - 16, 218, 16, H - 218);
-          ctx.fillRect(0, H - 20, W, 20);
-        }
-
-        const midX = W * 0.5;
-        if (theme.scene === 'cottage') {
-          ctx.fillStyle = '#7dd3fc'; ctx.fillRect(0, 0, W, 38);
-          ctx.fillStyle = '#fef3c7'; ctx.fillRect(midX - 30, 26, 60, 40);
-          ctx.fillStyle = '#ea580c';
-          ctx.beginPath(); ctx.moveTo(midX - 38, 28); ctx.lineTo(midX, 4); ctx.lineTo(midX + 38, 28); ctx.fill();
-          drawTree(ctx, 36, 40, 17, '#4d9c2a');
-          drawTree(ctx, W - 36, 40, 17, '#4d9c2a');
-        } else if (theme.scene === 'harbor') {
-          ctx.fillStyle = '#93c5fd'; ctx.fillRect(0, 0, W, 32);
-          ctx.fillStyle = '#2589c2'; ctx.fillRect(0, 32, W, 50);
-          ctx.fillStyle = '#d6d3d1'; ctx.fillRect(midX - 42, 48, 42, 22);
-          ctx.fillStyle = '#2dd4bf'; ctx.fillRect(midX - 30, 18, 18, 30);
-          ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(midX - 8, 10, 5, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#e0f2fe'; ctx.fillRect(midX + 36, 30, 60, 38);
-          ctx.fillStyle = '#2563eb'; ctx.fillRect(midX + 34, 26, 64, 10);
-        } else if (theme.scene === 'lighthouse') {
-          ctx.fillStyle = '#dc2626'; ctx.fillRect(88, 8, 15, 42);
-          ctx.fillStyle = '#ffffff'; ctx.fillRect(88, 20, 15, 12);
-          ctx.fillStyle = '#2563eb'; ctx.beginPath(); ctx.ellipse(midX, 24, 32, 16, 0, Math.PI, 0); ctx.fill();
-          ctx.fillStyle = '#f1f5f9'; ctx.fillRect(midX - 28, 24, 56, 38);
-          drawTree(ctx, 26, 44, 20, '#f472b6');
-          drawTree(ctx, W - 26, 44, 20, '#f472b6');
-        } else if (theme.scene === 'pagoda') {
-          ctx.fillStyle = '#2dd4bf'; ctx.fillRect(50, 10, 165, 58);
-          ctx.fillStyle = '#e0f2fe'; ctx.fillRect(midX - 20, 6, 18, 36);
-          ctx.fillStyle = '#dc2626'; ctx.fillRect(W - 76, 22, 48, 36);
-          drawTree(ctx, 32, 38, 22, '#f472b6');
-        } else if (theme.scene === 'windmill') {
-          ctx.fillStyle = '#d97706'; ctx.fillRect(midX - 18, 18, 36, 46);
-          ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 3.5;
-          ctx.beginPath(); ctx.moveTo(midX - 30, 4); ctx.lineTo(midX + 30, 52); ctx.moveTo(midX + 30, 4); ctx.lineTo(midX - 30, 52); ctx.stroke();
-          ctx.fillStyle = '#dc2626'; ctx.fillRect(W - 74, 24, 42, 34);
-          drawTree(ctx, 14, 340, 13, '#15803d');
-          drawTree(ctx, W - 14, 340, 13, '#15803d');
-        } else if (theme.scene === 'graveyard') {
-          ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.arc(88, 22, 16, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#7c2d12'; ctx.fillRect(midX - 36, 22, 72, 44);
-          ctx.fillStyle = '#4ade80'; ctx.beginPath(); ctx.arc(midX, 34, 8, 0, Math.PI * 2); ctx.fill();
-          drawPumpkin(ctx, 38, H - 24, 12);
-          drawPumpkin(ctx, W - 38, H - 24, 12);
-          drawTombstone(ctx, 18, H - 30, 18, 26);
-          drawTombstone(ctx, W - 18, H - 30, 18, 26);
-        } else if (theme.scene === 'carnival') {
-          ctx.fillStyle = '#9333ea'; ctx.fillRect(midX - 34, 24, 68, 42);
-          ctx.fillStyle = '#e11d48'; ctx.beginPath(); ctx.arc(midX - 12, 38, 5, 0, Math.PI * 2); ctx.arc(midX + 12, 38, 5, 0, Math.PI * 2); ctx.fill();
-          ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2.5;
-          ctx.beginPath(); ctx.arc(W - 46, 34, 24, 0, Math.PI * 2); ctx.stroke();
-          drawPumpkin(ctx, 36, H - 24, 12);
-          drawPumpkin(ctx, W - 36, H - 24, 12);
-        } else if (theme.scene === 'crypt') {
-          ctx.fillStyle = '#f43f5e'; ctx.beginPath(); ctx.arc(W - 85, 24, 18, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#1e293b'; ctx.fillRect(midX - 36, 14, 72, 52);
-          drawPumpkin(ctx, 36, H - 24, 12);
-          drawTombstone(ctx, W - 24, H - 28, 18, 26);
-        } else if (theme.scene === 'biohazard') {
-          ctx.fillStyle = '#22c55e';
-          ctx.fillRect(18, 14, 36, 62);
-          ctx.fillRect(W - 54, 14, 36, 62);
-          ctx.fillStyle = '#eab308';
-          ctx.beginPath(); ctx.arc(midX, 38, 13, 0, Math.PI * 2); ctx.fill();
-        }
-
-        const scX = W / 14.0;
-        const scZ = (H - 16) / 25.5;
-        const px = (wx) => (wx + 7.0) * scX;
-        const py = (wz) => 12 + (wz + 13.0) * scZ;
-
-        if (theme.isHorror) {
-          ctx.strokeStyle = 'rgba(15,23,42,0.38)';
-          ctx.lineWidth = 1;
-          for (let y = 225; y < H; y += 22) {
-            ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-          }
-          for (let x = 20; x < W; x += 28) {
-            ctx.beginPath(); ctx.moveTo(x, 218); ctx.lineTo(x, H); ctx.stroke();
-          }
-        }
-
-        // Lot special water/fountain/swamp pools
-        const drawPool = (wx, wz, rx, rz, col) => {
-          ctx.fillStyle = '#e2e8f0';
-          ctx.beginPath();
-          ctx.ellipse(px(wx), py(wz), (rx + 0.14) * scX, (rz + 0.14) * scZ, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = col;
-          ctx.beginPath();
-          ctx.ellipse(px(wx), py(wz), rx * scX, rz * scZ, 0, 0, Math.PI * 2);
-          ctx.fill();
-        };
-        if (theme.era === 3 && arch === 5) {
-          ctx.fillStyle = '#e2e8f0';
-          ctx.fillRect(px(-1.15), py(4.40), 2.30 * scX, 2.30 * scZ);
-          drawPool(0, 5.55, 0.65, 0.65, '#38bdf8');
-        } else if (theme.era === 3 && arch === 7) {
-          drawPool(-4.45, 0.95, 0.75, 0.65, '#2dd4bf');
-          drawPool(4.45, 0.95, 0.75, 0.65, '#2dd4bf');
-          drawPool(-4.45, 10.25, 0.75, 0.65, '#2dd4bf');
-          drawPool(4.45, 10.25, 0.75, 0.65, '#2dd4bf');
-        } else if (theme.era === 3 && arch === 8) {
-          drawPool(-5.25, 5.55, 0.62, 1.40, '#2dd4bf');
-          drawPool(5.25, 5.55, 0.62, 1.40, '#2dd4bf');
-        } else if (theme.era === 4 && arch === 9) {
-          drawPool(-4.55, 0.95, 0.72, 0.62, '#22c55e');
-          drawPool(4.55, 0.95, 0.72, 0.62, '#22c55e');
-          drawPool(-4.55, 10.25, 0.72, 0.62, '#22c55e');
-          drawPool(4.55, 10.25, 0.72, 0.62, '#22c55e');
-        }
-
-        // Track loop
-        ctx.beginPath();
-        for (let i = 0; i <= 64; i++) {
-          const th = (i / 64) * Math.PI * 2;
-          const pt = getTrackPoint(shape, th);
-          const tx = px(pt.x) * 0.72 + W * 0.14;
-          const ty = py(pt.z) * 0.55 + 48;
-          if (i === 0) ctx.moveTo(tx, ty);
-          else ctx.lineTo(tx, ty);
-        }
-        ctx.closePath();
-        ctx.lineWidth = 20;
-        ctx.strokeStyle = theme.isHorror ? '#64748b' : '#eef3fb';
-        ctx.stroke();
-        ctx.lineWidth = 16;
-        ctx.strokeStyle = theme.roadCol;
-        ctx.stroke();
-
-        // 32 Passenger rows on track
-        for (let k = 0; k < 32; k++) {
-          const th = (k / 32) * Math.PI * 2;
-          const pt = getTrackPoint(shape, th);
-          const tx = px(pt.x) * 0.72 + W * 0.14;
-          const ty = py(pt.z) * 0.55 + 48;
-          const r = d.ovalRingSlots[k];
-          ctx.fillStyle = r ? (COLORS_HEX[r.color] || '#1565d8') : '#64748b';
-          ctx.beginPath();
-          ctx.arc(tx, ty, 4.0, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // 8 Boarding slots
-        const slotXs = [-5.85, -4.18, -2.51, -0.84, 0.84, 2.51, 4.18, 5.85];
-        ctx.strokeStyle = 'rgba(250,204,21,0.75)';
-        ctx.lineWidth = 1.5;
-        slotXs.forEach((sx) => {
-          ctx.strokeRect(px(sx) - 9, py(-3.22) - 14, 18, 28);
-        });
-
-        // 3D-Styled Rounded Buses (with tires, roof, windshield & directional arrow!)
-        d.vehicles.forEach((v) => {
-          const vx = px(v.x);
-          const vz = py(v.z);
-          const vSc = v.scale || 0.52;
-          const vw = (v.type === 'bus' ? 1.22 : 1.08) * vSc * scX;
-          const vh = (v.type === 'bus' ? 2.48 : 1.78) * vSc * scZ;
-          const rotY = LevelGen.getVehicleRotY(v);
-
-          ctx.save();
-          ctx.translate(vx, vz);
-          ctx.rotate(-rotY);
-
-          // Tires
-          ctx.fillStyle = '#18181b';
-          ctx.fillRect(-vw * 0.58, -vh * 0.34, vw * 1.16, vh * 0.18);
-          ctx.fillRect(-vw * 0.58, vh * 0.16, vw * 1.16, vh * 0.18);
-
-          // Body
-          ctx.fillStyle = COLORS_HEX[v.color] || '#1565d8';
-          ctx.beginPath();
-          ctx.roundRect(-vw * 0.5, -vh * 0.5, vw, vh, 3.5);
-          ctx.fill();
-          ctx.fillStyle = 'rgba(15,23,42,0.55)';
-          ctx.fillRect(-vw * 0.38, -vh * 0.44, vw * 0.76, vh * 0.16);
-          ctx.lineWidth = 1.2;
-          ctx.strokeStyle = '#ffffff';
-          ctx.stroke();
-
-          // Arrow
-          const aLen = vh * 0.25;
-          ctx.beginPath();
-          ctx.moveTo(0, aLen + 1.5);
-          ctx.lineTo(0, -aLen + 1.5);
-          ctx.moveTo(-3.2, -aLen + 5.0);
-          ctx.lineTo(0, -aLen + 1.5);
-          ctx.lineTo(3.2, -aLen + 5.0);
-          ctx.lineWidth = 1.8;
-          ctx.strokeStyle = '#ffffff';
-          ctx.stroke();
-          ctx.restore();
-        });
-
-        return {
-          count: d.vehicles.length,
-          pass: d.vehicles.reduce((a, b) => a + b.cap, 0),
-          archName: ARCH_NAMES[arch] || ('Formation ' + arch),
-          badge: theme.badge
-        };
-      }
-
-      function renderPage(startLvl) {
-        currentStart = Math.max(1, Math.min(4951, startLvl));
-        const endLvl = Math.min(5000, currentStart + PAGE_SIZE - 1);
-        document.getElementById('page-label').textContent = `Levels ${currentStart} – ${endLvl}`;
-        const grid = document.getElementById('maps-grid');
+      function renderGrid(startLvl) {
+        pageStart = Math.max(1, Math.min(4951, Math.floor((startLvl - 1) / PAGE_SIZE) * PAGE_SIZE + 1));
+        const endLvl = Math.min(5000, pageStart + PAGE_SIZE - 1);
+        document.getElementById('grid-range-label').textContent = `Quick Jump: Levels ${pageStart} – ${endLvl}`;
+        const grid = document.getElementById('level-grid');
         grid.innerHTML = '';
 
-        for (let lvl = currentStart; lvl <= endLvl; lvl++) {
-          const card = document.createElement('div');
-          card.className = 'card';
-          card.id = 'lvl-card-' + lvl;
-          const hdr = document.createElement('div');
-          hdr.className = 'card-hdr';
-          const hdrTop = document.createElement('div');
-          hdrTop.className = 'card-hdr-top';
-          const numEl = document.createElement('span');
-          numEl.className = 'lvl-num';
-          numEl.textContent = `Level ${lvl}`;
-          const badgeEl = document.createElement('span');
-          badgeEl.className = 'world-badge';
-          hdrTop.appendChild(numEl);
-          hdrTop.appendChild(badgeEl);
-
-          const metaEl = document.createElement('div');
-          metaEl.className = 'lvl-meta';
-          hdr.appendChild(hdrTop);
-          hdr.appendChild(metaEl);
-
-          const canvas = document.createElement('canvas');
-          canvas.className = 'map-canvas';
-          const info = drawLevelCanvas(canvas, lvl);
-          badgeEl.textContent = info.badge;
-          metaEl.textContent = `${info.count} Buses • ${info.pass} Pax • ${info.archName}`;
-
-          card.appendChild(hdr);
-          card.appendChild(canvas);
-          grid.appendChild(card);
+        for (let lvl = pageStart; lvl <= endLvl; lvl++) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'lvl-tile' + (lvl === currentLevel ? ' active' : '');
+          btn.dataset.lvl = String(lvl);
+          const arch = getArchForLevel(lvl);
+          btn.innerHTML = `<span class="lt-num">Lv ${lvl}</span><span class="lt-tag">${ARCH_NAMES[arch] || '3D Map'}</span>`;
+          btn.addEventListener('click', () => goToLevel(lvl));
+          grid.appendChild(btn);
         }
       }
 
-      window.jumpToPage = (lvl) => {
-        renderPage(lvl);
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      };
+      function goToLevel(lvl) {
+        const clamped = Math.max(1, Math.min(5000, Math.floor(Number(lvl) || 1)));
+        currentLevel = clamped;
+        jumpInput.value = String(clamped);
+        updateStats(clamped);
 
-      document.getElementById('btn-prev').addEventListener('click', () => renderPage(currentStart - PAGE_SIZE));
-      document.getElementById('btn-next').addEventListener('click', () => renderPage(currentStart + PAGE_SIZE));
-      document.getElementById('btn-jump').addEventListener('click', () => {
-        const val = parseInt(document.getElementById('jump-input').value, 10);
-        if (val >= 1 && val <= 5000) {
-          const pageStart = Math.floor((val - 1) / PAGE_SIZE) * PAGE_SIZE + 1;
-          renderPage(pageStart);
-          setTimeout(() => {
-            const el = document.getElementById('lvl-card-' + val);
-            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          }, 80);
+        const targetPageStart = Math.floor((clamped - 1) / PAGE_SIZE) * PAGE_SIZE + 1;
+        if (targetPageStart !== pageStart) {
+          renderGrid(targetPageStart);
+        } else {
+          document.querySelectorAll('.lvl-tile').forEach((el) => {
+            el.classList.toggle('active', Number(el.dataset.lvl) === clamped);
+          });
+        }
+
+        if (frameReady && frame && frame.contentWindow) {
+          frame.contentWindow.postMessage({ type: 'BFP_SET_PREVIEW_LEVEL', level: clamped }, '*');
+        } else if (frame) {
+          frame.src = `/?play=1&preview=${clamped}`;
+        }
+      }
+
+      window.addEventListener('message', (ev) => {
+        if (ev && ev.data && ev.data.type === 'BFP_PREVIEW_LOADED') {
+          frameReady = true;
+          updateStats(ev.data.lvl, ev.data.vehicles, ev.data.passengers, ev.data.era, ev.data.arch);
         }
       });
 
-      loadLevelGen();
+      document.getElementById('btn-prev1').addEventListener('click', () => goToLevel(currentLevel - 1));
+      document.getElementById('btn-next1').addEventListener('click', () => goToLevel(currentLevel + 1));
+      document.getElementById('btn-m10').addEventListener('click', () => goToLevel(currentLevel - 10));
+      document.getElementById('btn-p10').addEventListener('click', () => goToLevel(currentLevel + 10));
+      document.getElementById('btn-prev50').addEventListener('click', () => renderGrid(pageStart - PAGE_SIZE));
+      document.getElementById('btn-next50').addEventListener('click', () => renderGrid(pageStart + PAGE_SIZE));
+      document.getElementById('btn-jump').addEventListener('click', () => goToLevel(jumpInput.value));
+      jumpInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') goToLevel(jumpInput.value);
+      });
+
+      document.querySelectorAll('[data-world]').forEach((btn) => {
+        btn.addEventListener('click', () => goToLevel(Number(btn.dataset.world)));
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement === jumpInput) return;
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          goToLevel(currentLevel + 1);
+        } else if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          goToLevel(currentLevel - 1);
+        }
+      });
+
+      renderGrid(1);
+      updateStats(1, 24, 456, 1, -1);
     })();
   </script>
 </body>

@@ -1,9 +1,10 @@
-﻿const CACHE_NAME = 'bus-rush-party-v109';
+﻿const CACHE_NAME = 'bus-rush-party-v110';
 
 const OFFLINE_ASSETS = [
   '/',
   '/?play=1',
   '/index.html',
+  '/maps.html',
   '/styles.css',
   '/three.min.js',
   '/game.js',
@@ -122,6 +123,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname === '/game.js' ||
     url.pathname === '/styles.css' ||
     url.pathname === '/index.html' ||
+    url.pathname === '/maps.html' ||
     url.pathname === '/manifest.json'
   ) {
     event.respondWith(
