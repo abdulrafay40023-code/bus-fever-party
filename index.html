@@ -17,9 +17,9 @@
     #app-wrapper { position: fixed; top: 0; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px); width: 100%; height: auto; background: #132238; overflow: hidden; }
   </style>
   <script>
-    window.BFP_HTML_VERSION = 'bus-rush-party-v107';
+    window.BFP_HTML_VERSION = 'bus-rush-party-v108';
   </script>
-  <link rel="stylesheet" href="styles.css?v=107" />
+  <link rel="stylesheet" href="styles.css?v=108" />
 </head>
 <body>
   <div id="app-wrapper">
@@ -61,7 +61,7 @@
         (function () {
           if ('serviceWorker' in navigator && /^https?:/i.test(window.location.protocol)) {
             window.addEventListener('load', function () {
-              navigator.serviceWorker.register('sw.js?v=107', { scope: '/' }).then(function (reg) {
+              navigator.serviceWorker.register('sw.js?v=108', { scope: '/' }).then(function (reg) {
                 if (navigator.onLine !== false && reg && typeof reg.update === 'function') {
                   reg.update().catch(function () {});
                 }
@@ -460,7 +460,7 @@
             </div>
           </div>
           <div class="leaderboard-locked-body" id="leaderboard-locked-msg">
-            Reach level 29 to unlock<br/>Global Player Leaderboard!
+            🔒 Reach Level 15 to unlock<br/>Global Player Leaderboard!
           </div>
           <div class="ranks-list" id="home-ranks-list" style="display:none;"></div>
         </div>
@@ -1247,6 +1247,6 @@
   <!-- Local Bundled Three.js -->
   <script src="three.min.js"></script>
   <!-- Main Bus Rush Party 3D Engine -->
-  <script src="game.js?v=107"></script>
+  <script src="game.js?v=108"></script>
 </body>
 </html>
