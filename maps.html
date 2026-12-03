@@ -396,17 +396,20 @@
       const jumpInput = document.getElementById('jump-input');
 
       function updateStats(lvl, vehicles, passengers, era, arch) {
+        const isBoss5000 = lvl === 5000;
         const wEra = era || getWorldEra(lvl);
         const aId = typeof arch === 'number' ? arch : getArchForLevel(lvl);
         document.getElementById('stats-lvl').textContent = `Level ${lvl}`;
-        document.getElementById('stats-sub').textContent = `${WORLD_NAMES[wEra] || 'World 1'} — ${ARCH_NAMES[aId] || '3D Formation'}`;
+        document.getElementById('stats-sub').textContent = isBoss5000
+          ? 'Final Boss • Volcanic Dragon Fortress'
+          : `${WORLD_NAMES[wEra] || 'World 1'} — ${ARCH_NAMES[aId] || '3D Formation'}`;
         if (typeof vehicles === 'number') {
           document.getElementById('stat-veh').textContent = `🚌 ${vehicles} Vehicles`;
         }
         if (typeof passengers === 'number') {
           document.getElementById('stat-pax').textContent = `🧍 ${passengers} Passengers`;
         }
-        document.getElementById('stat-era').textContent = `🌍 World ${wEra}`;
+        document.getElementById('stat-era').textContent = isBoss5000 ? '🐉 Boss Lv 5000' : `🌍 World ${wEra}`;
       }
 
       function renderGrid(startLvl) {

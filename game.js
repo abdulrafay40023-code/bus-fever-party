@@ -2673,7 +2673,7 @@
           loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=83')";
         }
         // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops, active sessions & offline mode!)
-        const CLIENT_BUILD_TAG = 'bus-rush-party-v112';
+        const CLIENT_BUILD_TAG = 'bus-rush-party-v113';
         this._isServerOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
         this._detectedDeviceModel = '';
         if (typeof navigator !== 'undefined' && navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === 'function') {
@@ -6499,20 +6499,22 @@
       // Ultra-wide fallback planes (MeshBasicMaterial so lighting never blows out colors)
       const farGrass = new THREE.Mesh(
         new THREE.PlaneGeometry(140, 40),
-        new THREE.MeshBasicMaterial({ color: theme.farGrassHex })
+        new THREE.MeshBasicMaterial({ color: theme.farGrassHex, depthWrite: false })
       );
       farGrass.rotation.x = -Math.PI / 2;
       farGrass.position.set(0, -0.02, -20.72);
+      farGrass.renderOrder = -10;
       farGrass.matrixAutoUpdate = false;
       farGrass.updateMatrix();
       this.envGroup.add(farGrass);
 
       const farLot = new THREE.Mesh(
         new THREE.PlaneGeometry(140, 50),
-        new THREE.MeshBasicMaterial({ color: theme.farLotHex })
+        new THREE.MeshBasicMaterial({ color: theme.farLotHex, depthWrite: false })
       );
       farLot.rotation.x = -Math.PI / 2;
       farLot.position.set(0, -0.02, 24.28);
+      farLot.renderOrder = -10;
       farLot.matrixAutoUpdate = false;
       farLot.updateMatrix();
       this.envGroup.add(farLot);
@@ -6720,7 +6722,7 @@
           ctx.fillRect(0, py(11.0), cw, ch - py(11.0));
 
           // Textured Gothic Stone Fortress Courtyard Floor Tiles + Glowing Lava Cracks
-          ctx.fillStyle = '#252028';
+          ctx.fillStyle = '#2d2633';
           ctx.fillRect(px(-6.0), py(-0.65), 12.0 * S, 11.75 * S);
           const tileW = 0.96 * S;
           const tileH = 0.78 * S;
@@ -6730,10 +6732,10 @@
               const tx = px(col * 0.96) + offset - tileW * 0.5;
               const ty = py(-0.58 + row * 0.78);
               const hash = ((row * 37 + col * 17) & 7);
-              ctx.fillStyle = hash < 2 ? '#342d38' : hash < 5 ? '#2b2530' : '#211c25';
+              ctx.fillStyle = hash < 2 ? '#43384a' : hash < 5 ? '#352c3b' : '#29222f';
               ctx.fillRect(tx + 2, ty + 2, tileW - 4, tileH - 4);
-              ctx.strokeStyle = 'rgba(255, 115, 0, 0.14)';
-              ctx.lineWidth = 1.2;
+              ctx.strokeStyle = 'rgba(255, 130, 20, 0.22)';
+              ctx.lineWidth = 1.4;
               ctx.strokeRect(tx + 2, ty + 2, tileW - 4, tileH - 4);
             }
           }
@@ -6744,12 +6746,12 @@
             const y = py(wz1);
             const w = (wx2 - wx1) * S;
             const h = (wz2 - wz1) * S;
-            ctx.fillStyle = '#473e4a';
+            ctx.fillStyle = '#524757';
             ctx.fillRect(x, y, w, h);
             ctx.strokeStyle = '#18141c';
             ctx.lineWidth = 3;
             ctx.strokeRect(x, y, w, h);
-            ctx.fillStyle = '#625666';
+            ctx.fillStyle = '#7b6c80';
             if (isHoriz) {
               for (let bx = wx1 + 0.15; bx < wx2 - 0.5; bx += 0.95) {
                 ctx.fillRect(px(bx), y + 3, 0.80 * S, h - 6);
@@ -6762,9 +6764,9 @@
               }
             }
           };
-          drawFortressWall(-6.48, -0.58, -5.85, 11.45, false);
-          drawFortressWall(5.85, -0.58, 6.48, 11.45, false);
-          drawFortressWall(-6.48, 10.95, 6.48, 11.58, true);
+          drawFortressWall(-6.52, -0.58, -5.84, 11.48, false);
+          drawFortressWall(5.84, -0.58, 6.52, 11.48, false);
+          drawFortressWall(-6.52, 10.94, 6.52, 11.62, true);
 
           // Glowing Molten Magma Under-Glow Pools beneath the 4 Sunken HD Grated Lava Pits + Wall Torches
           const lavaPits = [
@@ -6986,11 +6988,11 @@
 
       const groundPlane = new THREE.Mesh(
         new THREE.PlaneGeometry(worldW, worldD),
-        new THREE.MeshBasicMaterial({ map: groundTex, depthWrite: theme.id !== 'volcanic_dragon_boss_5000' })
+        new THREE.MeshBasicMaterial({ map: groundTex, depthWrite: true })
       );
       groundPlane.rotation.x = -Math.PI / 2;
       groundPlane.position.set(0, 0.0, centerZ);
-      groundPlane.renderOrder = theme.id === 'volcanic_dragon_boss_5000' ? -2 : 0;
+      groundPlane.renderOrder = -5;
       this.envGroup.add(groundPlane);
 
       // 6. Dynamic 3D Architectural Landmarks & Roadside Props per Level Theme!
@@ -7177,24 +7179,27 @@
           this.renderer.render(this.scene, this.camera);
         }
       };
-      const loadHDTex = (src, withBottomFade = false) => {
+      const loadHDTex = (src, withPortalCropFade = false) => {
         const tex = new THREE.Texture();
         tex.anisotropy = maxAniso;
         tex.minFilter = THREE.LinearFilter;
         tex.magFilter = THREE.LinearFilter;
         tex.generateMipmaps = false;
-        if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
 
         const img = new Image();
         img.decoding = 'async';
         img.onload = () => {
-          if (withBottomFade) {
+          if (withPortalCropFade) {
+            const sw = img.naturalWidth || img.width || 1024;
+            const sh = img.naturalHeight || img.height || 576;
+            const cropY = Math.round(sh * 0.14);
+            const cropH = Math.round(sh * 0.64);
             const c = document.createElement('canvas');
-            c.width = img.naturalWidth || img.width || 1024;
-            c.height = img.naturalHeight || img.height || 576;
+            c.width = sw;
+            c.height = cropH;
             const cx = c.getContext('2d');
-            cx.drawImage(img, 0, 0, c.width, c.height);
-            // Smoothly feather bottom 20% and outer side corners so it blends seamlessly with the live volcanic canyon
+            cx.drawImage(img, 0, cropY, sw, cropH, 0, 0, sw, cropH);
+            // Smoothly feather bottom 22% so it blends seamlessly behind the revolving passenger track
             cx.globalCompositeOperation = 'destination-in';
             const g = cx.createLinearGradient(0, 0, 0, c.height);
             g.addColorStop(0.0, 'rgba(255,255,255,1)');
@@ -7214,11 +7219,11 @@
       };
 
       this._boss5000Textures = {
-        portalsRidge: loadHDTex('boss5000_portals_ridge.jpg?v=112', true),
-        rubyCitadel: loadHDTex('boss5000_ruby_citadel.png?v=112', false),
-        dragonLeft: loadHDTex('boss5000_dragon_left.png?v=112', false),
-        lavaPit: loadHDTex('boss5000_lava_pit.png?v=112', false),
-        torch: loadHDTex('boss5000_torch.png?v=112', false)
+        portalsRidge: loadHDTex('boss5000_portals_ridge.jpg?v=113', true),
+        rubyCitadel: loadHDTex('boss5000_ruby_citadel.png?v=113', false),
+        dragonLeft: loadHDTex('boss5000_dragon_left.png?v=113', false),
+        lavaPit: loadHDTex('boss5000_lava_pit.png?v=113', false),
+        torch: loadHDTex('boss5000_torch.png?v=113', false)
       };
       return this._boss5000Textures;
     }
@@ -7230,6 +7235,8 @@
       // TAREEQA 1: Pure HD Stylized 3D Artwork / Sprites & Textures (Zero blocky primitives, smooth 60 FPS!)
       const texs = this.ensureBoss5000TexturesLoaded();
       const camBillboardPitch = -Math.atan2(25.4, 13.5); // -1.082 rad: perpendicular straight toward orthographic camera
+      const sinPitch = 0.883;
+      const cosPitch = 0.469;
       this._boss5000AnimProps = { torches: [], glowMeshes: [], citadelMesh: null };
 
       const makeGlowTex = (innerHex, midRgba) => {
@@ -7255,17 +7262,19 @@
       const rubyGlowTex = makeGlowTex('rgba(255, 60, 100, 0.85)', 'rgba(220, 38, 38, 0.32)');
 
       // 1. Upper Panoramic 6 Neon Portals Volcanic Ridge (Cyan, Gold, Purple, Green, Red, Magenta)
+      // Elevated so bottom edge rests above groundPlane (y >= 0.08) and 6 portals sit cleanly above oval track!
+      const portalsH = 4.25;
       const portalsMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(15.2, 8.55),
+        new THREE.PlaneGeometry(16.6, portalsH),
         new THREE.MeshBasicMaterial({
           map: texs.portalsRidge,
           transparent: true,
           depthWrite: false
         })
       );
-      portalsMesh.position.set(0, 0.03, -12.85);
+      portalsMesh.position.set(0, 0.08 + (portalsH * 0.5) * sinPitch, -10.55 - (portalsH * 0.5) * cosPitch);
       portalsMesh.rotation.x = camBillboardPitch;
-      portalsMesh.renderOrder = -1;
+      portalsMesh.renderOrder = -2;
       this.envGroup.add(portalsMesh);
 
       // 2. Central Glowing Ruby Fire Crystal Citadel inside the Revolving Track Island (0, -8.55)
@@ -7284,37 +7293,39 @@
       this.envGroup.add(citadelGlow);
       this._boss5000AnimProps.glowMeshes.push(citadelGlow);
 
+      const citadelH = 3.00;
       const citadelMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.75, 3.26),
+        new THREE.PlaneGeometry(3.45, citadelH),
         new THREE.MeshBasicMaterial({
           map: texs.rubyCitadel,
           transparent: true,
-          alphaTest: 0.04,
+          alphaTest: 0.05,
           depthWrite: false
         })
       );
-      citadelMesh.position.set(0, 0.22, -8.55);
+      citadelMesh.position.set(0, 0.08 + (citadelH * 0.5) * sinPitch, -7.75 - (citadelH * 0.5) * cosPitch);
       citadelMesh.rotation.x = camBillboardPitch;
       citadelMesh.renderOrder = 2;
       this.envGroup.add(citadelMesh);
       this._boss5000AnimProps.citadelMesh = citadelMesh;
 
       // 3. Twin Lava-Spitting Volcanic Dragon Cliffs flanking Left & Right Sides of the Upper Arena
+      const dragonH = 3.88;
       const buildDragonSprite = (side) => {
         const dg = new THREE.Mesh(
-          new THREE.PlaneGeometry(3.25, 3.65),
+          new THREE.PlaneGeometry(3.45, dragonH),
           new THREE.MeshBasicMaterial({
             map: texs.dragonLeft,
             transparent: true,
-            alphaTest: 0.04,
+            alphaTest: 0.05,
             depthWrite: false,
             side: THREE.DoubleSide
           })
         );
-        dg.position.set(side * 5.88, 0.20, -8.75);
+        dg.position.set(side * 6.35, 0.06 + (dragonH * 0.5) * sinPitch, -7.25 - (dragonH * 0.5) * cosPitch);
         dg.rotation.x = camBillboardPitch;
         dg.scale.x = side < 0 ? 1 : -1;
-        dg.renderOrder = 1;
+        dg.renderOrder = 2;
         this.envGroup.add(dg);
       };
       buildDragonSprite(-1);
@@ -7338,7 +7349,7 @@
           })
         );
         pitGlow.rotation.x = -Math.PI / 2;
-        pitGlow.position.set(lx, 0.018, lz);
+        pitGlow.position.set(lx, 0.022, lz);
         pitGlow.renderOrder = 0;
         this.envGroup.add(pitGlow);
         this._boss5000AnimProps.glowMeshes.push(pitGlow);
@@ -7348,34 +7359,35 @@
           new THREE.MeshBasicMaterial({
             map: texs.lavaPit,
             transparent: true,
-            alphaTest: 0.04,
+            alphaTest: 0.05,
             depthWrite: false
           })
         );
         pitMesh.rotation.x = -Math.PI / 2;
-        pitMesh.position.set(lx, 0.032, lz);
+        pitMesh.position.set(lx, 0.036, lz);
         pitMesh.renderOrder = 1;
         this.envGroup.add(pitMesh);
       });
 
       // 5. 10 HD Blazing Fortress Fire Torches along Left, Right & Bottom Stone Walls
+      const torchH = 1.44;
       [
-        [-6.12, -0.25], [6.12, -0.25],
-        [-6.12, 3.60],  [6.12, 3.60],
-        [-6.12, 7.60],  [6.12, 7.60],
-        [-6.12, 11.20], [6.12, 11.20],
-        [-2.35, 11.22], [2.35, 11.22]
+        [-6.16, -0.25], [6.16, -0.25],
+        [-6.16, 3.60],  [6.16, 3.60],
+        [-6.16, 7.60],  [6.16, 7.60],
+        [-6.16, 11.22], [6.16, 11.22],
+        [-2.35, 11.25], [2.35, 11.25]
       ].forEach(([tx, tz], idx) => {
         const tMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(0.86, 1.44),
+          new THREE.PlaneGeometry(0.86, torchH),
           new THREE.MeshBasicMaterial({
             map: texs.torch,
             transparent: true,
-            alphaTest: 0.04,
+            alphaTest: 0.05,
             depthWrite: false
           })
         );
-        tMesh.position.set(tx, 0.25, tz);
+        tMesh.position.set(tx, 0.08 + (torchH * 0.5) * sinPitch, tz - (torchH * 0.5) * cosPitch);
         tMesh.rotation.x = camBillboardPitch;
         tMesh.renderOrder = 3;
         tMesh.userData.phase = idx * 0.9;
