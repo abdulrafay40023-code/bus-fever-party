@@ -2678,7 +2678,7 @@
           loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=83')";
         }
         // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops, active sessions & offline mode!)
-        const CLIENT_BUILD_TAG = 'bus-rush-party-v116';
+        const CLIENT_BUILD_TAG = 'bus-rush-party-v117';
         this.installTelemetryAndCrashHooks();
         this.syncLocalizedShopPrices();
         this._isServerOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
@@ -3060,7 +3060,7 @@
         if (typeof this.profile.vibe !== 'boolean') this.profile.vibe = true;
         if (!this.profile.nextSuppliesAt) this.profile.nextSuppliesAt = 0;
         if (typeof this.profile.suppliesTier !== 'number') this.profile.suppliesTier = 0;
-        if (typeof this.profile.passengersHelped !== 'number') this.profile.passengersHelped = 2800;
+        if (typeof this.profile.passengersHelped !== 'number') this.profile.passengersHelped = 0;
         if (typeof this.profile.gameDays !== 'number') this.profile.gameDays = 6;
         if (typeof this.profile.spinWinsProgress !== 'number') this.profile.spinWinsProgress = 1;
         if (typeof this.profile.noAds !== 'boolean') this.profile.noAds = false;
@@ -3138,7 +3138,7 @@
             this.profile.currentLevel = 1;
             this.profile.highestLevel = 1;
             this.profile.coins = 500;
-            this.profile.passengersHelped = 2800;
+            this.profile.passengersHelped = 0;
             this.profile.levelStars = {};
             this.profile.boosters = { vip: 1, shuffle: 2, magnet: 2 };
             this.profile.claimedRanks = { bronze: true };
@@ -3186,8 +3186,18 @@
           prevGuest = JSON.parse(localStorage.getItem('BFP_GUEST_MIRROR_V2') || '{}') || {};
         } catch (e) { prevGuest = {}; }
 
+        if (!this.profile._passZeroResetV117) {
+          this.profile._passZeroResetV117 = true;
+          const curDevId2 = this.getOrCreateDeviceId();
+          const curName2 = String(this.profile.playerName || savedName || '').trim();
+          const isRafay2 = curDevId2 === 'udev_android_mx28qyrz_jaark6pfpz' || /^rafay$/i.test(curName2);
+          if (!isRafay2 && (this.profile.currentLevel || 1) === 1 && (this.profile.passengersHelped || 0) === 2800) {
+            this.profile.passengersHelped = 0;
+          }
+        }
+
         const mergedLvl = Math.max(1, this.profile.currentLevel || 1, prevGuest.currentLevel || 1);
-        const mergedPass = Math.max(2800, this.profile.passengersHelped || 2800, prevGuest.passengersHelped || 2800);
+        const mergedPass = Math.max(0, this.profile.passengersHelped || 0, prevGuest.passengersHelped || 0);
         const snap = {
           playerName: (this.profile.playerName && this.profile.playerName !== 'player_60913')
             ? this.profile.playerName
@@ -3220,7 +3230,7 @@
             ...snap,
             currentLevel: Math.max(snap.currentLevel, prevG.currentLevel || 1),
             highestLevel: Math.max(snap.highestLevel, prevG.highestLevel || 1),
-            passengersHelped: Math.max(snap.passengersHelped, prevG.passengersHelped || 2800),
+            passengersHelped: Math.max(snap.passengersHelped, prevG.passengersHelped || 0),
             claimedRanks: { ...(prevG.claimedRanks || {}), ...snap.claimedRanks },
             claimedMilestones: { ...(prevG.claimedMilestones || {}), ...snap.claimedMilestones },
             authEmail: targetEmail
@@ -3242,7 +3252,7 @@
         }
 
         const bestLvl = Math.max(1, this.profile.currentLevel || 1, guestSnap.currentLevel || 1, gmailSnap.currentLevel || 1);
-        const bestPass = Math.max(2800, this.profile.passengersHelped || 2800, guestSnap.passengersHelped || 2800, gmailSnap.passengersHelped || 2800);
+        const bestPass = Math.max(0, this.profile.passengersHelped || 0, guestSnap.passengersHelped || 0, gmailSnap.passengersHelped || 0);
         const bestCoins = Math.max(
           this.profile.coins || 0,
           typeof guestSnap.coins === 'number' ? guestSnap.coins : 0,
@@ -3416,9 +3426,13 @@
     }
 
     getApiEndpointUrl() {
-      return (typeof window !== 'undefined' && window.location && /^https?:/i.test(window.location.protocol))
-        ? '/api/player-name'
-        : 'https://bus-fever-party-3d.vercel.app/api/player-name';
+      if (typeof window !== 'undefined' && window.location && /^https?:/i.test(window.location.protocol)) {
+        const host = (window.location.hostname || '').toLowerCase();
+        if (host === 'bus-fever-party-3d.vercel.app' || host === 'localhost' || host === '127.0.0.1' || host.endsWith('.vercel.app')) {
+          return '/api/player-name';
+        }
+      }
+      return 'https://bus-fever-party-3d.vercel.app/api/player-name';
     }
 
     async callAccountApi(payload) {
@@ -3469,7 +3483,7 @@
         this.profile.highestLevel = Math.max(this.profile.highestLevel || 1, Number(cloud.lvl));
         this.levelNum = this.profile.currentLevel;
       }
-      if (Number(cloud.pass) >= 2800) {
+      if (Number(cloud.pass) >= 0) {
         this.profile.passengersHelped = Number(cloud.pass);
       }
       if (typeof cloud.coins === 'number') {
@@ -3606,7 +3620,7 @@
       const myDevId = this.getOrCreateDeviceId();
       const myName = this.getEffectivePlayerName();
       const myLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
-      const myPass = Math.max(2800, (this.profile && this.profile.passengersHelped) || (myLvl * 95));
+      const myPass = Math.max(0, (this.profile && Number(this.profile.passengersHelped)) || 0);
       const myAvatarId = (this.profile && this.profile.selectedAvatarId) || 'aviator_girl';
       const myProvider = (this.profile && this.profile.authProvider === 'google') ? 'google' : 'guest';
       const myEmail = (this.profile && this.profile.authEmail) ? String(this.profile.authEmail).trim().toLowerCase() : '';
@@ -3747,8 +3761,8 @@
                   this.profile.highestLevel = this.profile.currentLevel;
                   this.levelNum = this.profile.currentLevel;
                 }
-                if (Number(cloud.pass) >= 2800) {
-                  this.profile.passengersHelped = Math.max(this.profile.passengersHelped || 2800, Number(cloud.pass));
+                if (Number(cloud.pass) >= 0) {
+                  this.profile.passengersHelped = Math.max(this.profile.passengersHelped || 0, Number(cloud.pass));
                 }
                 if (typeof cloud.coins === 'number') {
                   this.profile.coins = Math.max(this.profile.coins || 0, cloud.coins);
@@ -3805,7 +3819,7 @@
               authProvider: (this.profile && this.profile.authProvider) || 'guest',
               avatarId: (this.profile && this.profile.selectedAvatarId) || 'aviator_girl',
               lvl: Math.max(1, (this.profile && this.profile.currentLevel) || 1),
-              pass: Math.max(2800, (this.profile && this.profile.passengersHelped) || (myLvl * 95)),
+              pass: Math.max(0, (this.profile && Number(this.profile.passengersHelped)) || 0),
               isMyDevice: true
             };
 
@@ -3823,7 +3837,7 @@
                   authProvider: d.authProvider || 'guest',
                   avatarId: d.avatarId || 'aviator_girl',
                   lvl: Math.max(1, Number(d.lvl) || 1),
-                  pass: Math.max(2800, Number(d.pass) || 2800),
+                  pass: Math.max(0, Number(d.pass) || 0),
                   isMyDevice: false
                 };
               });
@@ -5604,7 +5618,7 @@
       if (lvlEl) lvlEl.textContent = `${myLvl}`;
       const passEl = document.getElementById('prof-stat-passengers');
       if (passEl) {
-        const ph = this.profile.passengersHelped || 2800;
+        const ph = Number(this.profile.passengersHelped) || 0;
         passEl.textContent = ph >= 1000 ? `${(ph / 1000).toFixed(1)}K` : `${ph}`;
       }
       const daysEl = document.getElementById('prof-stat-days');
@@ -5831,7 +5845,7 @@
       const myDevId = this.getOrCreateDeviceId();
       const myName = this.getEffectivePlayerName();
       const myLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
-      const myPass = Math.max(2800, (this.profile && this.profile.passengersHelped) || (myLvl * 95));
+      const myPass = Math.max(0, (this.profile && Number(this.profile.passengersHelped)) || 0);
       const myAvatarId = (this.profile && this.profile.selectedAvatarId) || 'aviator_girl';
       const myProvider = (this.profile && this.profile.authProvider) || 'guest';
       const FAKE_NAMES = new Set(['Ayesha K.', 'Hamza_Pro', 'ZainRacer', 'Sara_Bus', 'Bilal_99', 'MinaPlays']);
@@ -5848,7 +5862,7 @@
             avatarId: d.avatarId || 'aviator_girl',
             authProvider: d.authProvider || 'guest',
             lvl: Math.max(1, Number(d.lvl) || 1),
-            pass: Math.max(2800, Number(d.pass) || 2800),
+            pass: Math.max(0, Number(d.pass) || 0),
             isMe: false
           });
         });
@@ -7389,11 +7403,11 @@
       };
 
       this._boss5000Textures = {
-        portalsRidge: loadHDTex('boss5000_portals_ridge.jpg?v=116', true),
-        rubyCitadel: loadHDTex('boss5000_ruby_citadel.png?v=116', false),
-        dragonLeft: loadHDTex('boss5000_dragon_left.png?v=116', false),
-        lavaPit: loadHDTex('boss5000_lava_pit.png?v=116', false),
-        torch: loadHDTex('boss5000_torch.png?v=116', false)
+        portalsRidge: loadHDTex('boss5000_portals_ridge.jpg?v=117', true),
+        rubyCitadel: loadHDTex('boss5000_ruby_citadel.png?v=117', false),
+        dragonLeft: loadHDTex('boss5000_dragon_left.png?v=117', false),
+        lavaPit: loadHDTex('boss5000_lava_pit.png?v=117', false),
+        torch: loadHDTex('boss5000_torch.png?v=117', false)
       };
       return this._boss5000Textures;
     }
@@ -11239,7 +11253,7 @@
       this._winAdBonusClaimed = false;
 
       this.profile.levelStars[this.levelNum] = 3;
-      this.profile.passengersHelped = (this.profile.passengersHelped || 2800) + 45;
+      this.profile.passengersHelped = (Number(this.profile.passengersHelped) || 0) + 45;
       this.profile.spinWinsProgress = Math.min(10, (this.profile.spinWinsProgress || 1) + 1);
 
       // Grant +1 Free Spin every 4 levels cleared (capped at 2 Free Spins max!)

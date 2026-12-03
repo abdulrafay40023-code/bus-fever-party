@@ -64,7 +64,7 @@ const PERMANENT_VERIFIED_PLAYERS = [
     isAndroidApp: true,
     avatarId: 'aviator_girl',
     lvl: 1,
-    pass: 2800,
+    pass: 0,
     coins: 500,
     boosters: { vip: 1, shuffle: 2, magnet: 2 },
     claimedRanks: { bronze: true },
@@ -84,7 +84,7 @@ const PERMANENT_VERIFIED_PLAYERS = [
     isAndroidApp: true,
     avatarId: 'aviator_girl',
     lvl: 1,
-    pass: 2800,
+    pass: 0,
     coins: 500,
     boosters: { vip: 1, shuffle: 2, magnet: 2 },
     claimedRanks: { bronze: true },
@@ -104,7 +104,7 @@ const PERMANENT_VERIFIED_PLAYERS = [
     isAndroidApp: true,
     avatarId: 'aviator_girl',
     lvl: 1,
-    pass: 2800,
+    pass: 0,
     coins: 500,
     boosters: { vip: 1, shuffle: 2, magnet: 2 },
     claimedRanks: { bronze: true },
@@ -356,6 +356,12 @@ function ensurePermanentVerifiedPlayers() {
     if (state.deleted.has(p.deviceKey)) continue;
     if (!state.devices.has(p.deviceKey)) {
       state.devices.set(p.deviceKey, { ...p });
+    } else if (p.lvl === 1 && p.pass === 0) {
+      const cur = state.devices.get(p.deviceKey);
+      if (cur && cur.lvl === 1 && cur.pass === 2800) {
+        cur.pass = 0;
+        redisCommand(['HSET', HASH_DEVICES, p.deviceKey, JSON.stringify(cur)]).catch(() => {});
+      }
     }
   }
 }
@@ -507,7 +513,7 @@ function buildPublicLeaderboard(myDeviceKey = '', myUsername = '') {
       hasAccount: true,
       avatarId: acc.avatarId || 'aviator_girl',
       lvl: acc.lvl || 1,
-      pass: acc.pass || 2800,
+      pass: Math.max(0, Number(acc.pass) || 0),
       linkedDeviceKey: acc.lastDeviceKey || ''
     });
   }
@@ -517,7 +523,7 @@ function buildPublicLeaderboard(myDeviceKey = '', myUsername = '') {
     if (dev.accountUsername && combined.has(`acc__${dev.accountUsername}`)) {
       const entry = combined.get(`acc__${dev.accountUsername}`);
       entry.lvl = Math.max(entry.lvl, dev.lvl || 1);
-      entry.pass = Math.max(entry.pass, dev.pass || 2800);
+      entry.pass = Math.max(entry.pass, Number(dev.pass) || 0);
       continue;
     }
     // Skip only headless Play Protect install scanners (320x480 without name/auth); include ALL real installed/downloaded users (even Lv.1!)
@@ -535,7 +541,7 @@ function buildPublicLeaderboard(myDeviceKey = '', myUsername = '') {
       hasAccount: false,
       avatarId: dev.avatarId || 'aviator_girl',
       lvl: dev.lvl || 1,
-      pass: dev.pass || 2800
+      pass: Math.max(0, Number(dev.pass) || 0)
     });
   }
 
@@ -549,7 +555,7 @@ function buildPublicLeaderboard(myDeviceKey = '', myUsername = '') {
       hasAccount: false,
       avatarId: 'aviator_girl',
       lvl: 1,
-      pass: 2800
+      pass: 0
     });
   }
 
@@ -567,7 +573,7 @@ function buildPublicLeaderboard(myDeviceKey = '', myUsername = '') {
     hasAccount: !!d.hasAccount,
     avatarId: d.avatarId || 'aviator_girl',
     lvl: d.lvl || 1,
-    pass: d.pass || 2800,
+    pass: Math.max(0, Number(d.pass) || 0),
     isMyDevice:
       (myUsername && d.username === myUsername) ||
       (myDeviceKey && (d.deviceKey === myDeviceKey || d.linkedDeviceKey === myDeviceKey))
@@ -774,7 +780,7 @@ module.exports = async (req, res) => {
       authTokenHash: sha256Hex(token),
       avatarId: sanitizeText(body.avatarId || existingDev?.avatarId || 'aviator_girl', 32),
       lvl: clamped.lvl,
-      pass: Math.max(2800, Number(body.pass) || existingDev?.pass || 2800),
+      pass: Math.max(0, Number(body.pass) || existingDev?.pass || 0),
       coins: clamped.coins,
       boosters: maxBoosters(body.boosters, existingDev?.boosters),
       claimedRanks: { bronze: true, ...(existingDev?.claimedRanks || {}), ...(body.claimedRanks || {}) },
@@ -850,7 +856,7 @@ module.exports = async (req, res) => {
       isAndroidApp: isAndroid || !!existingDev.isAndroidApp,
       avatarId: acc.avatarId || 'aviator_girl',
       lvl: acc.lvl || 1,
-      pass: acc.pass || 2800,
+      pass: Math.max(0, Number(acc.pass) || 0),
       coins: typeof acc.coins === 'number' ? acc.coins : 500,
       boosters: normalizeBoosters(acc.boosters),
       claimedRanks: acc.claimedRanks || { bronze: true },
@@ -1014,7 +1020,7 @@ module.exports = async (req, res) => {
     }
 
     const mergedLvl = Math.max(checked.lvl, linkedAcc ? linkedAcc.lvl : 1);
-    const mergedPass = Math.max(2800, Number(body.pass) || 2800, linkedAcc ? linkedAcc.pass : 2800);
+    const mergedPass = Math.max(0, Number(body.pass) || 0, linkedAcc ? (Number(linkedAcc.pass) || 0) : 0);
     const mergedCoins = Math.max(checked.coins, (linkedAcc && mergedLvl === linkedAcc.lvl && (linkedAcc.lvl || 1) > (Number(body.lvl) || 1)) ? linkedAcc.coins : 0);
     const mergedBoosters = normalizeBoosters(body.boosters, linkedAcc?.boosters || existingDev?.boosters);
     const mergedRanks = { bronze: true, ...(existingDev?.claimedRanks || {}), ...(linkedAcc?.claimedRanks || {}), ...(body.claimedRanks || {}) };
@@ -1078,7 +1084,7 @@ module.exports = async (req, res) => {
       hasAccount: true,
       hasPin: !!a.pinHash,
       lvl: Math.max(existingDev.lvl || 1, a.lvl || 1),
-      pass: Math.max(existingDev.pass || 2800, a.pass || 2800),
+      pass: Math.max(Number(existingDev.pass) || 0, Number(a.pass) || 0),
       coins: Math.max(existingDev.coins || 0, a.coins || 0),
       boosters: maxBoosters(existingDev.boosters, a.boosters)
     };
