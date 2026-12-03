@@ -18,6 +18,9 @@ const greatJobDataUrl = toDataUrl(path.join(distDir, 'great_job_banner.png'), 'i
 const ranksAtlasDataUrl = toDataUrl(path.join(distDir, 'ranks_atlas_hd.png'), 'image/png');
 const avatars100AtlasDataUrl = toDataUrl(path.join(distDir, 'avatars_100_atlas.jpg'), 'image/jpeg');
 const levelArchAtlasDataUrl = toDataUrl(path.join(distDir, 'level_arch_atlas_hd.png'), 'image/png');
+const bossHeaderDataUrl = fs.existsSync(path.join(distDir, 'boss5000_header_dragon.png'))
+  ? toDataUrl(path.join(distDir, 'boss5000_header_dragon.png'), 'image/png')
+  : '';
 
 let css = fs.readFileSync(path.join(distDir, 'styles.css'), 'utf8');
 css = css.replace(/url\(['"]?loading_bg\.jpg(?:\?v=\d+)?['"]?\)/g, `url('${loadingBgDataUrl}')`);
@@ -26,6 +29,9 @@ css = css.replace(/url\(['"]?home_new_bg_hd\.jpg(?:\?v=\d+)?['"]?\)/g, `url('${h
 css = css.replace(/url\(['"]?ranks_atlas_hd\.png(?:\?v=\d+)?['"]?\)/g, `url('${ranksAtlasDataUrl}')`);
 css = css.replace(/url\(['"]?avatars_100_atlas\.jpg(?:\?v=\d+)?['"]?\)/g, `url('${avatars100AtlasDataUrl}')`);
 css = css.replace(/url\(['"]?level_arch_atlas_hd\.png(?:\?v=\d+)?['"]?\)/g, `url('${levelArchAtlasDataUrl}')`);
+if (bossHeaderDataUrl) {
+  css = css.replace(/url\(['"]?boss5000_header_dragon\.png(?:\?v=\d+)?['"]?\)/g, `url('${bossHeaderDataUrl}')`);
+}
 
 const threeJs = fs.readFileSync(path.join(distDir, 'three.min.js'), 'utf8');
 let gameJs = fs.readFileSync(path.join(distDir, 'game.js'), 'utf8');
@@ -43,7 +49,12 @@ const inlineGameAssets = [
   ['win_banner_text_3d.png', 'image/png'],
   ['win_coins_3d.png', 'image/png'],
   ['ranks_atlas_hd.png', 'image/png'],
-  ['avatars_100_atlas.jpg', 'image/jpeg']
+  ['avatars_100_atlas.jpg', 'image/jpeg'],
+  ['boss5000_portals_ridge.jpg', 'image/jpeg'],
+  ['boss5000_ruby_citadel.png', 'image/png'],
+  ['boss5000_dragon_left.png', 'image/png'],
+  ['boss5000_lava_pit.png', 'image/png'],
+  ['boss5000_torch.png', 'image/png']
 ];
 inlineGameAssets.forEach(([fn, mime]) => {
   const fp = path.join(distDir, fn);

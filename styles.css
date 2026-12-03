@@ -6468,18 +6468,29 @@ body, #app-wrapper, #game-container {
    LEVEL 5000 FINAL BOSS: FIERY DRAGON BANNER TITLE
    ========================================================================= */
 .level-title.boss-5000 {
-  background: linear-gradient(180deg, #7f1d1d 0%, #2a0808 100%);
-  border: 2.5px solid #ff7b00;
-  border-radius: 14px;
-  padding: 5px 12px;
+  width: min(172px, 44vw);
+  height: calc(min(172px, 44vw) * 0.614);
+  margin-top: -12px;
+  padding: calc(min(172px, 44vw) * 0.29) 14px 4px 14px;
+  background: transparent url('boss5000_header_dragon.png?v=112') center top / 100% 100% no-repeat;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   color: #fef08a;
-  font-size: 17.5px;
-  line-height: 1.1;
+  font-size: 16.5px;
+  font-weight: 900;
+  line-height: 1;
   white-space: nowrap;
-  letter-spacing: 0.3px;
-  box-shadow:
-    0 0 18px rgba(255, 85, 0, 0.85),
-    inset 0 0 10px rgba(255, 174, 0, 0.45),
-    0 4px 12px rgba(0, 0, 0, 0.7);
-  text-shadow: 0 2px 6px rgba(220, 38, 38, 0.9), 0 0 10px rgba(250, 204, 21, 0.65);
+  letter-spacing: 0.4px;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.78)) drop-shadow(0 0 10px rgba(255, 90, 0, 0.55));
+  text-shadow:
+    -1.5px -1.5px 0 #2a0606,
+     1.5px -1.5px 0 #2a0606,
+    -1.5px  1.5px 0 #2a0606,
+     1.5px  1.5px 0 #2a0606,
+     0 2px 6px rgba(255, 85, 0, 0.95);
 }
