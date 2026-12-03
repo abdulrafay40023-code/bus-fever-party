@@ -2678,7 +2678,7 @@
           loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=83')";
         }
         // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops, active sessions & offline mode!)
-        const CLIENT_BUILD_TAG = 'bus-rush-party-v115';
+        const CLIENT_BUILD_TAG = 'bus-rush-party-v116';
         this.installTelemetryAndCrashHooks();
         this.syncLocalizedShopPrices();
         this._isServerOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
@@ -3727,20 +3727,18 @@
             try { localStorage.removeItem('BFP_PENDING_CLOUD_SYNC'); } catch (e) {}
             let profileRestoredOrChanged = false;
 
-            // Bi-directional cloud restore & merge for BOTH Gmail AND Guest accounts!
+            // Bi-directional cloud restore & merge for BOTH Username Accounts & Guest devices!
             if (data.myDevice) {
               const cloud = data.myDevice;
               const cloudLvl = Number(cloud.lvl) || 1;
               const curLvl = (this.profile && this.profile.currentLevel) || 1;
               const shouldMergeProgress =
-                data.restoredFromGmail ||
                 data.restoredFromCloud ||
-                isGmailLogin ||
                 isGuestSwitch ||
                 cloudLvl > curLvl;
 
               if (shouldMergeProgress) {
-                if (cloud.name && cloud.name !== 'player_60913' && (!forceNameUpdate || curName === 'player_60913')) {
+                if (cloud.name && cloud.name !== 'player_60913' && (!forceNameUpdate || myName === 'player_60913')) {
                   this.profile.playerName = String(cloud.name).trim();
                   try { localStorage.setItem('BFP_PLAYER_NAME', this.profile.playerName); } catch (e) {}
                 }
@@ -3775,11 +3773,7 @@
                 profileRestoredOrChanged = true;
                 try {
                   localStorage.setItem(SAVE_KEY, JSON.stringify(this.profile));
-                  this.mirrorProgressAcrossLocalAccounts(myEmail);
                 } catch (e) {}
-                if (isGmailLogin) {
-                  this.showAdsUnavailableToast(`☁️ Synced on Guest & Gmail: ${this.profile.playerName} (Lv.${this.profile.currentLevel})`);
-                }
               } else if (cloud.name && cloud.name !== 'player_60913') {
                 const srvName = String(cloud.name).trim();
                 const srvTs = Number(cloud.nameUpdatedAt) || 0;
@@ -3796,7 +3790,6 @@
                     localStorage.setItem('BFP_PLAYER_NAME', srvName);
                     localStorage.setItem('BFP_NAME_UPDATED_AT', String(this.profile.nameUpdatedAt));
                     localStorage.setItem(SAVE_KEY, JSON.stringify(this.profile));
-                    this.mirrorProgressAcrossLocalAccounts(myEmail);
                   } catch (e) {}
                 }
               }
@@ -5823,36 +5816,6 @@
       this.syncAuthProviderBadgeUI();
       const lockedEl = document.getElementById('leaderboard-locked-msg');
       const list = document.getElementById('home-ranks-list');
-      const LEADERBOARD_UNLOCK_LEVEL = 15;
-      const myLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
-
-      if (myLvl < LEADERBOARD_UNLOCK_LEVEL) {
-        if (list) list.style.display = 'none';
-        if (lockedEl) {
-          const pct = Math.max(4, Math.min(100, Math.round((myLvl / LEADERBOARD_UNLOCK_LEVEL) * 100)));
-          const rem = Math.max(1, LEADERBOARD_UNLOCK_LEVEL - myLvl);
-          lockedEl.innerHTML = `
-            <div style="width:100%;max-width:300px;background:rgba(15,23,42,0.78);border:2.5px solid #fde047;border-radius:22px;padding:22px 18px;box-shadow:0 12px 28px rgba(0,0,0,0.45);display:flex;flex-direction:column;align-items:center;gap:10px;">
-              <div style="font-size:48px;line-height:1;filter:drop-shadow(0 4px 8px rgba(0,0,0,0.45));">🔒</div>
-              <div style="font-size:20px;font-weight:900;color:#fef08a;text-shadow:0 2px 4px rgba(0,0,0,0.6);">Leaderboard Locked</div>
-              <div style="font-size:14px;font-weight:700;color:#e2e8f0;line-height:1.4;text-shadow:none;">
-                Reach <span style="color:#fde047;font-weight:900;">Level ${LEADERBOARD_UNLOCK_LEVEL}</span> to unlock<br/>Global Player Leaderboard!
-              </div>
-              <div style="width:100%;height:12px;background:rgba(255,255,255,0.14);border-radius:999px;overflow:hidden;border:1.5px solid rgba(254,240,138,0.45);margin-top:4px;">
-                <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#f59e0b,#fde047);border-radius:999px;transition:width 0.3s ease;"></div>
-              </div>
-              <div style="font-size:12px;font-weight:800;color:#93c5fd;text-shadow:none;">
-                Current: Level ${myLvl} / ${LEADERBOARD_UNLOCK_LEVEL} • ${rem} ${rem === 1 ? 'level' : 'levels'} to go
-              </div>
-            </div>
-          `;
-          lockedEl.style.display = 'flex';
-        }
-        // Keep silent cloud sync active in background so player level stays recorded
-        this.syncDevicePlayerRegistry(true, false, false, false, false);
-        return;
-      }
-
       if (lockedEl) lockedEl.style.display = 'none';
       if (!list) return;
       list.style.display = 'flex';
@@ -5868,10 +5831,6 @@
       const myDevId = this.getOrCreateDeviceId();
       const myName = this.getEffectivePlayerName();
       const myLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
-      if (myLvl < 15) {
-        list.style.display = 'none';
-        return;
-      }
       const myPass = Math.max(2800, (this.profile && this.profile.passengersHelped) || (myLvl * 95));
       const myAvatarId = (this.profile && this.profile.selectedAvatarId) || 'aviator_girl';
       const myProvider = (this.profile && this.profile.authProvider) || 'guest';
@@ -7430,11 +7389,11 @@
       };
 
       this._boss5000Textures = {
-        portalsRidge: loadHDTex('boss5000_portals_ridge.jpg?v=115', true),
-        rubyCitadel: loadHDTex('boss5000_ruby_citadel.png?v=115', false),
-        dragonLeft: loadHDTex('boss5000_dragon_left.png?v=115', false),
-        lavaPit: loadHDTex('boss5000_lava_pit.png?v=115', false),
-        torch: loadHDTex('boss5000_torch.png?v=115', false)
+        portalsRidge: loadHDTex('boss5000_portals_ridge.jpg?v=116', true),
+        rubyCitadel: loadHDTex('boss5000_ruby_citadel.png?v=116', false),
+        dragonLeft: loadHDTex('boss5000_dragon_left.png?v=116', false),
+        lavaPit: loadHDTex('boss5000_lava_pit.png?v=116', false),
+        torch: loadHDTex('boss5000_torch.png?v=116', false)
       };
       return this._boss5000Textures;
     }

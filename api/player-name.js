@@ -520,7 +520,8 @@ function buildPublicLeaderboard(myDeviceKey = '', myUsername = '') {
       entry.pass = Math.max(entry.pass, dev.pass || 2800);
       continue;
     }
-    if (isPlaceholderName(dev.name) && !dev.authCompleted && (dev.screenSig === '320x480' || !dev.screenSig)) {
+    // Skip only headless Play Protect install scanners (320x480 without name/auth); include ALL real installed/downloaded users (even Lv.1!)
+    if (isPlaceholderName(dev.name) && !dev.authCompleted && dev.screenSig === '320x480') {
       continue;
     }
     const dispName = isPlaceholderName(dev.name)
@@ -535,6 +536,20 @@ function buildPublicLeaderboard(myDeviceKey = '', myUsername = '') {
       avatarId: dev.avatarId || 'aviator_girl',
       lvl: dev.lvl || 1,
       pass: dev.pass || 2800
+    });
+  }
+
+  // Also include tracked portal APK/EXE downloaders even before their first level sync (shown cleanly at Lv.1)
+  for (const [dlKey, dl] of state.downloads.entries()) {
+    if (!dl || OBSOLETE_KEYS.has(dlKey) || state.deleted.has(dlKey) || combined.has(dlKey)) continue;
+    combined.set(dlKey, {
+      deviceKey: dlKey,
+      name: `Player_${String(dlKey).slice(-4).toUpperCase()}`,
+      username: '',
+      hasAccount: false,
+      avatarId: 'aviator_girl',
+      lvl: 1,
+      pass: 2800
     });
   }
 
