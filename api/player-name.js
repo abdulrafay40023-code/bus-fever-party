@@ -520,36 +520,19 @@ function buildPublicLeaderboard(myDeviceKey = '', myUsername = '') {
       entry.pass = Math.max(entry.pass, Number(dev.pass) || 0);
       continue;
     }
-    // Skip only headless Play Protect install scanners (320x480 without name/auth); include ALL real installed/downloaded users (even Lv.1!)
-    if (isPlaceholderName(dev.name) && !dev.authCompleted && dev.screenSig === '320x480') {
+    // Exclude un-authenticated anonymous placeholder tabs/scanners (no Ghost_XXXX clutter!)
+    if (isPlaceholderName(dev.name) && !dev.authCompleted && !dev.accountUsername) {
       continue;
     }
-    const dispName = isPlaceholderName(dev.name)
-      ? `Guest_${String(dKey).slice(-4).toUpperCase()}`
-      : dev.name;
 
     combined.set(dKey, {
       deviceKey: dKey,
-      name: dispName,
+      name: dev.name,
       username: '',
       hasAccount: false,
       avatarId: dev.avatarId || 'aviator_girl',
       lvl: dev.lvl || 1,
       pass: Math.max(0, Number(dev.pass) || 0)
-    });
-  }
-
-  // Also include tracked portal APK/EXE downloaders even before their first level sync (shown cleanly at Lv.1)
-  for (const [dlKey, dl] of state.downloads.entries()) {
-    if (!dl || OBSOLETE_KEYS.has(dlKey) || state.deleted.has(dlKey) || combined.has(dlKey)) continue;
-    combined.set(dlKey, {
-      deviceKey: dlKey,
-      name: `Player_${String(dlKey).slice(-4).toUpperCase()}`,
-      username: '',
-      hasAccount: false,
-      avatarId: 'aviator_girl',
-      lvl: 1,
-      pass: 0
     });
   }
 
@@ -992,6 +975,15 @@ module.exports = async (req, res) => {
     const hdrToken = req.headers['x-auth-token'] || body.authToken || '';
     const requestedUname = sanitizeUsername(body.username);
     const isLogoutToGuest = body.isGuestSwitch === true;
+
+    // Do not create anonymous placeholder records in Redis before the player finishes onboarding / enters a name
+    if (!existingDev && isPlaceholder && !body.authCompleted && !requestedUname) {
+      return res.status(200).json({
+        ok: true,
+        skippedAnon: true,
+        devices: buildPublicLeaderboard(primaryKey, '')
+      });
+    }
 
     let linkedAcc = null;
     if (!isLogoutToGuest && requestedUname && state.accounts.has(requestedUname) && !state.deleted.has(`acc:${requestedUname}`)) {

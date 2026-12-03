@@ -2678,7 +2678,7 @@
           loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=83')";
         }
         // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops, active sessions & offline mode!)
-        const CLIENT_BUILD_TAG = 'bus-rush-party-v118';
+        const CLIENT_BUILD_TAG = 'bus-rush-party-v119';
         this.installTelemetryAndCrashHooks();
         this.syncLocalizedShopPrices();
         this._isServerOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
@@ -2742,6 +2742,7 @@
       if (this._isMapPreviewMode) {
         this.profile.sfx = false;
         this.profile.music = false;
+        this.profile.homeGuideDone = true;
         this.profile.level1GuideDone = true;
         this.profile.authCompletedV90 = true;
         sound.sfxEnabled = false;
@@ -3054,6 +3055,7 @@
         } else {
           this.profile.coins = 500;
           this.profile.boosters = { vip: 1, shuffle: 2, magnet: 2 };
+          this.profile.homeGuideDone = false;
           this.profile.level1GuideDone = false;
         }
         if (!this.profile.avatar) this.profile.avatar = '🧑🏼';
@@ -3128,8 +3130,9 @@
           this.profile.playerName = 'player_60913';
         }
 
-        // One-time v118 fresh start for ALL players (including Rafay): Level 1, 0 passengers, 500 coins, Bronze Rank!
-        if (!this.profile._freshStartResetV118) {
+        // One-time v119 fresh start for ALL players (including Rafay): Level 1, 0 passengers, 500 coins, Name Prompt + Home Guide + Level 1 Guide!
+        if (!this.profile._freshStartResetV119) {
+          this.profile._freshStartResetV119 = true;
           this.profile._freshStartResetV118 = true;
           this.profile._freshStartResetV107 = true;
           this.profile.currentLevel = 1;
@@ -3140,9 +3143,13 @@
           this.profile.boosters = { vip: 1, shuffle: 2, magnet: 2 };
           this.profile.claimedRanks = { bronze: true };
           this.profile.claimedMilestones = {};
+          this.profile.homeGuideDone = false;
           this.profile.level1GuideDone = false;
+          this.profile.authCompletedV90 = false;
+          this.profile.authCompletedV87 = false;
           this.profile.activeMidLevelState = null;
           try {
+            localStorage.removeItem('BFP_AUTH_LOGGED_IN');
             localStorage.removeItem('BFP_GUEST_MIRROR_V2');
             localStorage.removeItem('BFP_GMAIL_MIRRORS_V2');
             sessionStorage.removeItem('BFP_ACTIVE_SESSION_V106');
@@ -4350,6 +4357,8 @@
         this.flushPendingRewardPopups();
         if (!animateBoardingFromPrevLevel && !this.profile.authCompletedV90) {
           this.openAuthLoginModal(false);
+        } else if (!animateBoardingFromPrevLevel) {
+          this.maybeStartHomeGuide();
         }
       }, 320);
 
@@ -5814,6 +5823,36 @@
       this.syncAuthProviderBadgeUI();
       const lockedEl = document.getElementById('leaderboard-locked-msg');
       const list = document.getElementById('home-ranks-list');
+      const LEADERBOARD_UNLOCK_LEVEL = 15;
+      const myLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
+
+      if (myLvl < LEADERBOARD_UNLOCK_LEVEL) {
+        if (list) list.style.display = 'none';
+        if (lockedEl) {
+          const pct = Math.max(4, Math.min(100, Math.round((myLvl / LEADERBOARD_UNLOCK_LEVEL) * 100)));
+          const rem = Math.max(1, LEADERBOARD_UNLOCK_LEVEL - myLvl);
+          lockedEl.innerHTML = `
+            <div style="width:100%;max-width:300px;background:rgba(15,23,42,0.78);border:2.5px solid #fde047;border-radius:22px;padding:22px 18px;box-shadow:0 12px 28px rgba(0,0,0,0.45);display:flex;flex-direction:column;align-items:center;gap:10px;">
+              <div style="font-size:48px;line-height:1;filter:drop-shadow(0 4px 8px rgba(0,0,0,0.45));">🔒</div>
+              <div style="font-size:20px;font-weight:900;color:#fef08a;text-shadow:0 2px 4px rgba(0,0,0,0.6);">Leaderboard Locked</div>
+              <div style="font-size:14px;font-weight:700;color:#e2e8f0;line-height:1.4;text-shadow:none;">
+                Reach <span style="color:#fde047;font-weight:900;">Level ${LEADERBOARD_UNLOCK_LEVEL}</span> to unlock<br/>Global Player Leaderboard!
+              </div>
+              <div style="width:100%;height:12px;background:rgba(255,255,255,0.14);border-radius:999px;overflow:hidden;border:1.5px solid rgba(254,240,138,0.45);margin-top:4px;">
+                <div style="width:${pct}%;height:100%;background:linear-gradient(90deg,#f59e0b,#fde047);border-radius:999px;transition:width 0.3s ease;"></div>
+              </div>
+              <div style="font-size:12px;font-weight:800;color:#93c5fd;text-shadow:none;">
+                Current: Level ${myLvl} / ${LEADERBOARD_UNLOCK_LEVEL} • ${rem} ${rem === 1 ? 'level' : 'levels'} to go
+              </div>
+            </div>
+          `;
+          lockedEl.style.display = 'flex';
+        }
+        // Keep silent cloud sync active in background so player level stays recorded
+        this.syncDevicePlayerRegistry(true, false, false, false, false);
+        return;
+      }
+
       if (lockedEl) lockedEl.style.display = 'none';
       if (!list) return;
       list.style.display = 'flex';
@@ -5829,6 +5868,10 @@
       const myDevId = this.getOrCreateDeviceId();
       const myName = this.getEffectivePlayerName();
       const myLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
+      if (myLvl < 15) {
+        list.style.display = 'none';
+        return;
+      }
       const myPass = Math.max(0, (this.profile && Number(this.profile.passengersHelped)) || 0);
       const myAvatarId = (this.profile && this.profile.selectedAvatarId) || 'aviator_girl';
       const myProvider = (this.profile && this.profile.authProvider) || 'guest';
@@ -9716,11 +9759,94 @@
       return freeList[0];
     }
 
+    maybeStartHomeGuide() {
+      if (
+        this._isMapPreviewMode ||
+        !this._inHomeLobby ||
+        !this.profile ||
+        this.profile.homeGuideDone ||
+        (this.profile.currentLevel || 1) !== 1
+      ) {
+        return;
+      }
+      const authModal = document.getElementById('modal-auth-login');
+      if (authModal && authModal.classList.contains('open')) return;
+      this.startHomeGuide();
+    }
+
+    startHomeGuide() {
+      if (!this._inHomeLobby || this._homeGuideActive) return;
+      this.switchHomeTab('home');
+      this._homeGuideActive = true;
+      this._l1GuidePending = false;
+      this._l1GuideActive = true;
+      this._l1GuideBusy = false;
+      this._l1GuideCurrentBus = null;
+      this._l1GuideSteps = [
+        {
+          kind: 'element',
+          elId: 'btn-home-avatar',
+          radius: '50%',
+          badgePrefix: 'HOME',
+          title: 'Profile & Account',
+          desc: 'Tap top-left Avatar anytime to edit your name, photo, or lock Username + Password.',
+          delayMs: 140
+        },
+        {
+          kind: 'element',
+          elId: 'btn-home-supplies',
+          radius: '20px',
+          badgePrefix: 'HOME',
+          title: 'Supplies & Level Rewards',
+          desc: 'Collect free bonus coins & power boosters unlocked as you clear levels!',
+          delayMs: 140
+        },
+        {
+          kind: 'element',
+          elId: 'btn-home-spin',
+          radius: '50%',
+          badgePrefix: 'HOME',
+          title: 'Lucky Spin Wheel',
+          desc: 'Spin every day for free bonus coins & extra boosters!',
+          delayMs: 140
+        },
+        {
+          kind: 'element',
+          elId: 'nav-tab-ranks',
+          radius: '18px',
+          badgePrefix: 'HOME',
+          title: 'Ranks & Leaderboard',
+          desc: 'Track Rank Prizes here — Global Leaderboard unlocks at Level 15!',
+          delayMs: 140
+        },
+        {
+          kind: 'element',
+          elId: 'btn-home-play',
+          radius: '28px',
+          badgePrefix: 'HOME',
+          title: 'Tap PLAY to Start!',
+          desc: 'Jump into Level 1 now with interactive step-by-step instructions!',
+          skipAutoAdvance: true,
+          action: () => {
+            this.profile.homeGuideDone = true;
+            this.stopLevel1Guide();
+            this.saveGameProgress(false, true);
+            this.enterLevelFromHome();
+          }
+        }
+      ];
+      this._l1GuideStepIdx = 0;
+      const ov = document.getElementById('level1-guide-overlay');
+      if (ov) ov.style.display = 'block';
+      this.showLevel1GuideStep(0);
+    }
+
     startLevel1Guide() {
       if (this._inHomeLobby || this.isLevelOver || this.levelNum !== 1) {
         this.stopLevel1Guide();
         return;
       }
+      this._homeGuideActive = false;
       this._l1GuidePending = false;
       this._l1GuideActive = true;
       this._l1GuideBusy = false;
@@ -9799,6 +9925,7 @@
     }
 
     stopLevel1Guide() {
+      this._homeGuideActive = false;
       this._l1GuidePending = false;
       this._l1GuideActive = false;
       this._l1GuideBusy = false;
@@ -9812,10 +9939,17 @@
     showLevel1GuideStep(stepIdx) {
       if (!this._l1GuideActive || !this._l1GuideSteps) return;
       if (stepIdx >= this._l1GuideSteps.length) {
-        this.profile.level1GuideDone = true;
+        const wasHomeGuide = !!this._homeGuideActive;
+        if (wasHomeGuide) {
+          this.profile.homeGuideDone = true;
+        } else {
+          this.profile.level1GuideDone = true;
+        }
         this.stopLevel1Guide();
         this.saveGameProgress(false, true);
-        this.spawnFloatingText(0, -1, '🎉 You are ready! Clear all buses!', '#5ce68b');
+        if (!wasHomeGuide) {
+          this.spawnFloatingText(0, -1, '🎉 You are ready! Clear all buses!', '#5ce68b');
+        }
         return;
       }
       this._l1GuideStepIdx = stepIdx;
@@ -9835,7 +9969,7 @@
       const badgeEl = document.getElementById('l1g-step-badge');
       const titleEl = document.getElementById('l1g-title');
       const descEl = document.getElementById('l1g-desc');
-      if (badgeEl) badgeEl.textContent = `GUIDE ${stepIdx + 1}/${this._l1GuideSteps.length}`;
+      if (badgeEl) badgeEl.textContent = `${step.badgePrefix || 'GUIDE'} ${stepIdx + 1}/${this._l1GuideSteps.length}`;
       if (titleEl) titleEl.textContent = step.title;
       if (descEl) descEl.textContent = step.desc;
 
@@ -9879,7 +10013,7 @@
         top = (r.top - cRect.top) - pad;
         width = r.width + pad * 2;
         height = r.height + pad * 2;
-        radius = step.selector === '.bottom-bar' ? '20px' : '50%';
+        radius = step.radius || (step.selector === '.bottom-bar' ? '20px' : '50%');
       }
 
       left = Math.max(4, Math.min(contW - width - 4, left));
@@ -9939,6 +10073,9 @@
         waitMs = 850;
       } else if (typeof step.action === 'function') {
         step.action();
+        if (step.skipAutoAdvance) return;
+      } else {
+        try { sound.playButtonClick(); } catch (e) {}
       }
 
       clearTimeout(this._l1GuideNextTimer);
@@ -13352,6 +13489,7 @@
         this.populateLeaderboard();
         this.closeModal('modal-auth-login');
         this.showAdsUnavailableToast(`🎮 Playing as Guest (${this.profile.playerName}) — Tip: Lock account in Profile!`);
+        setTimeout(() => this.maybeStartHomeGuide(), 220);
       }, 220);
 
       bindTap('btn-auth-account-login', async () => {
@@ -13381,6 +13519,7 @@
           this.applyAuthenticatedAccountData(res.data);
           this.closeModal('modal-auth-login');
           this.showAdsUnavailableToast(`🔐 Welcome back @${uname} (Lv.${this.profile.currentLevel})!`);
+          setTimeout(() => this.maybeStartHomeGuide(), 220);
         } catch (e) {
           if (errEl) {
             errEl.textContent = '⚠️ Network error. Check connection & retry.';
@@ -13418,6 +13557,7 @@
           this.applyAuthenticatedAccountData(res.data);
           this.closeModal('modal-auth-login');
           this.showAdsUnavailableToast(`🔁 Password updated & signed into @${u}!`);
+          setTimeout(() => this.maybeStartHomeGuide(), 220);
         } catch (e) {
           if (errEl) {
             errEl.textContent = '⚠️ Network error.';
