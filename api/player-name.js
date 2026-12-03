@@ -43,11 +43,11 @@ const PERMANENT_VERIFIED_PLAYERS = [
     screenSig: '412x915',
     isAndroidApp: true,
     avatarId: 'girl_redcap',
-    lvl: 46,
-    pass: 4820,
-    coins: 3350,
+    lvl: 1,
+    pass: 0,
+    coins: 500,
     boosters: { vip: 1, shuffle: 2, magnet: 2 },
-    claimedRanks: { bronze: true, silver: true },
+    claimedRanks: { bronze: true },
     claimedMilestones: {},
     firstSeenAt: 1795981376965,
     updatedAt: 1796144544703
@@ -356,12 +356,6 @@ function ensurePermanentVerifiedPlayers() {
     if (state.deleted.has(p.deviceKey)) continue;
     if (!state.devices.has(p.deviceKey)) {
       state.devices.set(p.deviceKey, { ...p });
-    } else if (p.lvl === 1 && p.pass === 0) {
-      const cur = state.devices.get(p.deviceKey);
-      if (cur && cur.lvl === 1 && cur.pass === 2800) {
-        cur.pass = 0;
-        redisCommand(['HSET', HASH_DEVICES, p.deviceKey, JSON.stringify(cur)]).catch(() => {});
-      }
     }
   }
 }

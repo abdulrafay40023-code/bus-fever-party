@@ -2678,7 +2678,7 @@
           loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=83')";
         }
         // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops, active sessions & offline mode!)
-        const CLIENT_BUILD_TAG = 'bus-rush-party-v117';
+        const CLIENT_BUILD_TAG = 'bus-rush-party-v118';
         this.installTelemetryAndCrashHooks();
         this.syncLocalizedShopPrices();
         this._isServerOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
@@ -3128,32 +3128,26 @@
           this.profile.playerName = 'player_60913';
         }
 
-        // One-time v107 fresh start for all non-Rafay users (Level 1, 500 coins, guided Level 1 tutorial; keeps Rafay untouched!)
-        if (!this.profile._freshStartResetV107) {
-          const curDevId = this.getOrCreateDeviceId();
-          const curName = String(this.profile.playerName || savedName || '').trim();
-          const isRafay = curDevId === 'udev_android_mx28qyrz_jaark6pfpz' || /^rafay$/i.test(curName);
+        // One-time v118 fresh start for ALL players (including Rafay): Level 1, 0 passengers, 500 coins, Bronze Rank!
+        if (!this.profile._freshStartResetV118) {
+          this.profile._freshStartResetV118 = true;
           this.profile._freshStartResetV107 = true;
-          if (!isRafay) {
-            this.profile.currentLevel = 1;
-            this.profile.highestLevel = 1;
-            this.profile.coins = 500;
-            this.profile.passengersHelped = 0;
-            this.profile.levelStars = {};
-            this.profile.boosters = { vip: 1, shuffle: 2, magnet: 2 };
-            this.profile.claimedRanks = { bronze: true };
-            this.profile.claimedMilestones = {};
-            this.profile.level1GuideDone = false;
-            this.profile.activeMidLevelState = null;
-            try {
-              localStorage.removeItem('BFP_GUEST_MIRROR_V2');
-              localStorage.removeItem('BFP_GMAIL_MIRRORS_V2');
-              sessionStorage.removeItem('BFP_ACTIVE_SESSION_V106');
-              sessionStorage.removeItem('BFP_ACTIVE_SESSION_V107');
-            } catch (e) {}
-          } else {
-            this.profile.level1GuideDone = true;
-          }
+          this.profile.currentLevel = 1;
+          this.profile.highestLevel = 1;
+          this.profile.coins = 500;
+          this.profile.passengersHelped = 0;
+          this.profile.levelStars = {};
+          this.profile.boosters = { vip: 1, shuffle: 2, magnet: 2 };
+          this.profile.claimedRanks = { bronze: true };
+          this.profile.claimedMilestones = {};
+          this.profile.level1GuideDone = false;
+          this.profile.activeMidLevelState = null;
+          try {
+            localStorage.removeItem('BFP_GUEST_MIRROR_V2');
+            localStorage.removeItem('BFP_GMAIL_MIRRORS_V2');
+            sessionStorage.removeItem('BFP_ACTIVE_SESSION_V106');
+            sessionStorage.removeItem('BFP_ACTIVE_SESSION_V107');
+          } catch (e) {}
         }
         try {
           if (localStorage.getItem('BFP_AUTH_LOGGED_IN') === '1' && localStorage.getItem('BFP_AUTH_LOGGED_OUT') !== '1') {
@@ -3185,16 +3179,6 @@
         try {
           prevGuest = JSON.parse(localStorage.getItem('BFP_GUEST_MIRROR_V2') || '{}') || {};
         } catch (e) { prevGuest = {}; }
-
-        if (!this.profile._passZeroResetV117) {
-          this.profile._passZeroResetV117 = true;
-          const curDevId2 = this.getOrCreateDeviceId();
-          const curName2 = String(this.profile.playerName || savedName || '').trim();
-          const isRafay2 = curDevId2 === 'udev_android_mx28qyrz_jaark6pfpz' || /^rafay$/i.test(curName2);
-          if (!isRafay2 && (this.profile.currentLevel || 1) === 1 && (this.profile.passengersHelped || 0) === 2800) {
-            this.profile.passengersHelped = 0;
-          }
-        }
 
         const mergedLvl = Math.max(1, this.profile.currentLevel || 1, prevGuest.currentLevel || 1);
         const mergedPass = Math.max(0, this.profile.passengersHelped || 0, prevGuest.passengersHelped || 0);
@@ -7403,11 +7387,11 @@
       };
 
       this._boss5000Textures = {
-        portalsRidge: loadHDTex('boss5000_portals_ridge.jpg?v=117', true),
-        rubyCitadel: loadHDTex('boss5000_ruby_citadel.png?v=117', false),
-        dragonLeft: loadHDTex('boss5000_dragon_left.png?v=117', false),
-        lavaPit: loadHDTex('boss5000_lava_pit.png?v=117', false),
-        torch: loadHDTex('boss5000_torch.png?v=117', false)
+        portalsRidge: loadHDTex('boss5000_portals_ridge.jpg?v=118', true),
+        rubyCitadel: loadHDTex('boss5000_ruby_citadel.png?v=118', false),
+        dragonLeft: loadHDTex('boss5000_dragon_left.png?v=118', false),
+        lavaPit: loadHDTex('boss5000_lava_pit.png?v=118', false),
+        torch: loadHDTex('boss5000_torch.png?v=118', false)
       };
       return this._boss5000Textures;
     }
