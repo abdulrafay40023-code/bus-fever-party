@@ -714,71 +714,76 @@
     }
 
     static buildLevel5000VolcanicBoss() {
-      // LEVEL 5000 FINAL BOSS: Volcanic Dragon Fortress — Extreme Interlocking Maze Around 4 Glowing Lava Pit Cages!
-      // 49 tightly interlocked heavy buses & cars across ALL 9 colors (~1,360+ passengers), zero overlap with the 4 Lava Pits at (±2.35, 3.05) & (±2.35, 7.85)!
+      // LEVEL 5000 FINAL BOSS: Volcanic Dragon Fortress — 54-Vehicle Deep 29-Wave Interlocking Vault Maze Around 1 Central Lava Pit Core!
+      // Zero overlaps across all 54 heavy buses & cars (~1,420+ passengers), orbiting the 1 central Glowing Lava Pit at (0.0, 5.55)!
       const layout = [
-        // Row 1 (Top Fortress Wall, z = 0.72)
-        { x: -4.85, z: 0.72, dir: 'RIGHT', type: 'bus', cap: 40 },
-        { x: -3.20, z: 0.72, dir: 'LEFT',  type: 'bus', cap: 24 },
-        { x: -1.55, z: 0.72, dir: 'RIGHT', type: 'bus', cap: 40 },
-        { x:  0.00, z: 0.72, dir: 'DOWN',  type: 'car', cap: 16 },
-        { x:  1.55, z: 0.72, dir: 'LEFT',  type: 'bus', cap: 40 },
-        { x:  3.20, z: 0.72, dir: 'RIGHT', type: 'bus', cap: 24 },
-        { x:  4.85, z: 0.72, dir: 'LEFT',  type: 'bus', cap: 40 },
+        // Row 1: Top Fortress Gate (z = 0.80)
+        { x: -4.45, z: 0.80, dir: 'LEFT',  type: 'bus', cap: 40 },
+        { x: -2.65, z: 0.80, dir: 'LEFT',  type: 'bus', cap: 24 },
+        { x: -1.15, z: 0.80, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  0.00, z: 0.80, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  1.15, z: 0.80, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  2.65, z: 0.80, dir: 'LEFT',  type: 'bus', cap: 24 },
+        { x:  4.45, z: 0.80, dir: 'LEFT',  type: 'bus', cap: 40 },
 
-        // Row 2 (Upper Lava Pit Perimeter, z = 2.12)
-        { x: -5.30, z: 2.12, dir: 'DOWN',  type: 'car', cap: 16 },
-        { x: -4.15, z: 2.12, dir: 'UP',    type: 'car', cap: 16 },
-        { x: -0.98, z: 2.12, dir: 'DOWN',  type: 'car', cap: 16 },
-        { x:  0.98, z: 2.12, dir: 'UP',    type: 'car', cap: 16 },
-        { x:  4.15, z: 2.12, dir: 'DOWN',  type: 'car', cap: 16 },
-        { x:  5.30, z: 2.12, dir: 'UP',    type: 'car', cap: 16 },
+        // Row 2: Upper Lock Gallery (z = 2.20)
+        { x: -4.85, z: 2.20, dir: 'UP',    type: 'car', cap: 16 },
+        { x: -3.85, z: 2.20, dir: 'UP',    type: 'car', cap: 16 },
+        { x: -2.40, z: 2.20, dir: 'RIGHT', type: 'bus', cap: 40 },
+        { x: -0.95, z: 2.20, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  0.00, z: 2.20, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  0.95, z: 2.20, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  2.40, z: 2.20, dir: 'RIGHT', type: 'bus', cap: 40 },
+        { x:  3.85, z: 2.20, dir: 'DOWN',  type: 'car', cap: 16 },
+        { x:  4.85, z: 2.20, dir: 'UP',    type: 'car', cap: 16 },
 
-        // Row 3 (Flanking Top 2 Lava Pits & Center Spine, z = 3.62)
-        { x: -5.35, z: 3.62, dir: 'UP',    type: 'car', cap: 16 },
-        { x: -4.18, z: 3.62, dir: 'RIGHT', type: 'bus', cap: 24 },
-        { x: -0.98, z: 3.62, dir: 'UP',    type: 'car', cap: 16 },
-        { x:  0.00, z: 3.62, dir: 'DOWN',  type: 'bus', cap: 40 },
-        { x:  0.98, z: 3.62, dir: 'DOWN',  type: 'car', cap: 16 },
-        { x:  4.18, z: 3.62, dir: 'LEFT',  type: 'bus', cap: 24 },
-        { x:  5.35, z: 3.62, dir: 'DOWN',  type: 'car', cap: 16 },
+        // Row 3: Inner Upper Vault Wall (z = 3.60)
+        { x: -4.85, z: 3.60, dir: 'DOWN',  type: 'car', cap: 16 },
+        { x: -3.55, z: 3.60, dir: 'LEFT',  type: 'bus', cap: 24 },
+        { x: -1.75, z: 3.60, dir: 'RIGHT', type: 'bus', cap: 40 },
+        { x:  0.00, z: 3.60, dir: 'RIGHT', type: 'bus', cap: 40 },
+        { x:  1.75, z: 3.60, dir: 'RIGHT', type: 'bus', cap: 40 },
+        { x:  3.55, z: 3.60, dir: 'RIGHT', type: 'bus', cap: 24 },
+        { x:  4.85, z: 3.60, dir: 'UP',    type: 'car', cap: 16 },
 
-        // Row 4 (Central Obsidian Cross-Bridge Between Upper & Lower Lava Pits, z = 5.45)
-        { x: -5.25, z: 5.45, dir: 'RIGHT', type: 'car', cap: 16 },
-        { x: -3.85, z: 5.45, dir: 'LEFT',  type: 'bus', cap: 40 },
-        { x: -2.35, z: 5.45, dir: 'RIGHT', type: 'bus', cap: 40 },
-        { x: -0.98, z: 5.45, dir: 'UP',    type: 'car', cap: 16 },
-        { x:  0.00, z: 5.45, dir: 'UP',    type: 'bus', cap: 40 },
-        { x:  0.98, z: 5.45, dir: 'DOWN',  type: 'car', cap: 16 },
-        { x:  2.35, z: 5.45, dir: 'LEFT',  type: 'bus', cap: 40 },
-        { x:  3.85, z: 5.45, dir: 'RIGHT', type: 'bus', cap: 40 },
-        { x:  5.25, z: 5.45, dir: 'LEFT',  type: 'car', cap: 16 },
+        // Row 4: Equatorial Twin Wings flanking the SINGLE Central Obsidian Lava Core at (0.0, 5.55)!
+        { x: -4.85, z: 5.55, dir: 'DOWN',  type: 'bus', cap: 40 },
+        { x: -3.92, z: 5.55, dir: 'UP',    type: 'car', cap: 16 },
+        { x: -2.80, z: 5.55, dir: 'LEFT',  type: 'car', cap: 16 },
+        { x: -1.68, z: 5.55, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  1.68, z: 5.55, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  2.80, z: 5.55, dir: 'RIGHT', type: 'car', cap: 16 },
+        { x:  3.92, z: 5.55, dir: 'DOWN',  type: 'car', cap: 16 },
+        { x:  4.85, z: 5.55, dir: 'UP',    type: 'bus', cap: 40 },
 
-        // Row 5 (Flanking Bottom 2 Lava Pits & Center Spine, z = 7.25)
-        { x: -5.35, z: 7.25, dir: 'DOWN',  type: 'car', cap: 16 },
-        { x: -4.15, z: 7.25, dir: 'LEFT',  type: 'bus', cap: 24 },
-        { x: -0.98, z: 7.25, dir: 'DOWN',  type: 'car', cap: 16 },
-        { x:  0.00, z: 7.25, dir: 'UP',    type: 'bus', cap: 40 },
-        { x:  0.98, z: 7.25, dir: 'UP',    type: 'car', cap: 16 },
-        { x:  4.15, z: 7.25, dir: 'RIGHT', type: 'bus', cap: 24 },
-        { x:  5.35, z: 7.25, dir: 'UP',    type: 'car', cap: 16 },
+        // Row 5: Inner Lower Vault Wall (z = 7.50)
+        { x: -4.85, z: 7.50, dir: 'DOWN',  type: 'car', cap: 16 },
+        { x: -3.55, z: 7.50, dir: 'RIGHT', type: 'bus', cap: 24 },
+        { x: -1.75, z: 7.50, dir: 'RIGHT', type: 'bus', cap: 40 },
+        { x:  0.00, z: 7.50, dir: 'RIGHT', type: 'bus', cap: 40 },
+        { x:  1.75, z: 7.50, dir: 'RIGHT', type: 'bus', cap: 40 },
+        { x:  3.55, z: 7.50, dir: 'RIGHT', type: 'bus', cap: 24 },
+        { x:  4.85, z: 7.50, dir: 'UP',    type: 'car', cap: 16 },
 
-        // Row 6 (Lower Lava Pit Perimeter, z = 8.75)
-        { x: -5.20, z: 8.75, dir: 'UP',    type: 'bus', cap: 40 },
-        { x: -4.05, z: 8.75, dir: 'DOWN',  type: 'car', cap: 16 },
-        { x: -0.95, z: 8.75, dir: 'UP',    type: 'car', cap: 16 },
-        { x:  0.95, z: 8.75, dir: 'DOWN',  type: 'car', cap: 16 },
-        { x:  4.05, z: 8.75, dir: 'UP',    type: 'car', cap: 16 },
-        { x:  5.20, z: 8.75, dir: 'DOWN',  type: 'bus', cap: 40 },
+        // Row 6: Lower Lock Gallery (z = 8.90)
+        { x: -4.85, z: 8.90, dir: 'DOWN',  type: 'car', cap: 16 },
+        { x: -3.85, z: 8.90, dir: 'UP',    type: 'car', cap: 16 },
+        { x: -2.40, z: 8.90, dir: 'LEFT',  type: 'bus', cap: 40 },
+        { x: -0.95, z: 8.90, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  0.00, z: 8.90, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  0.95, z: 8.90, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  2.40, z: 8.90, dir: 'LEFT',  type: 'bus', cap: 40 },
+        { x:  3.85, z: 8.90, dir: 'DOWN',  type: 'car', cap: 16 },
+        { x:  4.85, z: 8.90, dir: 'DOWN',  type: 'car', cap: 16 },
 
-        // Row 7 (Bottom Fortress Wall, z = 10.22)
-        { x: -4.85, z: 10.22, dir: 'LEFT',  type: 'bus', cap: 40 },
-        { x: -3.20, z: 10.22, dir: 'RIGHT', type: 'bus', cap: 24 },
-        { x: -1.55, z: 10.22, dir: 'LEFT',  type: 'bus', cap: 40 },
-        { x:  0.00, z: 10.22, dir: 'UP',    type: 'car', cap: 16 },
-        { x:  1.55, z: 10.22, dir: 'RIGHT', type: 'bus', cap: 40 },
-        { x:  3.20, z: 10.22, dir: 'LEFT',  type: 'bus', cap: 24 },
-        { x:  4.85, z: 10.22, dir: 'RIGHT', type: 'bus', cap: 40 }
+        // Row 7: Bottom Fortress Gate (z = 10.30)
+        { x: -4.45, z: 10.30, dir: 'RIGHT', type: 'bus', cap: 40 },
+        { x: -2.65, z: 10.30, dir: 'RIGHT', type: 'bus', cap: 24 },
+        { x: -1.15, z: 10.30, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  0.00, z: 10.30, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  1.15, z: 10.30, dir: 'UP',    type: 'car', cap: 16 },
+        { x:  2.65, z: 10.30, dir: 'RIGHT', type: 'bus', cap: 24 },
+        { x:  4.45, z: 10.30, dir: 'RIGHT', type: 'bus', cap: 40 }
       ];
 
       const bossColors = ['pink', 'red', 'yellow', 'green', 'blue', 'purple', 'orange', 'cyan', 'brown'];
@@ -2673,7 +2678,7 @@
           loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=83')";
         }
         // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops, active sessions & offline mode!)
-        const CLIENT_BUILD_TAG = 'bus-rush-party-v113';
+        const CLIENT_BUILD_TAG = 'bus-rush-party-v114';
         this._isServerOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
         this._detectedDeviceModel = '';
         if (typeof navigator !== 'undefined' && navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === 'function') {
@@ -6768,22 +6773,19 @@
           drawFortressWall(5.84, -0.58, 6.52, 11.48, false);
           drawFortressWall(-6.52, 10.94, 6.52, 11.62, true);
 
-          // Glowing Molten Magma Under-Glow Pools beneath the 4 Sunken HD Grated Lava Pits + Wall Torches
+          // Glowing Molten Magma Under-Glow Pool beneath the Single Central HD Grated Lava Core + Wall Torches
           const lavaPits = [
-            [-2.35, 3.05],
-            [2.35, 3.05],
-            [-2.35, 7.85],
-            [2.35, 7.85]
+            [0.00, 5.55]
           ];
           lavaPits.forEach(([lx, lz]) => {
             const cx = px(lx);
             const cy = py(lz);
-            const pitGlow = ctx.createRadialGradient(cx, cy, 6, cx, cy, 1.55 * S);
-            pitGlow.addColorStop(0, 'rgba(255, 130, 0, 0.72)');
-            pitGlow.addColorStop(0.6, 'rgba(220, 38, 38, 0.35)');
+            const pitGlow = ctx.createRadialGradient(cx, cy, 8, cx, cy, 1.95 * S);
+            pitGlow.addColorStop(0, 'rgba(255, 145, 20, 0.85)');
+            pitGlow.addColorStop(0.55, 'rgba(220, 38, 38, 0.45)');
             pitGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
             ctx.fillStyle = pitGlow;
-            ctx.fillRect(cx - 1.6 * S, cy - 1.6 * S, 3.2 * S, 3.2 * S);
+            ctx.fillRect(cx - 2.0 * S, cy - 2.0 * S, 4.0 * S, 4.0 * S);
           });
           [
             [-6.12, -0.25], [6.12, -0.25],
@@ -7219,11 +7221,11 @@
       };
 
       this._boss5000Textures = {
-        portalsRidge: loadHDTex('boss5000_portals_ridge.jpg?v=113', true),
-        rubyCitadel: loadHDTex('boss5000_ruby_citadel.png?v=113', false),
-        dragonLeft: loadHDTex('boss5000_dragon_left.png?v=113', false),
-        lavaPit: loadHDTex('boss5000_lava_pit.png?v=113', false),
-        torch: loadHDTex('boss5000_torch.png?v=113', false)
+        portalsRidge: loadHDTex('boss5000_portals_ridge.jpg?v=114', true),
+        rubyCitadel: loadHDTex('boss5000_ruby_citadel.png?v=114', false),
+        dragonLeft: loadHDTex('boss5000_dragon_left.png?v=114', false),
+        lavaPit: loadHDTex('boss5000_lava_pit.png?v=114', false),
+        torch: loadHDTex('boss5000_torch.png?v=114', false)
       };
       return this._boss5000Textures;
     }
@@ -7331,16 +7333,13 @@
       buildDragonSprite(-1);
       buildDragonSprite(1);
 
-      // 4. 4 Sunken HD Iron-Grated Glowing Lava Pits inside the 49-Bus Maze Courtyard
+      // 4. Single Hero Centerpiece Iron-Grated Glowing Lava Core inside the 54-Bus Vault Maze
       const lavaPits = [
-        [-2.35, 3.05],
-        [2.35, 3.05],
-        [-2.35, 7.85],
-        [2.35, 7.85]
+        [0.00, 5.55]
       ];
       lavaPits.forEach(([lx, lz]) => {
         const pitGlow = new THREE.Mesh(
-          new THREE.PlaneGeometry(2.55, 2.45),
+          new THREE.PlaneGeometry(3.05, 2.95),
           new THREE.MeshBasicMaterial({
             map: magmaGlowTex,
             transparent: true,
@@ -7355,7 +7354,7 @@
         this._boss5000AnimProps.glowMeshes.push(pitGlow);
 
         const pitMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(1.94, 1.86),
+          new THREE.PlaneGeometry(2.16, 2.06),
           new THREE.MeshBasicMaterial({
             map: texs.lavaPit,
             transparent: true,
