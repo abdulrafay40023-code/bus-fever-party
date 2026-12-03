@@ -6472,7 +6472,7 @@ body, #app-wrapper, #game-container {
   height: calc(clamp(148px, 38vw, 166px) * 0.614);
   margin-top: -10px;
   padding: calc(clamp(148px, 38vw, 166px) * 0.29) 12px 4px 12px;
-  background: transparent url('boss5000_header_dragon.png?v=114') center top / 100% 100% no-repeat;
+  background: transparent url('boss5000_header_dragon.png?v=115') center top / 100% 100% no-repeat;
   border: none;
   border-radius: 0;
   box-shadow: none;

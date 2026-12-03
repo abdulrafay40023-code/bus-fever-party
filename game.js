@@ -1,7 +1,7 @@
 ﻿/**
- * BUS FEVER PARTY! 3D - Complete Game Engine (v3 - Exact Video Mechanics Edition)
+ * BUS RUSH PARTY! 3D - Complete Game Engine (Teals Studio Edition)
  * Features:
- * 1. Opening Studio Splash ("Novaria" with glowing star) + "BUS FEVER PARTY" Castle Loading Bar (0% -> 100%)
+ * 1. Opening Studio Splash ("TEALS" with glowing star) + "BUS RUSH PARTY" Castle Loading Bar (0% -> 100%)
  * 2. Continuously Revolving Central Oval Passenger Ring + Dual Left/Right Feeder Tracks + "GO!" Gates
  * 3. 3D Exhaust Smoke Trails, Slot Confetti Bursts, Passenger Emoji Bubbles & "No spots available" Banner
  * 4. "Having Fun?" Rating Popup & "GREAT JOB!" Fireworks Win Screen
@@ -2678,7 +2678,9 @@
           loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=83')";
         }
         // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops, active sessions & offline mode!)
-        const CLIENT_BUILD_TAG = 'bus-rush-party-v114';
+        const CLIENT_BUILD_TAG = 'bus-rush-party-v115';
+        this.installTelemetryAndCrashHooks();
+        this.syncLocalizedShopPrices();
         this._isServerOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
         this._detectedDeviceModel = '';
         if (typeof navigator !== 'undefined' && navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === 'function') {
@@ -3376,15 +3378,19 @@
 
     syncAuthProviderBadgeUI() {
       const badgeEl = document.getElementById('prof-auth-provider-badge');
-      if (!badgeEl) return;
-      const prov = (this.profile && this.profile.authProvider) || 'guest';
-      if (prov === 'google') {
-        badgeEl.textContent = '🔵 Google';
-      } else if (prov === 'facebook') {
-        badgeEl.textContent = '📘 Facebook';
-      } else {
-        badgeEl.textContent = '🎮 Guest';
+      const guestPanel = document.getElementById('prof-account-guest-panel');
+      const lockedPanel = document.getElementById('prof-account-locked-panel');
+      const activeUnameEl = document.getElementById('prof-acc-active-username');
+      const uname = (this.profile && this.profile.accountUsername) || '';
+      const hasToken = !!(this.profile && (this.profile.authToken || localStorage.getItem('BFP_ACCOUNT_TOKEN')));
+      const isAcc = !!(uname && hasToken && this.profile && this.profile.authProvider === 'account');
+
+      if (badgeEl) {
+        badgeEl.textContent = isAcc ? `🔐 @${uname}` : '🎮 Guest';
       }
+      if (guestPanel) guestPanel.style.display = isAcc ? 'none' : 'block';
+      if (lockedPanel) lockedPanel.style.display = isAcc ? 'block' : 'none';
+      if (activeUnameEl && uname) activeUnameEl.textContent = `@${uname}`;
     }
 
     openAuthLoginModal(fromProfile = false) {
@@ -3393,20 +3399,200 @@
       const curName = this.getEffectivePlayerName();
       if (authInp) {
         authInp.style.borderColor = '#38bdf8';
-        // Always pre-fill the player's existing saved name (e.g., "Rafay") when switching Guest <-> Gmail so their name is never wiped!
         if (curName && curName !== 'player_60913') {
           authInp.value = curName;
         } else {
           authInp.value = '';
         }
       }
-      const errEl = document.getElementById('auth-guest-error');
-      if (errEl) errEl.style.display = 'none';
-      const subForm = document.getElementById('auth-social-subform');
-      if (subForm) subForm.style.display = 'none';
-      const emailInp = document.getElementById('auth-social-email-input');
-      if (emailInp) emailInp.value = (this.profile && this.profile.authEmail) || '';
+      ['auth-guest-error', 'auth-signin-error', 'auth-forgot-box'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
+      if (typeof this._switchAuthTab === 'function') {
+        this._switchAuthTab('guest');
+      }
       this.openModal('modal-auth-login');
+    }
+
+    getApiEndpointUrl() {
+      return (typeof window !== 'undefined' && window.location && /^https?:/i.test(window.location.protocol))
+        ? '/api/player-name'
+        : 'https://bus-fever-party-3d.vercel.app/api/player-name';
+    }
+
+    async callAccountApi(payload) {
+      const myDevId = this.getOrCreateDeviceId();
+      const token = (this.profile && this.profile.authToken) || (() => { try { return localStorage.getItem('BFP_ACCOUNT_TOKEN') || ''; } catch (e) { return ''; } })();
+      const r = await fetch(this.getApiEndpointUrl(), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'X-Auth-Token': token } : {})
+        },
+        body: JSON.stringify({
+          deviceId: myDevId,
+          authToken: token,
+          deviceModel: this._detectedDeviceModel || '',
+          screenSig: this.getDeviceScreenSig(),
+          ...payload
+        })
+      });
+      const data = await r.json().catch(() => ({ ok: false, error: 'Server error' }));
+      return { status: r.status, ok: r.ok && !!(data && data.ok), data };
+    }
+
+    applyAuthenticatedAccountData(data, fallbackDisplayName = '') {
+      if (!data) return;
+      const uname = (data.account && data.account.username) || (data.myDevice && data.myDevice.username) || '';
+      if (data.authToken) {
+        this.profile.authToken = data.authToken;
+        try { localStorage.setItem('BFP_ACCOUNT_TOKEN', data.authToken); } catch (e) {}
+      }
+      if (uname) {
+        this.profile.accountUsername = uname;
+        this.profile.authProvider = 'account';
+        try { localStorage.setItem('BFP_ACCOUNT_USERNAME', uname); } catch (e) {}
+      }
+      this.profile.authCompletedV87 = true;
+      this.profile.authCompletedV90 = true;
+
+      const cloud = data.myDevice || data.account || {};
+      const resolvedName = cloud.name || cloud.displayName || fallbackDisplayName || uname;
+      if (resolvedName && resolvedName !== 'player_60913') {
+        this.profile.playerName = String(resolvedName).slice(0, 16);
+        this.profile.nameUpdatedAt = Date.now();
+        try { localStorage.setItem('BFP_PLAYER_NAME', this.profile.playerName); } catch (e) {}
+      }
+      if (Number(cloud.lvl) >= 1) {
+        this.profile.currentLevel = Number(cloud.lvl);
+        this.profile.highestLevel = Math.max(this.profile.highestLevel || 1, Number(cloud.lvl));
+        this.levelNum = this.profile.currentLevel;
+      }
+      if (Number(cloud.pass) >= 2800) {
+        this.profile.passengersHelped = Number(cloud.pass);
+      }
+      if (typeof cloud.coins === 'number') {
+        this.profile.coins = cloud.coins;
+      }
+      if (cloud.avatarId) {
+        this.profile.selectedAvatarId = cloud.avatarId;
+      }
+      if (cloud.boosters && typeof cloud.boosters === 'object') {
+        this.profile.boosters = { ...this.profile.boosters, ...cloud.boosters };
+      }
+      if (cloud.claimedRanks) this.profile.claimedRanks = { bronze: true, ...cloud.claimedRanks };
+      if (cloud.claimedMilestones) this.profile.claimedMilestones = { ...cloud.claimedMilestones };
+
+      try {
+        localStorage.setItem('BFP_AUTH_LOGGED_IN', '1');
+        localStorage.setItem(SAVE_KEY, JSON.stringify(this.profile));
+      } catch (e) {}
+
+      this.syncAuthProviderBadgeUI();
+      this.updateHUD();
+      this.syncPlayerHubUI();
+      if (this._inHomeLobby) this.startHome3DScene();
+      this.populateLeaderboard();
+    }
+
+    trackEvent(eventName, lvlOverride = null) {
+      try {
+        if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
+          if (eventName === 'level_start') window.CrazyGames.SDK.game.gameplayStart();
+          else if (eventName === 'level_complete' || eventName === 'level_fail') window.CrazyGames.SDK.game.gameplayStop();
+          if (eventName === 'level_complete') window.CrazyGames.SDK.game.happytime();
+        }
+      } catch (e) {}
+      if (this._isMapPreviewMode || typeof fetch !== 'function' || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+      try {
+        fetch(this.getApiEndpointUrl(), {
+          method: 'POST',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'telemetry',
+            deviceId: this.getOrCreateDeviceId(),
+            event: eventName,
+            lvl: lvlOverride || this.levelNum || 1
+          })
+        }).catch(() => {});
+      } catch (e) {}
+    }
+
+    reportCrash(message) {
+      if (this._lastCrashMsg === message || typeof fetch !== 'function') return;
+      this._lastCrashMsg = message;
+      try {
+        fetch(this.getApiEndpointUrl(), {
+          method: 'POST',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'crash_report',
+            deviceId: this.getOrCreateDeviceId(),
+            lvl: this.levelNum || 1,
+            message: String(message || 'Unknown Error').slice(0, 220)
+          })
+        }).catch(() => {});
+      } catch (e) {}
+    }
+
+    installTelemetryAndCrashHooks() {
+      if (window._bfpCrashHooksInstalled) return;
+      window._bfpCrashHooksInstalled = true;
+      window.addEventListener('error', (ev) => {
+        this.reportCrash(ev && ev.message ? ev.message : 'Window error');
+      });
+      window.addEventListener('unhandledrejection', (ev) => {
+        const msg = ev && ev.reason ? (ev.reason.message || String(ev.reason)) : 'Unhandled promise rejection';
+        this.reportCrash(msg);
+      });
+      if (this.canvas) {
+        this.canvas.addEventListener('webglcontextlost', () => {
+          this.reportCrash('WebGL context lost');
+        }, false);
+      }
+    }
+
+    syncLocalizedShopPrices() {
+      const usdBase = {
+        noads: 7.99, adfree_bundle: 12.99, beginner_bundle: 1.99,
+        advanced_bundle: 9.99, expert_bundle: 19.99, ultimate_bundle: 29.99,
+        coins_1000: 1.99, coins_5000: 7.99, coins_10000: 14.99,
+        coins_25000: 32.99, coins_50000: 59.99, coins_100000: 99.99
+      };
+      // If running inside CrazyGames portal, hide Google Play real-money packs cleanly
+      const isCrazyGames = /crazygames|poki/i.test(window.location.hostname || '') || !!(window.CrazyGames && window.CrazyGames.SDK);
+      const shopPanel = document.getElementById('home-panel-shop');
+      if (isCrazyGames && shopPanel) {
+        document.querySelectorAll('[data-pack]').forEach((el) => {
+          const pack = el.getAttribute('data-pack');
+          if (pack && el.textContent && /Rs/i.test(el.textContent)) {
+            el.textContent = 'Portal Free';
+          }
+        });
+        return;
+      }
+      // If native Play Billing provides localized prices map, apply them directly
+      try {
+        if (window.AndroidBilling && typeof window.AndroidBilling.getLocalizedPricesJson === 'function') {
+          const map = JSON.parse(window.AndroidBilling.getLocalizedPricesJson() || '{}');
+          document.querySelectorAll('[data-pack]').forEach((el) => {
+            const p = el.getAttribute('data-pack');
+            if (p && map[p]) el.textContent = map[p];
+          });
+          return;
+        }
+      } catch (e) {}
+      // Dynamic browser locale display (keeps PKR for PK locale, localized USD for global visitors)
+      const lang = (navigator.language || 'en-US').toLowerCase();
+      if (!lang.includes('pk') && !/karachi/i.test(Intl.DateTimeFormat().resolvedOptions().timeZone || '')) {
+        document.querySelectorAll('[data-pack]').forEach((el) => {
+          const p = el.getAttribute('data-pack');
+          if (p && usdBase[p]) el.textContent = `$${usdBase[p].toFixed(2)}`;
+        });
+      }
     }
 
     syncDevicePlayerRegistry(
@@ -3500,24 +3686,27 @@
       this._lastDeviceServerSyncMs = nowMs;
 
       if (typeof fetch === 'function') {
-        const apiUrl = (typeof window !== 'undefined' && window.location && /^https?:/i.test(window.location.protocol))
-          ? '/api/player-name'
-          : 'https://bus-fever-party-3d.vercel.app/api/player-name';
+        const apiUrl = this.getApiEndpointUrl();
+        const myUname = (this.profile && this.profile.accountUsername) || (() => { try { return localStorage.getItem('BFP_ACCOUNT_USERNAME') || ''; } catch (e) { return ''; } })();
+        const myToken = (this.profile && this.profile.authToken) || (() => { try { return localStorage.getItem('BFP_ACCOUNT_TOKEN') || ''; } catch (e) { return ''; } })();
 
         fetch(apiUrl, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            ...(myToken ? { 'X-Auth-Token': myToken } : {})
+          },
           body: JSON.stringify({
             deviceId: myDevId,
             name: myName,
             nameUpdatedAt: myTs,
             forceNameUpdate: !!forceNameUpdate,
-            isGmailLogin: !!isGmailLogin,
             isGuestSwitch: !!isGuestSwitch,
             forceLeaderboardRefresh: !!forceLeaderboardRefresh,
             authCompleted: !!(this.profile && this.profile.authCompletedV90),
-            authProvider: myProvider,
-            authEmail: myProvider === 'google' ? myEmail : (this.profile && this.profile._lastLinkedEmail ? this.profile._lastLinkedEmail : ''),
+            authProvider: (myUname && myToken) ? 'account' : 'guest',
+            username: isGuestSwitch ? '' : myUname,
+            authToken: isGuestSwitch ? '' : myToken,
             platform: isAndroid ? 'android' : 'web',
             deviceModel: this._detectedDeviceModel || '',
             isAndroidApp: !!isAndroidApp,
@@ -3738,10 +3927,30 @@
         this.showAdsUnavailableToast('Offline — Connect to internet for Ads');
         return;
       }
-      // Hook into native Android / AdMob / Unity / WebView ad bridge ONLY if a real ad SDK is active
+      // 1. Hook into CrazyGames HTML5 SDK v3 if running inside CrazyGames portal
+      try {
+        if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.ad && typeof window.CrazyGames.SDK.ad.requestAd === 'function') {
+          this.trackEvent('ad_requested');
+          window.CrazyGames.SDK.ad.requestAd('rewarded', {
+            adFinished: () => {
+              this.trackEvent('ad_watched');
+              if (onReward) onReward();
+            },
+            adError: () => {
+              this.showAdsUnavailableToast('Ads are not available right now');
+            }
+          });
+          return;
+        }
+      } catch (e) {}
+
+      // 2. Hook into native Android / AdMob / Unity / WebView ad bridge ONLY if a real ad SDK is active
       if (window.AndroidAds && typeof window.AndroidAds.showRewardedAd === 'function') {
         try {
-          window.onNativeAdRewarded = () => { if (onReward) onReward(); };
+          window.onNativeAdRewarded = () => {
+            this.trackEvent('ad_watched');
+            if (onReward) onReward();
+          };
           window.AndroidAds.showRewardedAd(placementTitle);
           return;
         } catch (e) {}
@@ -7221,11 +7430,11 @@
       };
 
       this._boss5000Textures = {
-        portalsRidge: loadHDTex('boss5000_portals_ridge.jpg?v=114', true),
-        rubyCitadel: loadHDTex('boss5000_ruby_citadel.png?v=114', false),
-        dragonLeft: loadHDTex('boss5000_dragon_left.png?v=114', false),
-        lavaPit: loadHDTex('boss5000_lava_pit.png?v=114', false),
-        torch: loadHDTex('boss5000_torch.png?v=114', false)
+        portalsRidge: loadHDTex('boss5000_portals_ridge.jpg?v=115', true),
+        rubyCitadel: loadHDTex('boss5000_ruby_citadel.png?v=115', false),
+        dragonLeft: loadHDTex('boss5000_dragon_left.png?v=115', false),
+        lavaPit: loadHDTex('boss5000_lava_pit.png?v=115', false),
+        torch: loadHDTex('boss5000_torch.png?v=115', false)
       };
       return this._boss5000Textures;
     }
@@ -9273,6 +9482,7 @@
 
       const targetLvl = Math.max(1, this.profile.highestLevel || levelNum);
       this.levelNum = targetLvl;
+      this.trackEvent('level_start', targetLvl);
       this.profile.currentLevel = this.levelNum;
       this.profile.highestLevel = this.levelNum;
 
@@ -10982,6 +11192,7 @@
     }
 
     _showFailAfterTimeout() {
+      this.trackEvent('level_fail', this.levelNum);
       const fTitle = document.getElementById('fail-modal-title');
       const fSub   = document.getElementById('fail-modal-subtitle');
       const btnSlot = document.getElementById('btn-revive-slot');
@@ -11059,6 +11270,7 @@
 
       const coinsEarned = 50;
       const completedLevel = this.levelNum;
+      this.trackEvent('level_complete', completedLevel);
       this._lastCompletedLevel = completedLevel;
 
       // Record coin balance before adding level win reward + separate milestone/rank prizes
@@ -13100,8 +13312,29 @@
         });
       }
 
-      // In-Game Login & Guest Account Modal Handlers (#modal-auth-login — Bi-Directional Guest <-> Gmail Sync!)
-      const completeAuthLogin = (provider, emailVal = '') => {
+      // In-Game Welcome Guide, Guest Play & Salted Username/Password Auth Handlers (#modal-auth-login — Option A)
+      const tabGuestBtn = document.getElementById('tab-auth-guest');
+      const tabSigninBtn = document.getElementById('tab-auth-signin');
+      const paneGuest = document.getElementById('pane-auth-guest');
+      const paneSignin = document.getElementById('pane-auth-signin');
+
+      this._switchAuthTab = (tab = 'guest') => {
+        const isGuest = tab === 'guest';
+        if (paneGuest) paneGuest.style.display = isGuest ? 'block' : 'none';
+        if (paneSignin) paneSignin.style.display = isGuest ? 'none' : 'block';
+        if (tabGuestBtn) {
+          tabGuestBtn.style.background = isGuest ? 'linear-gradient(180deg,#22c55e,#16a34a)' : 'transparent';
+          tabGuestBtn.style.color = isGuest ? '#fff' : '#94a3b8';
+        }
+        if (tabSigninBtn) {
+          tabSigninBtn.style.background = !isGuest ? 'linear-gradient(180deg,#3b82f6,#1d4ed8)' : 'transparent';
+          tabSigninBtn.style.color = !isGuest ? '#fff' : '#94a3b8';
+        }
+      };
+      bindTap('tab-auth-guest', () => this._switchAuthTab('guest'), 120);
+      bindTap('tab-auth-signin', () => this._switchAuthTab('signin'), 120);
+
+      bindTap('btn-auth-guest', () => {
         try { sound.playButtonClick(); } catch (err) {}
         const authInp = document.getElementById('auth-guest-name-input');
         const errEl = document.getElementById('auth-guest-error');
@@ -13111,10 +13344,6 @@
         let rawName = authInp ? authInp.value.trim() : '';
         if (!rawName && hasRealSavedName) {
           rawName = existingSavedName;
-          if (authInp) authInp.value = rawName;
-        }
-        if (!rawName && provider === 'google' && emailVal) {
-          rawName = emailVal.split('@')[0].slice(0, 16);
           if (authInp) authInp.value = rawName;
         }
         if (!rawName) {
@@ -13132,37 +13361,25 @@
         if (errEl) errEl.style.display = 'none';
         if (authInp) authInp.style.borderColor = '#38bdf8';
 
-        const prevProvider = (this.profile && this.profile.authProvider) || 'guest';
-        const prevEmail = (this.profile && this.profile.authEmail) || '';
-        const isGmail = provider === 'google' && emailVal && emailVal.includes('@');
-        const cleanEmail = isGmail ? emailVal.trim().toLowerCase().slice(0, 64) : '';
-        const wasGmailToGuest = !isGmail && (prevProvider === 'google' || !!prevEmail || !!(this.profile && this.profile._lastLinkedEmail));
-
-        if (cleanEmail) {
-          this.profile._lastLinkedEmail = cleanEmail;
-        }
-        this.profile.authProvider = isGmail ? 'google' : 'guest';
-        this.profile.authEmail = cleanEmail;
+        // Switch cleanly into Guest mode (does NOT overwrite or expose any other @username account)
+        const wasAccount = (this.profile && this.profile.authProvider === 'account');
+        this.profile.authProvider = 'guest';
+        this.profile.accountUsername = '';
+        this.profile.authToken = '';
         this.profile.authCompletedV87 = true;
         this.profile.authCompletedV90 = true;
 
-        // Merge local Guest & Gmail mirrors so data stays saved on BOTH Guest and Gmail!
-        this.mergeLocalAccountMirrorsIntoProfile(cleanEmail || prevEmail || this.profile._lastLinkedEmail || '');
-
-        try {
-          localStorage.setItem('BFP_AUTH_LOGGED_IN', '1');
-          localStorage.removeItem('BFP_AUTH_LOGGED_OUT');
-        } catch (e) {}
-
-        // Update name & mirror onto both local slots, then sync with cloud
         const nowTs = Date.now();
         this.profile.playerName = rawName.slice(0, 16);
         this.profile.nameUpdatedAt = nowTs;
         try {
+          localStorage.removeItem('BFP_ACCOUNT_USERNAME');
+          localStorage.removeItem('BFP_ACCOUNT_TOKEN');
+          localStorage.setItem('BFP_AUTH_LOGGED_IN', '1');
+          localStorage.removeItem('BFP_AUTH_LOGGED_OUT');
           localStorage.setItem('BFP_PLAYER_NAME', this.profile.playerName);
           localStorage.setItem('BFP_NAME_UPDATED_AT', String(nowTs));
           localStorage.setItem(SAVE_KEY, JSON.stringify(this.profile));
-          this.mirrorProgressAcrossLocalAccounts(cleanEmail || prevEmail || this.profile._lastLinkedEmail || '');
         } catch (e) {}
 
         const profInp = document.getElementById('profile-name-input');
@@ -13173,100 +13390,179 @@
         this.syncAuthProviderBadgeUI();
         this.updateHUD();
         this.syncPlayerHubUI();
-        if (this._inHomeLobby) {
-          this.startHome3DScene();
-        }
-
-        if (isGmail) {
-          this.syncDevicePlayerRegistry(true, false, true, false, true);
-        } else {
-          this.syncDevicePlayerRegistry(true, true, false, wasGmailToGuest, true);
-        }
+        if (this._inHomeLobby) this.startHome3DScene();
+        this.syncDevicePlayerRegistry(true, true, false, wasAccount, true);
         this.populateLeaderboard();
         this.closeModal('modal-auth-login');
-        const label = isGmail
-          ? `🔵 Synced Guest & Gmail (${this.profile.authEmail})`
-          : `🎮 Active as Guest (${this.profile.playerName})`;
-        this.showAdsUnavailableToast(`✅ ${label}`);
+        this.showAdsUnavailableToast(`🎮 Playing as Guest (${this.profile.playerName}) — Tip: Lock account in Profile!`);
+      }, 220);
+
+      bindTap('btn-auth-account-login', async () => {
+        try { sound.playButtonClick(); } catch (err) {}
+        const uEl = document.getElementById('auth-login-username');
+        const pEl = document.getElementById('auth-login-password');
+        const errEl = document.getElementById('auth-signin-error');
+        const uname = uEl ? uEl.value.trim() : '';
+        const pw = pEl ? pEl.value : '';
+        if (!uname || !pw) {
+          if (errEl) {
+            errEl.textContent = '⚠️ Enter both your Username and Password.';
+            errEl.style.display = 'block';
+          }
+          return;
+        }
+        if (errEl) errEl.style.display = 'none';
+        try {
+          const res = await this.callAccountApi({ action: 'login_account', username: uname, password: pw });
+          if (!res.ok) {
+            if (errEl) {
+              errEl.textContent = `⚠️ ${(res.data && res.data.error) || 'Invalid username or password!'}`;
+              errEl.style.display = 'block';
+            }
+            return;
+          }
+          this.applyAuthenticatedAccountData(res.data);
+          this.closeModal('modal-auth-login');
+          this.showAdsUnavailableToast(`🔐 Welcome back @${uname} (Lv.${this.profile.currentLevel})!`);
+        } catch (e) {
+          if (errEl) {
+            errEl.textContent = '⚠️ Network error. Check connection & retry.';
+            errEl.style.display = 'block';
+          }
+        }
+      }, 250);
+
+      bindTap('btn-auth-forgot-toggle', () => {
+        const box = document.getElementById('auth-forgot-box');
+        if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
+      }, 150);
+
+      bindTap('btn-auth-reset-pin', async () => {
+        const u = document.getElementById('auth-reset-username')?.value.trim() || '';
+        const pin = document.getElementById('auth-reset-pin')?.value.trim() || '';
+        const npw = document.getElementById('auth-reset-newpw')?.value || '';
+        const errEl = document.getElementById('auth-signin-error');
+        if (!u || !pin || npw.length < 4) {
+          if (errEl) {
+            errEl.textContent = '⚠️ Enter username, Recovery PIN, and new password (4+ chars).';
+            errEl.style.display = 'block';
+          }
+          return;
+        }
+        try {
+          const res = await this.callAccountApi({ action: 'reset_password_pin', username: u, recoveryPin: pin, newPassword: npw });
+          if (!res.ok) {
+            if (errEl) {
+              errEl.textContent = `⚠️ ${(res.data && res.data.error) || 'Invalid username or Recovery PIN!'}`;
+              errEl.style.display = 'block';
+            }
+            return;
+          }
+          this.applyAuthenticatedAccountData(res.data);
+          this.closeModal('modal-auth-login');
+          this.showAdsUnavailableToast(`🔁 Password updated & signed into @${u}!`);
+        } catch (e) {
+          if (errEl) {
+            errEl.textContent = '⚠️ Network error.';
+            errEl.style.display = 'block';
+          }
+        }
+      }, 250);
+
+      // Profile -> Account Security (Register Username/Password, Update Password, Delete Account)
+      const setProfAccMsg = (msg, ok = true) => {
+        const el = document.getElementById('prof-acc-msg');
+        if (!el) return;
+        el.style.display = 'block';
+        el.style.color = ok ? '#4ade80' : '#f87171';
+        el.textContent = msg;
       };
 
-      bindTap('btn-auth-guest', () => {
-        completeAuthLogin('guest');
-      }, 220);
-
-      const GOOGLE_CLIENT_ID = '470454222038-n0v8k6sb1jdbuiam3k14go92ia0nrhka.apps.googleusercontent.com';
-
-      bindTap('btn-auth-google', () => {
-        try { sound.playButtonClick(); } catch (err) {}
-        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-          this.showAdsUnavailableToast('Offline — Internet required for Google Sign-In');
+      bindTap('btn-prof-register-account', async () => {
+        const uname = document.getElementById('prof-acc-username')?.value.trim() || '';
+        const pw = document.getElementById('prof-acc-password')?.value || '';
+        const pin = document.getElementById('prof-acc-pin')?.value.trim() || '';
+        const disp = document.getElementById('profile-name-input')?.value.trim() || this.getEffectivePlayerName();
+        if (uname.length < 3 || pw.length < 4) {
+          setProfAccMsg('⚠️ Username (3+ chars) and Password (4+ chars) required.', false);
           return;
         }
-
-        // Also show the direct Gmail box so the user can either pick via Google OAuth popup OR enter their Gmail directly on any device!
-        const subForm = document.getElementById('auth-social-subform');
-        const emailInp = document.getElementById('auth-social-email-input');
-        if (subForm) subForm.style.display = 'block';
-        if (emailInp && !emailInp.value && this.profile && (this.profile.authEmail || this.profile._lastLinkedEmail)) {
-          emailInp.value = this.profile.authEmail || this.profile._lastLinkedEmail;
-        }
-
-        // Launch live Google OAuth 2.0 Account Picker via Google Identity Services if available
-        if (
-          typeof window !== 'undefined' &&
-          window.google &&
-          window.google.accounts &&
-          window.google.accounts.oauth2
-        ) {
-          try {
-            const tokenClient = window.google.accounts.oauth2.initTokenClient({
-              client_id: GOOGLE_CLIENT_ID,
-              scope: 'openid email profile',
-              callback: (tokenResponse) => {
-                if (tokenResponse && tokenResponse.access_token) {
-                  fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-                    headers: { Authorization: `Bearer ${tokenResponse.access_token}` }
-                  })
-                    .then((r) => (r.ok ? r.json() : null))
-                    .then((info) => {
-                      if (info) {
-                        const gName = String(info.given_name || info.name || 'Player').trim().slice(0, 16);
-                        const gEmail = String(info.email || '').trim().toLowerCase();
-                        const authInp = document.getElementById('auth-guest-name-input');
-                        const curSaved = this.getEffectivePlayerName();
-                        // Preserve player's existing Guest name (e.g. "Rafay") if already set; only fill Google name if empty!
-                        if (authInp && !authInp.value.trim() && (!curSaved || curSaved === 'player_60913') && gName) {
-                          authInp.value = gName;
-                        }
-                        if (emailInp && gEmail) emailInp.value = gEmail;
-                        completeAuthLogin('google', gEmail);
-                      }
-                    })
-                    .catch(() => {});
-                }
-              }
-            });
-            tokenClient.requestAccessToken({ prompt: 'select_account' });
+        setProfAccMsg('🔒 Locking & syncing account...', true);
+        try {
+          const res = await this.callAccountApi({
+            action: 'register_account',
+            username: uname,
+            password: pw,
+            recoveryPin: pin,
+            displayName: disp,
+            avatarId: this.profile.selectedAvatarId,
+            lvl: this.profile.currentLevel,
+            pass: this.profile.passengersHelped,
+            coins: this.profile.coins,
+            boosters: this.profile.boosters,
+            claimedRanks: this.profile.claimedRanks,
+            claimedMilestones: this.profile.claimedMilestones
+          });
+          if (!res.ok) {
+            setProfAccMsg(`⚠️ ${(res.data && res.data.error) || 'Could not create account.'}`, false);
             return;
-          } catch (e) {}
-        }
-
-        if (emailInp) emailInp.focus();
-      }, 220);
-
-      bindTap('btn-auth-social-confirm', () => {
-        const emailInp = document.getElementById('auth-social-email-input');
-        const emailVal = emailInp ? emailInp.value.trim().toLowerCase() : '';
-        if (!emailVal || !emailVal.includes('@')) {
-          if (emailInp) {
-            emailInp.focus();
-            emailInp.style.borderColor = '#f87171';
           }
-          this.showAdsUnavailableToast('Please enter a valid Gmail address!');
+          this.applyAuthenticatedAccountData(res.data, disp);
+          setProfAccMsg(`✅ Account @${uname} locked & synced!`, true);
+          this.showAdsUnavailableToast(`🔐 Account @${uname} locked!`);
+        } catch (e) {
+          setProfAccMsg('⚠️ Offline or server error. Try again online.', false);
+        }
+      }, 300);
+
+      bindTap('btn-prof-change-pw', async () => {
+        const uname = (this.profile && this.profile.accountUsername) || '';
+        const curPw = document.getElementById('prof-cur-pw')?.value || '';
+        const newPw = document.getElementById('prof-new-pw')?.value || '';
+        if (!uname || newPw.length < 4) {
+          setProfAccMsg('⚠️ Enter current password and new password (4+ chars).', false);
           return;
         }
-        completeAuthLogin('google', emailVal);
-      }, 220);
+        try {
+          const res = await this.callAccountApi({ action: 'change_password', username: uname, currentPassword: curPw, newPassword: newPw });
+          if (!res.ok) {
+            setProfAccMsg(`⚠️ ${(res.data && res.data.error) || 'Failed to update password.'}`, false);
+            return;
+          }
+          if (res.data.authToken) {
+            this.profile.authToken = res.data.authToken;
+            try { localStorage.setItem('BFP_ACCOUNT_TOKEN', res.data.authToken); } catch (e) {}
+          }
+          setProfAccMsg('✅ Password updated safely!', true);
+        } catch (e) {
+          setProfAccMsg('⚠️ Network error.', false);
+        }
+      }, 300);
+
+      const handleDeleteAccountFlow = async () => {
+        const uname = (this.profile && this.profile.accountUsername) || '';
+        const msg = uname
+          ? `Permanently delete @${uname} and ALL saved progress, coins & leaderboard data? This cannot be undone.`
+          : 'Permanently delete your Guest profile, cloud data & local progress? This cannot be undone.';
+        if (typeof window !== 'undefined' && typeof window.confirm === 'function' && !window.confirm(msg)) {
+          return;
+        }
+        try {
+          await this.callAccountApi({ action: 'delete_account', username: uname });
+        } catch (e) {}
+        try {
+          localStorage.removeItem(SAVE_KEY);
+          localStorage.removeItem('BFP_ACCOUNT_USERNAME');
+          localStorage.removeItem('BFP_ACCOUNT_TOKEN');
+          localStorage.removeItem('BFP_PLAYER_NAME');
+          localStorage.removeItem('BFP_AUTH_LOGGED_IN');
+          localStorage.removeItem('BFP_DEVICE_REGISTRY_V1');
+        } catch (e) {}
+        this.showAdsUnavailableToast('🗑️ Account & data deleted.');
+        setTimeout(() => { window.location.reload(); }, 900);
+      };
+      bindTap('btn-prof-delete-account', handleDeleteAccountFlow, 400);
+      bindTap('btn-settings-delete-account', handleDeleteAccountFlow, 400);
 
       const saveAndCloseProfile = () => {
         try { sound.playButtonClick(); } catch (err) {}

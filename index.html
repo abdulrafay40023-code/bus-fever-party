@@ -17,22 +17,22 @@
     #app-wrapper { position: fixed; top: 0; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px); width: 100%; height: auto; background: #132238; overflow: hidden; }
   </style>
   <script>
-    window.BFP_HTML_VERSION = 'bus-rush-party-v114';
+    window.BFP_HTML_VERSION = 'bus-rush-party-v115';
   </script>
-  <link rel="stylesheet" href="styles.css?v=114" />
+  <link rel="stylesheet" href="styles.css?v=115" />
 </head>
 <body>
   <div id="app-wrapper">
     <div id="game-container">
 
       <!-- =================================================================
-           1-CLICK DOWNLOAD PORTAL SCREEN (FOR USERS OPENING THE WEB LINK)
+           1-CLICK PLAY OR DOWNLOAD PORTAL SCREEN (FOR WEB LINK VISITORS)
            ================================================================= -->
       <div id="download-portal-screen">
         <div class="portal-card">
           <img src="icon_192.png" alt="Bus Rush Party" class="portal-app-icon" />
           <div class="portal-game-title">Bus Rush Party</div>
-          <div class="portal-dev-tag">⚡ TEALS FLASH • OFFICIAL 3D APP</div>
+          <div class="portal-dev-tag">⚡ TEALS • OFFICIAL 3D GAME</div>
 
           <div class="portal-stats-row">
             <div class="portal-stat-box">
@@ -44,15 +44,23 @@
               <span class="portal-stat-lbl">Progression</span>
             </div>
             <div class="portal-stat-box">
-              <span class="portal-stat-val">4.7 MB</span>
-              <span class="portal-stat-lbl">APK App</span>
+              <span class="portal-stat-val">Free</span>
+              <span class="portal-stat-lbl">Web &amp; App</span>
             </div>
           </div>
 
-          <button type="button" class="btn-oneclick-dl" id="btn-oneclick-download">
+          <button type="button" class="btn-oneclick-dl" id="btn-portal-play-now" style="background:linear-gradient(180deg,#22c55e,#16a34a); border-color:#bbf7d0; box-shadow:0 5px 0 #15803d; margin-bottom:10px;">
+            <span>🎮</span>
+            <span>PLAY IN BROWSER</span>
+          </button>
+
+          <button type="button" class="btn-oneclick-dl" id="btn-oneclick-download" style="background:linear-gradient(180deg,#3b82f6,#1d4ed8); border-color:#bfdbfe; box-shadow:0 4px 0 #1e40af; padding:11px 14px; font-size:14px;">
             <span id="dl-btn-icon">📲</span>
             <span id="dl-btn-text">DOWNLOAD APP</span>
           </button>
+          <div style="margin-top:10px; font-size:11px; color:#94a3b8; font-weight:700;">
+            <a href="privacy.html" style="color:#93c5fd; text-decoration:none;">Privacy Policy</a> · <a href="delete-account.html" style="color:#fca5a5; text-decoration:none;">Delete Account</a> · © Teals
+          </div>
         </div>
       </div>
 
@@ -61,7 +69,7 @@
         (function () {
           if ('serviceWorker' in navigator && /^https?:/i.test(window.location.protocol)) {
             window.addEventListener('load', function () {
-              navigator.serviceWorker.register('sw.js?v=111', { scope: '/' }).then(function (reg) {
+              navigator.serviceWorker.register('sw.js?v=115', { scope: '/' }).then(function (reg) {
                 if (navigator.onLine !== false && reg && typeof reg.update === 'function') {
                   reg.update().catch(function () {});
                 }
@@ -71,6 +79,19 @@
 
           var portal = document.getElementById('download-portal-screen');
           if (!portal) return;
+
+          var playNowBtn = document.getElementById('btn-portal-play-now');
+          if (playNowBtn) {
+            playNowBtn.addEventListener('click', function () {
+              try {
+                var u = new URL(window.location.href);
+                u.searchParams.set('play', '1');
+                window.location.href = u.toString();
+              } catch (e) {
+                window.location.search = '?play=1';
+              }
+            });
+          }
 
           var urlParams = new URLSearchParams(window.location.search);
           var isInsideIframe = false;
@@ -796,6 +817,15 @@
             </div>
           </div>
 
+          <!-- Legal & Account Deletion Controls (Google Play & Teals Compliance) -->
+          <div style="display:flex; gap:8px; justify-content:space-between; margin-top:10px; padding:0 4px;">
+            <a href="privacy.html" target="_blank" rel="noopener" style="flex:1; text-align:center; background:#1e293b; color:#93c5fd; border:1.5px solid #475569; border-radius:10px; padding:7px 8px; font-size:11.5px; font-weight:800; text-decoration:none;">📜 Privacy Policy</a>
+            <button type="button" id="btn-settings-delete-account" style="flex:1; background:#7f1d1d; color:#fecaca; border:1.5px solid #ef4444; border-radius:10px; padding:7px 8px; font-size:11.5px; font-weight:800; cursor:pointer;">🗑️ Delete Account</button>
+          </div>
+          <div style="text-align:center; font-size:10.5px; color:#64748b; font-weight:700; margin-top:6px;">
+            Teals Support: <a href="mailto:careers@teals.co" style="color:#60a5fa; text-decoration:none;">careers@teals.co</a>
+          </div>
+
           <!-- Two Side-by-Side Buttons in Gameplay: "Home" (Yellow) & "Restart" (Green) -->
           <div class="comp-settings-dual-btns" id="pause-gameplay-actions">
             <button type="button" class="btn-comp-home" id="btn-pause-home">Home</button>
@@ -1013,6 +1043,36 @@
                 </div>
               </div>
 
+              <!-- 🔐 ACCOUNT SECURITY: SET USERNAME & PASSWORD TO LOCK / SYNC PROGRESS -->
+              <div id="prof-account-security-card" style="background:rgba(15,23,42,0.92); border:2px solid #38bdf8; border-radius:16px; padding:12px; margin-top:10px; text-align:left; color:#e2e8f0;">
+                <div style="font-size:12.5px; font-weight:900; color:#fde047; margin-bottom:4px;">🔐 Account Security (Lock &amp; Sync)</div>
+
+                <!-- Guest Setup State -->
+                <div id="prof-account-guest-panel">
+                  <div style="font-size:11px; color:#93c5fd; font-weight:700; line-height:1.4; margin-bottom:8px;">
+                    Create a unique Username &amp; Password to lock your account and restore your level &amp; coins on any device.
+                  </div>
+                  <input type="text" id="prof-acc-username" maxlength="20" placeholder="Choose username (e.g. rafay_pro)" autocomplete="off" style="width:100%; box-sizing:border-box; background:#0b1220; color:#fff; border:1.5px solid #475569; border-radius:9px; padding:7px 10px; font-size:12.5px; font-weight:800; margin-bottom:6px;" />
+                  <input type="password" id="prof-acc-password" maxlength="64" placeholder="Create password (min 4 chars)" autocomplete="new-password" style="width:100%; box-sizing:border-box; background:#0b1220; color:#fff; border:1.5px solid #475569; border-radius:9px; padding:7px 10px; font-size:12.5px; font-weight:800; margin-bottom:6px;" />
+                  <input type="text" id="prof-acc-pin" maxlength="6" inputmode="numeric" placeholder="Optional 4-digit Recovery PIN (forgot password)" autocomplete="off" style="width:100%; box-sizing:border-box; background:#0b1220; color:#fff; border:1.5px solid #475569; border-radius:9px; padding:7px 10px; font-size:12px; font-weight:700; margin-bottom:8px;" />
+                  <button type="button" id="btn-prof-register-account" style="width:100%; background:linear-gradient(180deg,#22c55e,#16a34a); color:#fff; border:1.5px solid #bbf7d0; border-radius:10px; padding:8px 10px; font-size:12.5px; font-weight:900; cursor:pointer; box-shadow:0 3px 0 #15803d;">🔒 Save Username &amp; Lock Account</button>
+                </div>
+
+                <!-- Signed-In Locked State -->
+                <div id="prof-account-locked-panel" style="display:none;">
+                  <div style="font-size:12px; font-weight:800; color:#4ade80; margin-bottom:8px;">
+                    ✅ Protected Account: <span id="prof-acc-active-username">@user</span>
+                  </div>
+                  <input type="password" id="prof-cur-pw" maxlength="64" placeholder="Current password..." style="width:100%; box-sizing:border-box; background:#0b1220; color:#fff; border:1.5px solid #475569; border-radius:9px; padding:7px 10px; font-size:12px; font-weight:700; margin-bottom:5px;" />
+                  <input type="password" id="prof-new-pw" maxlength="64" placeholder="New password (min 4 chars)..." style="width:100%; box-sizing:border-box; background:#0b1220; color:#fff; border:1.5px solid #475569; border-radius:9px; padding:7px 10px; font-size:12px; font-weight:700; margin-bottom:7px;" />
+                  <div style="display:flex; gap:6px;">
+                    <button type="button" id="btn-prof-change-pw" style="flex:1; background:linear-gradient(180deg,#3b82f6,#1d4ed8); color:#fff; border:1.5px solid #93c5fd; border-radius:9px; padding:7px 8px; font-size:11.5px; font-weight:900; cursor:pointer;">🔑 Update Password</button>
+                    <button type="button" id="btn-prof-delete-account" style="background:linear-gradient(180deg,#ef4444,#b91c1c); color:#fff; border:1.5px solid #fca5a5; border-radius:9px; padding:7px 10px; font-size:11.5px; font-weight:900; cursor:pointer;">🗑️ Delete</button>
+                  </div>
+                </div>
+                <div id="prof-acc-msg" style="display:none; margin-top:7px; font-size:11.5px; font-weight:800;"></div>
+              </div>
+
               <!-- btn-save-profile moved inline next to #profile-name-input -->
             </div>
 
@@ -1150,84 +1210,81 @@
       </div>
 
       <!-- =================================================================
-           MODAL 9: IN-GAME LOGIN & GUEST ACCOUNT POPUP (Mandatory Sign-In Gate!)
+           MODAL 9: IN-GAME WELCOME GUIDE, GUEST PLAY & USERNAME/PASSWORD LOGIN
            ================================================================= -->
       <div class="modal-backdrop" id="modal-auth-login" style="z-index:260;">
-        <div style="width:92%; max-width:360px; background:linear-gradient(180deg,#1e293b 0%,#0f172a 100%); border:3px solid #60a5fa; border-radius:26px; padding:20px 18px 18px; box-shadow:0 20px 50px rgba(0,0,0,0.75), inset 0 2px 0 rgba(255,255,255,0.2); color:#fff; position:relative; text-align:center; font-family:'Segoe UI',system-ui,sans-serif;">
+        <div style="width:92%; max-width:375px; max-height:92vh; overflow-y:auto; background:linear-gradient(180deg,#1e293b 0%,#0f172a 100%); border:3px solid #60a5fa; border-radius:26px; padding:18px 16px 16px; box-shadow:0 20px 50px rgba(0,0,0,0.75), inset 0 2px 0 rgba(255,255,255,0.2); color:#fff; position:relative; text-align:center; font-family:'Segoe UI',system-ui,sans-serif;">
 
-          <img src="icon_192.png" alt="Bus Rush Party" style="width:62px; height:62px; border-radius:16px; border:2.5px solid #fde047; box-shadow:0 6px 16px rgba(0,0,0,0.45); margin-bottom:6px;" />
-          <div style="font-size:21px; font-weight:900; color:#fde047; text-shadow:0 2px 0 #000; letter-spacing:0.3px;">Bus Rush Party</div>
-          <div style="font-size:12px; font-weight:700; color:#93c5fd; margin-bottom:14px;">Sign In with Gmail or Enter Name to Play as Guest</div>
+          <img src="icon_192.png" alt="Bus Rush Party" style="width:56px; height:56px; border-radius:14px; border:2.5px solid #fde047; box-shadow:0 6px 16px rgba(0,0,0,0.45); margin-bottom:5px;" />
+          <div style="font-size:20px; font-weight:900; color:#fde047; text-shadow:0 2px 0 #000; letter-spacing:0.3px;">Bus Rush Party</div>
+          <div style="font-size:11px; font-weight:800; color:#93c5fd; margin-bottom:10px;">by Teals • Play Free or Lock Your Progress</div>
 
-          <!-- 1. GUEST PLAY SECTION (Enter Name + Guest Button) -->
-          <div style="background:rgba(15,23,42,0.75); border:1.5px solid rgba(148,163,184,0.35); border-radius:18px; padding:12px; margin-bottom:12px; text-align:left;">
-            <label for="auth-guest-name-input" style="display:block; font-size:11px; font-weight:900; color:#fde047; margin-bottom:6px; letter-spacing:0.4px;">👤 ENTER YOUR PLAYER NAME (REQUIRED)</label>
-            <input
-              type="text"
-              id="auth-guest-name-input"
-              maxlength="16"
-              placeholder="Type your player name..."
-              autocomplete="off"
-              style="width:100%; box-sizing:border-box; background:#0f172a; color:#ffffff; border:2px solid #38bdf8; border-radius:12px; padding:10px 12px; font-size:15px; font-weight:900; outline:none; margin-bottom:6px;"
-            />
-            <div id="auth-guest-error" style="display:none; color:#f87171; font-size:12px; font-weight:800; margin-bottom:8px;">
-              ⚠️ Please enter your player name first!
-            </div>
-            <button
-              type="button"
-              id="btn-auth-guest"
-              style="width:100%; background:linear-gradient(180deg,#22c55e 0%,#16a34a 100%); color:#fff; border:2px solid #bbf7d0; border-radius:14px; padding:11px 14px; font-size:15px; font-weight:900; cursor:pointer; box-shadow:0 4px 0 #15803d; display:flex; align-items:center; justify-content:center; gap:8px;"
-            >
-              <span>🎮</span>
-              <span>Play as Guest</span>
-            </button>
-            <div style="text-align:center; font-size:10.5px; color:#94a3b8; font-weight:700; margin-top:6px;">
-              ✓ Progress &amp; Rank auto-saved on this device
-            </div>
+          <!-- Switch Tabs: Play as Guest | Sign In (Username + Password) -->
+          <div style="display:flex; gap:6px; background:#0b1220; padding:4px; border-radius:14px; border:1.5px solid #334155; margin-bottom:10px;">
+            <button type="button" id="tab-auth-guest" style="flex:1; background:linear-gradient(180deg,#22c55e,#16a34a); color:#fff; border:0; border-radius:10px; padding:8px 6px; font-size:12.5px; font-weight:900; cursor:pointer;">🎮 Play as Guest</button>
+            <button type="button" id="tab-auth-signin" style="flex:1; background:transparent; color:#94a3b8; border:0; border-radius:10px; padding:8px 6px; font-size:12.5px; font-weight:900; cursor:pointer;">🔐 Sign In (Account)</button>
           </div>
 
-          <!-- DIVIDER -->
-          <div style="display:flex; align-items:center; gap:8px; margin:10px 0;">
-            <div style="flex:1; height:1px; background:rgba(148,163,184,0.28);"></div>
-            <span style="font-size:10.5px; font-weight:900; color:#94a3b8; letter-spacing:0.6px;">OR SYNC ACROSS ANY DEVICE</span>
-            <div style="flex:1; height:1px; background:rgba(148,163,184,0.28);"></div>
-          </div>
+          <!-- PANEL A: PLAY AS GUEST + CLEAR STEP-BY-STEP INSTRUCTIONS -->
+          <div id="pane-auth-guest" style="text-align:left;">
+            <div style="background:rgba(30,58,138,0.42); border:1.5px solid #38bdf8; border-radius:14px; padding:10px 11px; margin-bottom:10px;">
+              <div style="font-size:11.5px; font-weight:900; color:#fde047; margin-bottom:5px;">📘 Quick Guide for Players:</div>
+              <div style="font-size:11px; color:#e2e8f0; font-weight:700; line-height:1.45;">
+                <div><strong>1.</strong> Enter any display name below &amp; tap <strong>Play as Guest</strong> to start playing right away.</div>
+                <div style="margin-top:4px;"><strong>2.</strong> Open <strong>Profile (top-left Avatar) → Account Security</strong> anytime to set your <strong>Username, Password &amp; Recovery PIN</strong> — so nobody else can open your account and you can restore it on any phone!</div>
+              </div>
+            </div>
 
-          <!-- 2. GOOGLE / GMAIL LOGIN BUTTON (Restores Full ID on Any Device!) -->
-          <div style="display:flex; flex-direction:column; gap:8px;">
-            <button
-              type="button"
-              id="btn-auth-google"
-              style="width:100%; background:linear-gradient(180deg,#ffffff 0%,#f1f5f9 100%); color:#0f172a; border:2px solid #cbd5e1; border-radius:14px; padding:11px 14px; font-size:14.5px; font-weight:900; cursor:pointer; box-shadow:0 4px 0 #94a3b8; display:flex; align-items:center; justify-content:center; gap:10px;"
-            >
-              <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
-                <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-                <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-                <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-                <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-              </svg>
-              <span>Continue with Google / Gmail</span>
-            </button>
-            <div style="text-align:center; font-size:10.5px; color:#93c5fd; font-weight:700;">
-              ☁️ Progress stays saved on BOTH Guest &amp; Gmail — open your ID on any device!
+            <div style="background:rgba(15,23,42,0.75); border:1.5px solid rgba(148,163,184,0.35); border-radius:16px; padding:11px;">
+              <label for="auth-guest-name-input" style="display:block; font-size:11px; font-weight:900; color:#fde047; margin-bottom:6px; letter-spacing:0.4px;">👤 YOUR DISPLAY NAME</label>
+              <input
+                type="text"
+                id="auth-guest-name-input"
+                maxlength="16"
+                placeholder="Enter your name..."
+                autocomplete="off"
+                style="width:100%; box-sizing:border-box; background:#0f172a; color:#ffffff; border:2px solid #38bdf8; border-radius:12px; padding:10px 12px; font-size:14.5px; font-weight:900; outline:none; margin-bottom:8px;"
+              />
+              <div id="auth-guest-error" style="display:none; color:#f87171; font-size:11.5px; font-weight:800; margin-bottom:8px;">
+                ⚠️ Please enter your player name first!
+              </div>
+              <button
+                type="button"
+                id="btn-auth-guest"
+                style="width:100%; background:linear-gradient(180deg,#22c55e 0%,#16a34a 100%); color:#fff; border:2px solid #bbf7d0; border-radius:14px; padding:11px 14px; font-size:15px; font-weight:900; cursor:pointer; box-shadow:0 4px 0 #15803d; display:flex; align-items:center; justify-content:center; gap:8px;"
+              >
+                <span>🎮</span>
+                <span>Play as Guest</span>
+              </button>
             </div>
           </div>
 
-          <!-- Inline Gmail Account Link Box -->
-          <div id="auth-social-subform" style="display:none; margin-top:10px; background:rgba(30,58,138,0.55); border:1.5px solid #60a5fa; border-radius:14px; padding:10px; text-align:left;">
-            <div id="auth-social-title" style="font-size:12px; font-weight:900; color:#93c5fd; margin-bottom:6px;">🔵 Enter Gmail to Load / Save Your ID</div>
-            <input
-              type="email"
-              id="auth-social-email-input"
-              placeholder="yourname@gmail.com"
-              autocomplete="email"
-              style="width:100%; box-sizing:border-box; background:#0f172a; color:#fff; border:1.5px solid #60a5fa; border-radius:10px; padding:8px 10px; font-size:13px; font-weight:700; outline:none; margin-bottom:7px;"
-            />
-            <button
-              type="button"
-              id="btn-auth-social-confirm"
-              style="width:100%; background:linear-gradient(180deg,#3b82f6,#1d4ed8); color:#fff; border:1.5px solid #93c5fd; border-radius:10px; padding:8px 12px; font-size:13px; font-weight:900; cursor:pointer;"
-            >✓ Sign In with Gmail &amp; Sync ID</button>
+          <!-- PANEL B: USERNAME + PASSWORD SIGN IN (+ RECOVERY PIN RESET) -->
+          <div id="pane-auth-signin" style="display:none; text-align:left;">
+            <div style="background:rgba(15,23,42,0.82); border:1.5px solid rgba(148,163,184,0.35); border-radius:16px; padding:11px;">
+              <div style="font-size:11.5px; font-weight:800; color:#93c5fd; margin-bottom:8px;">
+                Already set a Username &amp; Password in Profile? Enter them below to load your protected progress:
+              </div>
+              <input type="text" id="auth-login-username" maxlength="20" placeholder="Username (e.g. rafay_pro)" autocomplete="username" style="width:100%; box-sizing:border-box; background:#0b1220; color:#fff; border:1.5px solid #38bdf8; border-radius:10px; padding:9px 11px; font-size:13.5px; font-weight:800; margin-bottom:7px;" />
+              <input type="password" id="auth-login-password" maxlength="64" placeholder="Password..." autocomplete="current-password" style="width:100%; box-sizing:border-box; background:#0b1220; color:#fff; border:1.5px solid #38bdf8; border-radius:10px; padding:9px 11px; font-size:13.5px; font-weight:800; margin-bottom:8px;" />
+              <div id="auth-signin-error" style="display:none; color:#f87171; font-size:11.5px; font-weight:800; margin-bottom:7px;"></div>
+              <button type="button" id="btn-auth-account-login" style="width:100%; background:linear-gradient(180deg,#3b82f6,#1d4ed8); color:#fff; border:2px solid #93c5fd; border-radius:12px; padding:10px 12px; font-size:14px; font-weight:900; cursor:pointer; box-shadow:0 4px 0 #1e40af;">🔐 Sign In &amp; Load Account</button>
+
+              <div style="margin-top:9px; display:flex; justify-content:space-between; align-items:center;">
+                <button type="button" id="btn-auth-forgot-toggle" style="background:none; border:0; color:#93c5fd; font-size:11px; font-weight:800; cursor:pointer; padding:0; text-decoration:underline;">Forgot Password? Use Recovery PIN</button>
+              </div>
+
+              <div id="auth-forgot-box" style="display:none; margin-top:9px; padding-top:9px; border-top:1px solid rgba(148,163,184,0.25);">
+                <input type="text" id="auth-reset-username" maxlength="20" placeholder="Username..." style="width:100%; box-sizing:border-box; background:#0b1220; color:#fff; border:1.5px solid #475569; border-radius:9px; padding:7px 10px; font-size:12.5px; font-weight:700; margin-bottom:5px;" />
+                <input type="text" id="auth-reset-pin" maxlength="6" inputmode="numeric" placeholder="4-6 digit Recovery PIN..." style="width:100%; box-sizing:border-box; background:#0b1220; color:#fff; border:1.5px solid #475569; border-radius:9px; padding:7px 10px; font-size:12.5px; font-weight:700; margin-bottom:5px;" />
+                <input type="password" id="auth-reset-newpw" maxlength="64" placeholder="New Password..." style="width:100%; box-sizing:border-box; background:#0b1220; color:#fff; border:1.5px solid #475569; border-radius:9px; padding:7px 10px; font-size:12.5px; font-weight:700; margin-bottom:6px;" />
+                <button type="button" id="btn-auth-reset-pin" style="width:100%; background:linear-gradient(180deg,#f59e0b,#d97706); color:#0f172a; border:1.5px solid #fde68a; border-radius:9px; padding:8px; font-size:12px; font-weight:900; cursor:pointer;">🔁 Reset Password &amp; Sign In</button>
+              </div>
+            </div>
+          </div>
+
+          <div style="margin-top:9px; font-size:10.5px; color:#64748b; font-weight:700;">
+            <a href="privacy.html" target="_blank" rel="noopener" style="color:#93c5fd; text-decoration:none;">Privacy Policy</a> · Teals Support: careers@teals.co
           </div>
         </div>
       </div>
@@ -1242,11 +1299,9 @@
     </div>
   </div>
 
-  <!-- Google Identity Services OAuth 2.0 SDK -->
-  <script src="https://accounts.google.com/gsi/client" async defer></script>
   <!-- Local Bundled Three.js -->
   <script src="three.min.js"></script>
   <!-- Main Bus Rush Party 3D Engine -->
-  <script src="game.js?v=114"></script>
+  <script src="game.js?v=115"></script>
 </body>
 </html>

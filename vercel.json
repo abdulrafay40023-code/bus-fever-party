@@ -14,11 +14,29 @@
       ]
     },
     {
-      "source": "/(index\\.html|game\\.js|styles\\.css|sw\\.js)",
+      "source": "/(index\\.html|sw\\.js)",
       "headers": [
         {
           "key": "Cache-Control",
           "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/(game\\.js|styles\\.css|three\\.min\\.js)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    },
+    {
+      "source": "/(.*\\.(?:png|webp|jpg|jpeg|glb|mp3|mp4|ico))",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=604800, stale-while-revalidate=2592000"
         }
       ]
     },
