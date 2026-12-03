@@ -789,18 +789,18 @@
       const bossColors = ['pink', 'red', 'yellow', 'green', 'blue', 'purple', 'orange', 'cyan', 'brown'];
       const vehicles = layout.map((s, idx) => ({
         id: `lvl5000_boss_${idx}`,
-        x: s.x,
-        z: s.z,
+        x: Number((s.x * 1.09).toFixed(2)),
+        z: Number((5.55 + (s.z - 5.55) * 1.12).toFixed(2)),
         dir: s.dir,
         type: s.type,
         subType: s.type === 'bus' ? 'bus' : (idx % 3 === 0 ? 'van' : 'car'),
         color: bossColors[(idx * 5 + Math.floor(idx / 3)) % bossColors.length],
         cap: s.cap,
         tilt: 0,
-        scale: s.type === 'bus' ? 0.56 : 0.69
+        scale: s.type === 'bus' ? 0.62 : 0.75
       }));
 
-      this.enforceCleanVehicleSpacing(vehicles, 0.05);
+      this.enforceCleanVehicleSpacing(vehicles, 0.12);
       return this.finalizeWithRevolvingFeederQueues(5000, vehicles);
     }
 
@@ -846,16 +846,18 @@
       ];
       const vehicles = rawVehicles.map((v) => ({
         ...v,
+        x: Number((v.x * 1.12).toFixed(2)),
+        z: Number((5.55 + (v.z - 5.55) * 1.10).toFixed(2)),
         tilt: 0,
-        scale: v.type === 'bus' ? 0.62 : 0.74
+        scale: v.type === 'bus' ? 0.67 : 0.80
       }));
-      this.enforceCleanVehicleSpacing(vehicles, 0.14);
+      this.enforceCleanVehicleSpacing(vehicles, 0.18);
       return this.finalizeWithRevolvingFeederQueues(1, vehicles);
     }
 
     static buildLevel2() {
       // Level 2: 22 Vehicles (Expanded Interlocking Diamond), 4 Colors — Small Bus = 16, Large Bus = 24 or 40!
-      const vehicles = [
+      const rawVehicles = [
         { id: 'l2_1', x: -2.3, z: 0.6, dir: 'RIGHT', type: 'bus', color: 'green', cap: 24, tilt: -0.1 },
         { id: 'l2_2', x: 2.3, z: 0.6, dir: 'LEFT', type: 'bus', color: 'purple', cap: 40, tilt: 0.1 },
 
@@ -884,6 +886,13 @@
         { id: 'l2_21', x: -5.3, z: 4.65, dir: 'UP', type: 'bus', color: 'green', cap: 24 },
         { id: 'l2_22', x: 5.3, z: 4.65, dir: 'UP', type: 'bus', color: 'cyan', cap: 24 }
       ];
+      const vehicles = rawVehicles.map((v) => ({
+        ...v,
+        x: Number((v.x * 1.07).toFixed(2)),
+        z: Number((5.65 + (v.z - 5.65) * 1.08).toFixed(2)),
+        scale: v.type === 'bus' ? 0.66 : 0.79
+      }));
+      this.enforceCleanVehicleSpacing(vehicles, 0.16);
       return this.finalizeWithRevolvingFeederQueues(2, vehicles);
     }
 
@@ -891,7 +900,7 @@
      * Expanded 26-Vehicle Level 3 Citadel — Small Bus = 16, Large Bus = 24 or 40!
      */
     static buildExactVideoLevel3() {
-      const vehicles = [
+      const rawVehicles = [
         { id: 'v3_top_l', x: -2.25, z: 0.55, dir: 'RIGHT', type: 'bus', color: 'blue', cap: 40, tilt: -0.12 },
         { id: 'v3_top_r', x: 2.25, z: 0.55, dir: 'LEFT', type: 'bus', color: 'yellow', cap: 24, tilt: 0.12 },
 
@@ -925,7 +934,13 @@
         { id: 'v3_wing_l', x: -5.35, z: 4.75, dir: 'UP', type: 'bus', color: 'green', cap: 24 },
         { id: 'v3_wing_r', x: 5.35, z: 4.75, dir: 'UP', type: 'bus', color: 'red', cap: 24 }
       ];
-
+      const vehicles = rawVehicles.map((v) => ({
+        ...v,
+        x: Number((v.x * 1.07).toFixed(2)),
+        z: Number((5.60 + (v.z - 5.60) * 1.08).toFixed(2)),
+        scale: v.type === 'bus' ? 0.65 : 0.78
+      }));
+      this.enforceCleanVehicleSpacing(vehicles, 0.16);
       return this.finalizeWithRevolvingFeederQueues(3, vehicles);
     }
 
@@ -980,14 +995,14 @@
 
       let slots = this.buildDistinctFormationArchetype(archetype, levelNum, rand);
 
-      // Proportionally expand formation layout gently outward while giving noticeably larger, clearer 3D bus & car sizes
-      // so all 48-58 vehicles preserve 100% of their exact formation silhouette with zero overlap!
+      // Proportionally expand formation outward & enlarge 3D buses/cars with clean open gaps across the lot!
       const isPondArch = (archetype === 5 || archetype === 7 || archetype === 8 || archetype === 9);
-      const expandFactor = isPondArch ? 1.05 : 1.09;
+      const expandX = isPondArch ? 1.11 : 1.16;
+      const expandZ = isPondArch ? 1.11 : 1.15;
       slots.forEach((s) => {
-        s.x = Number((s.x * expandFactor).toFixed(2));
-        s.z = Number((5.58 + (s.z - 5.58) * expandFactor).toFixed(2));
-        s.scale = s.type === 'bus' ? 0.58 : 0.71;
+        s.x = Number((s.x * expandX).toFixed(2));
+        s.z = Number((5.65 + (s.z - 5.58) * expandZ).toFixed(2));
+        s.scale = s.type === 'bus' ? 0.66 : 0.80;
       });
 
       // Continuous per-level positional & directional mutation ("buses ki assign location change krtey rehna koj alg alg hee")
@@ -1000,10 +1015,10 @@
 
         slots.forEach((s) => {
           if (transposeXZ) {
-            const relZ = s.z - 5.58;
+            const relZ = s.z - 5.65;
             const oldX = s.x;
             s.x = Number((relZ * 0.92).toFixed(2));
-            s.z = Number((5.58 + oldX * 1.04).toFixed(2));
+            s.z = Number((5.65 + oldX * 1.04).toFixed(2));
             if (s.dir === 'UP') s.dir = 'LEFT';
             else if (s.dir === 'LEFT') s.dir = 'DOWN';
             else if (s.dir === 'DOWN') s.dir = 'RIGHT';
@@ -1016,7 +1031,7 @@
             if (s.tilt) s.tilt = -s.tilt;
           }
           if (mirrorZ) {
-            s.z = Number((11.16 - s.z).toFixed(2));
+            s.z = Number((11.30 - s.z).toFixed(2));
             if (s.dir === 'UP') s.dir = 'DOWN';
             else if (s.dir === 'DOWN') s.dir = 'UP';
             if (s.tilt) s.tilt = -s.tilt;
@@ -1024,8 +1039,8 @@
         });
       }
 
-      // Gentle micro-gap enforcement (0.04) so vehicles never overlap while staying at their exact formation coordinates
-      this.enforceCleanVehicleSpacing(slots, 0.04);
+      // Open green-grass spacing between every vehicle ("gich pich na ho" — zero overlap, crisp gap!)
+      this.enforceCleanVehicleSpacing(slots, 0.16);
 
       // Strict Vehicle Capacities requested by User:
       // - Small Bus / Van (type !== 'bus'): strictly 16 passengers (4 full rows of 4)
@@ -2078,8 +2093,8 @@
     static enforceCleanVehicleSpacing(vehicles, minGap = 0.24) {
       if (!vehicles || vehicles.length === 0) return vehicles;
 
-      const lotMinX = -5.58, lotMaxX = 5.58;
-      const lotMinZ = 0.14,  lotMaxZ = 11.28;
+      const lotMinX = -5.78, lotMaxX = 5.78;
+      const lotMinZ = 0.08,  lotMaxZ = 11.42;
       const clampToLot = (v) => {
         const s = v.scale || 1.0;
         const vec = this.getVehicleForward(v);
@@ -2678,7 +2693,7 @@
           loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=83')";
         }
         // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops, active sessions & offline mode!)
-        const CLIENT_BUILD_TAG = 'bus-rush-party-v119';
+        const CLIENT_BUILD_TAG = 'bus-rush-party-v120';
         this.installTelemetryAndCrashHooks();
         this.syncLocalizedShopPrices();
         this._isServerOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
@@ -6162,8 +6177,8 @@
       const height = this.container.clientHeight || 850;
       const aspect = width / height;
 
-      const minWidthWorld = 14.1;
-      let fHeight = 29.8;
+      const minWidthWorld = 13.45;
+      let fHeight = 28.6;
       if (fHeight * aspect < minWidthWorld) {
         fHeight = minWidthWorld / aspect;
       }
@@ -6247,8 +6262,8 @@
       this.viewHeight = height;
       const aspect = width / height;
 
-      const minWidthWorld = 14.1;
-      let fHeight = 29.8;
+      const minWidthWorld = 13.45;
+      let fHeight = 28.6;
       if (fHeight * aspect < minWidthWorld) {
         fHeight = minWidthWorld / aspect;
       }
@@ -6272,10 +6287,10 @@
     // SHARED CURVED U-FEEDER GEOMETRY & STUDIO-BAKED 3D ENVIRONMENT
     // -----------------------------------------------------------------------
     getFeederCurvePoint(side, u) {
-      // Quadratic Bezier from Oval Junction (u=0) around smooth elbow to Top Feeder Road (u=1+)
-      const p0x = side * 3.38, p0z = -8.62;
-      const p1x = side * 5.28, p1z = -9.18;
-      const p2x = side * 6.05, p2z = -17.20;
+      // Quadratic Bezier from Wide Oval Junction (u=0) curving steeply up to compact Top Feeder Entrance (u=1+)
+      const p0x = side * 4.35, p0z = -8.25;
+      const p1x = side * 5.68, p1z = -9.65;
+      const p2x = side * 5.88, p2z = -16.10;
 
       if (u <= 1) {
         const inv = 1 - u;
@@ -6315,79 +6330,72 @@
       return pairedTrackShapes[(lvl - 1) % pairedTrackShapes.length];
     }
 
-    getTrackLoopRawXY(shape, rawTheta, centerZ = -8.55) {
+    getTrackLoopRawXY(shape, rawTheta, centerZ = -8.25) {
+      let pt;
       if (shape === 'diamond') {
-        // Bold 4-Sided Rounded Diamond / Rhombus Track (Screenshot 1 Level 13/18 & Screenshot 3 Level 20!)
         const c = Math.cos(rawTheta);
         const s = Math.sin(rawTheta);
         const p = 1.36;
         const norm = Math.pow(Math.pow(Math.abs(c), p) + Math.pow(Math.abs(s), p), 1 / p) || 1;
-        return { x: (c / norm) * 3.68, z: centerZ + (s / norm) * 2.38 };
-      }
-      if (shape === 'star') {
-        // 5-Pointed Royal Star Track (Screenshot 1 & 2 Level 28!)
+        pt = { x: (c / norm) * 3.68, z: centerZ + (s / norm) * 2.38 };
+      } else if (shape === 'star') {
         const wave = 1.0 + 0.135 * Math.cos(5 * (rawTheta - Math.PI * 0.5));
-        return {
+        pt = {
           x: Math.cos(rawTheta) * 3.58 * wave,
           z: centerZ + Math.sin(rawTheta) * 2.28 * wave
         };
-      }
-      if (shape === 'heart') {
-        // Deep Sculpted Heart / U-Kidney Track (Screenshot 2 Level 15!)
+      } else if (shape === 'heart') {
         const tTheta = rawTheta + 0.14 * Math.sin(2 * rawTheta);
         const s = Math.sin(tTheta);
         const c = Math.cos(tTheta);
         const topDip = s < 0 ? 0.58 * Math.pow(s, 2) : -0.14 * Math.pow(s, 2);
         const sideSwell = 1.0 - 0.06 * s;
-        return {
+        pt = {
           x: c * 3.56 * sideSwell,
           z: centerZ + s * 2.24 + topDip
         };
-      }
-      if (shape === 'infinity') {
-        // Pinched-Waist Peanut / Infinity Hourglass Track (Screenshot 3 Bottom-Middle!)
+      } else if (shape === 'infinity') {
         const tTheta = rawTheta + 0.16 * Math.sin(2 * rawTheta);
         const s = Math.sin(tTheta);
         const c = Math.cos(tTheta);
         const pinch = 1.0 - 0.22 * Math.pow(Math.sin(tTheta), 2);
-        return {
+        pt = {
           x: c * 3.62,
           z: centerZ + s * 2.34 * pinch
         };
-      }
-      if (shape === 'hexagon') {
-        // 6-Sided Royal Hexagon Jewel Track
+      } else if (shape === 'hexagon') {
         const hexMod = 1.0 + 0.075 * Math.cos(6 * rawTheta);
-        return {
+        pt = {
           x: Math.cos(rawTheta) * 3.56 * hexMod,
           z: centerZ + Math.sin(rawTheta) * 2.24 * hexMod
         };
-      }
-      if (shape === 'clover') {
-        // 4-Leaf Clover / Floral Petal Track
+      } else if (shape === 'clover') {
         const petal = 1.0 + 0.11 * Math.cos(4 * (rawTheta + Math.PI * 0.25));
-        return {
+        pt = {
           x: Math.cos(rawTheta) * 3.56 * petal,
           z: centerZ + Math.sin(rawTheta) * 2.24 * petal
         };
-      }
-      if (shape === 'octagon') {
-        // Chamfered Octagon / Grand Stadium Arena Track
+      } else if (shape === 'octagon') {
         const c = Math.cos(rawTheta);
         const s = Math.sin(rawTheta);
         const p = 2.75;
         const norm = Math.pow(Math.pow(Math.abs(c), p) + Math.pow(Math.abs(s), p), 1 / p) || 1;
-        return { x: (c / norm) * 3.46, z: centerZ + (s / norm) * 2.16 };
+        pt = { x: (c / norm) * 3.46, z: centerZ + (s / norm) * 2.16 };
+      } else {
+        const targetTheta = rawTheta + 0.20 * Math.sin(2 * rawTheta);
+        pt = {
+          x: Math.cos(targetTheta) * 3.48,
+          z: centerZ + Math.sin(targetTheta) * 2.14
+        };
       }
-      // Default: Classic Stadium Oval ('oval')
-      const targetTheta = rawTheta + 0.20 * Math.sin(2 * rawTheta);
+      // Expand Revolving Track Ring (1.24x wider x 1.18x taller) so passenger arena & center island look grand and open!
       return {
-        x: Math.cos(targetTheta) * 3.48,
-        z: centerZ + Math.sin(targetTheta) * 2.14
+        x: pt.x * 1.24,
+        z: centerZ + (pt.z - centerZ) * 1.18
       };
     }
 
-    getTrackLoopPoint(levelNum, rawTheta, centerZ = -8.55) {
+    getTrackLoopPoint(levelNum, rawTheta, centerZ = -8.25) {
       const shape = this.getTrackShapeForLevel(levelNum);
       const pt = this.getTrackLoopRawXY(shape, rawTheta, centerZ);
       const eps = 0.025;
@@ -6408,7 +6416,7 @@
      * Equal-Arc-Length Track Parameterization: spaces all 32 passenger rows at 100% equal physical distance
      * around any track shape (Oval, Diamond, Star, Heart, Infinity, Hexagon, Clover, Octagon) so rows NEVER bunch up!
      */
-    getTrackLoopPointByArc(levelNum, rawTheta, centerZ = -8.55) {
+    getTrackLoopPointByArc(levelNum, rawTheta, centerZ = -8.25) {
       const shape = this.getTrackShapeForLevel(levelNum);
       if (!this._trackArcCache) this._trackArcCache = {};
       let table = this._trackArcCache[shape];
@@ -6753,7 +6761,7 @@
 
         const px = (wx) => (wx + worldW * 0.5) * S;
         const py = (wz) => (wz - (centerZ - worldD * 0.5)) * S;
-        const curbY = py(-0.72);
+        const curbY = py(-0.55);
 
         // 1. Top Rich Deep Park Lawn (z < -0.72)
         const grassGrad = ctx.createLinearGradient(0, py(-18), 0, curbY);
@@ -7080,7 +7088,7 @@
           const steps = 96;
           for (let i = 0; i <= steps; i++) {
             const theta = (i / steps) * Math.PI * 2;
-            const pt = this.getTrackLoopRawXY(trackShape, theta, -8.55);
+            const pt = this.getTrackLoopRawXY(trackShape, theta, -8.25);
             const x = px(pt.x);
             const y = py(pt.z) + yOff;
             if (i === 0) ctx.moveTo(x, y);
@@ -7091,11 +7099,11 @@
 
         const traceBoardingBay = (expandWorld = 0, yOff = 0) => {
           const e = expandWorld;
-          const topZ = -5.42 - e;
-          const botZ = -0.70 + e * 0.2;
+          const topZ = -4.90 - e;
+          const botZ = -0.52 + e * 0.2;
           ctx.beginPath();
           ctx.moveTo(px(-14.2), py(botZ) + yOff);
-          ctx.lineTo(px(-8.4 - e), py(-2.45 - e * 0.5) + yOff);
+          ctx.lineTo(px(-8.4 - e), py(-2.25 - e * 0.5) + yOff);
           ctx.quadraticCurveTo(
             px(-6.65 - e),
             py(topZ) + yOff,
@@ -7107,11 +7115,11 @@
             px(6.65 + e),
             py(topZ) + yOff,
             px(8.4 + e),
-            py(-2.45 - e * 0.5) + yOff
+            py(-2.25 - e * 0.5) + yOff
           );
           ctx.lineTo(px(14.2), py(botZ) + yOff);
-          ctx.lineTo(px(14.2), py(-0.68) + yOff);
-          ctx.lineTo(px(-14.2), py(-0.68) + yOff);
+          ctx.lineTo(px(14.2), py(-0.50) + yOff);
+          ctx.lineTo(px(-14.2), py(-0.50) + yOff);
           ctx.closePath();
         };
 
@@ -7122,26 +7130,24 @@
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
 
-          const feederWidthPx = (2.02 + expandWorld * 2) * S;
+          const feederWidthPx = (2.08 + expandWorld * 2) * S;
           ctx.lineWidth = feederWidthPx;
           traceFeederPath(-1, yOff);
           ctx.stroke();
           traceFeederPath(1, yOff);
           ctx.stroke();
 
-          // Dynamic Revolving Track Shape (Oval, Diamond, 5-Pointed Star, Heart, Infinity, Hexagon, Clover, Octagon!)
-          // Drawn with CONSTANT-WIDTH STROKE ONLY (no ctx.fill()!) so both the outer curb and inner center-island curb
-          // are 100% parallel with constant road width, and the center grass island automatically matches the track shape!
-          ctx.lineWidth = (2.06 + expandWorld * 2) * S;
+          // Dynamic Revolving Track Shape (Expanded Wide & Bold Grand Arena Ring!)
+          ctx.lineWidth = (2.18 + expandWorld * 2) * S;
           traceDynamicLoopPath(yOff);
           ctx.stroke();
 
           // Bottom Gate Neck connecting Loop into Boarding Bay
-          const neckHalfW = (0.98 + expandWorld) * S;
+          const neckHalfW = (1.02 + expandWorld) * S;
           ctx.beginPath();
           ctx.roundRect(
             px(0) - neckHalfW,
-            py(-6.48) + yOff,
+            py(-5.95) + yOff,
             neckHalfW * 2,
             (1.48 + expandWorld) * S,
             6
@@ -7169,10 +7175,10 @@
         roadGrad.addColorStop(1, theme.roadStops[2]);
         paintUnifiedRoadLayer(0.0, roadGrad, 0);
 
-        // 5. Crisp Horizontal 3D Concrete Curb Ledge at z = -0.72
-        const ledgeTopY = py(-0.84);
-        const ledgeMidY = py(-0.71);
-        const ledgeBotY = py(-0.63);
+        // 5. Crisp Horizontal 3D Concrete Curb Ledge at z = -0.55
+        const ledgeTopY = py(-0.67);
+        const ledgeMidY = py(-0.54);
+        const ledgeBotY = py(-0.46);
 
         // Soft shadow cast downward onto the parking lot
         const ledgeShadow = ctx.createLinearGradient(0, ledgeBotY, 0, ledgeBotY + 9);
@@ -7239,140 +7245,140 @@
         this.addVolcanicDragonFortress3D();
         return;
       }
-      this.addBusStopShelter3D(-5.58, -5.82, -1, lvl);
-      this.addBusStopShelter3D(5.58, -5.82, 1, lvl);
+      this.addBusStopShelter3D(-6.22, -5.05, -1, lvl);
+      this.addBusStopShelter3D(6.22, -5.05, 1, lvl);
 
       // 2. World-Specific 3D Architectural Landmarks at Top & Sides!
       if (archType === 'world2_cottage') {
         // World 2 (Image 2): Countryside Orange-Roof Cottage House & Green Meadow Trees
-        this.addCottageHouse3D(-2.35, -12.35);
-        this.addCottageHouse3D(2.35, -12.35);
-        this.addTree(-7.15, -8.35);
-        this.addTree(7.15, -8.35);
-        this.addTree(-7.25, 3.50);
-        this.addTree(7.25, 3.50);
-        this.addTree(-7.25, 9.20);
-        this.addTree(7.25, 9.20);
+        this.addCottageHouse3D(-2.15, -12.85);
+        this.addCottageHouse3D(2.15, -12.85);
+        this.addTree(-6.85, -8.25);
+        this.addTree(6.85, -8.25);
+        this.addTree(-7.15, 3.50);
+        this.addTree(7.15, 3.50);
+        this.addTree(-7.15, 9.20);
+        this.addTree(7.15, 9.20);
       } else if (archType === 'world2_liberty_harbor') {
         // World 2 (Images 3 & 4): 3D Turquoise Statue of Liberty with Golden Torch + Harbor Shop & Sailboats!
-        this.addStatueOfLiberty3D(-2.25, -12.35);
-        this.addHarborShop3D(2.35, -12.35);
-        this.addSailboat3D(-7.15, -11.55);
-        this.addSailboat3D(7.15, -11.55);
+        this.addStatueOfLiberty3D(-2.10, -12.85);
+        this.addHarborShop3D(2.15, -12.85);
+        this.addSailboat3D(-6.95, -11.55);
+        this.addSailboat3D(6.95, -11.55);
       } else if (archType === 'world3_lighthouse') {
         // World 3 (Image 7): 3D Seaside Gazebo Pavilion & Red-White Striped Lighthouse Tower!
-        this.addGazeboPavilion3D(-2.35, -12.35);
-        this.addLighthouse3D(2.45, -12.35);
-        this.addSakuraTree3D(-7.15, -8.35, 0.92);
-        this.addSakuraTree3D(7.15, -8.35, 0.92);
-        this.addTree(-7.25, 3.50);
-        this.addTree(7.25, 3.50);
-        this.addTree(-7.25, 9.20);
-        this.addTree(7.25, 9.20);
+        this.addGazeboPavilion3D(-2.15, -12.85);
+        this.addLighthouse3D(2.20, -12.85);
+        this.addSakuraTree3D(-6.85, -8.25, 0.90);
+        this.addSakuraTree3D(6.85, -8.25, 0.90);
+        this.addTree(-7.15, 3.50);
+        this.addTree(7.15, 3.50);
+        this.addTree(-7.15, 9.20);
+        this.addTree(7.15, 9.20);
         if (archetype === 5) {
           this.addMarbleFountain3D(0.0, 5.55);
         }
       } else if (archType === 'world3_pagoda') {
         // World 3 (Image 8): 3D Japanese Multi-Tier Red Pagoda Temple, Torii Gate & Sakura Trees!
-        this.addPagodaTemple3D(-2.35, -12.35);
-        this.addToriiGate3D(2.35, -12.35);
-        this.addSakuraTree3D(-7.15, -8.40, 0.92);
-        this.addSakuraTree3D(7.15, -8.40, 0.92);
-        this.addTree(-7.25, 3.50);
-        this.addTree(7.25, 3.50);
-        this.addTree(-7.25, 9.20);
-        this.addTree(7.25, 9.20);
+        this.addPagodaTemple3D(-2.15, -12.85);
+        this.addToriiGate3D(2.15, -12.85);
+        this.addSakuraTree3D(-6.85, -8.30, 0.90);
+        this.addSakuraTree3D(6.85, -8.30, 0.90);
+        this.addTree(-7.15, 3.50);
+        this.addTree(7.15, 3.50);
+        this.addTree(-7.15, 9.20);
+        this.addTree(7.15, 9.20);
       } else if (archType === 'world3_windmill') {
         // World 3 (Image 9): 3D Dutch Windmill & Red Farm Barn + Pine Trees!
-        this.addWindmill3D(-2.35, -12.35);
-        this.addFarmBarn3D(2.35, -12.35);
-        this.addMapleTree3D(-7.15, -8.35);
-        this.addMapleTree3D(7.15, -8.35);
-        this.addPineTree3D(-7.25, 3.50, 0.95);
-        this.addPineTree3D(7.25, 3.50, 0.95);
-        this.addPineTree3D(-7.25, 9.50, 0.95);
-        this.addPineTree3D(7.25, 9.50, 0.95);
+        this.addWindmill3D(-2.15, -12.85);
+        this.addFarmBarn3D(2.15, -12.85);
+        this.addMapleTree3D(-6.85, -8.25);
+        this.addMapleTree3D(6.85, -8.25);
+        this.addPineTree3D(-7.15, 3.50, 0.95);
+        this.addPineTree3D(7.15, 3.50, 0.95);
+        this.addPineTree3D(-7.15, 9.50, 0.95);
+        this.addPineTree3D(7.15, 9.50, 0.95);
       } else if (archType === 'world4_graveyard') {
         // World 4 (Images 10 & 11): 3D Haunted Ghost Barn, Stone Crypt & Glowing Jack-o'-Lantern Pumpkins!
-        this.addHauntedBarn3D(-2.35, -12.35);
-        this.addGraveyardCrypt3D(2.35, -12.35);
-        this.addJackOLantern3D(-7.05, -8.35);
-        this.addJackOLantern3D(7.05, -8.35);
-        this.addGraveyardCrypt3D(-7.25, 3.50);
-        this.addGraveyardCrypt3D(7.25, 3.50);
-        this.addJackOLantern3D(-7.15, 9.80);
-        this.addJackOLantern3D(7.15, 9.80);
+        this.addHauntedBarn3D(-2.15, -12.85);
+        this.addGraveyardCrypt3D(2.15, -12.85);
+        this.addJackOLantern3D(-6.80, -8.25);
+        this.addJackOLantern3D(6.80, -8.25);
+        this.addGraveyardCrypt3D(-7.15, 3.50);
+        this.addGraveyardCrypt3D(7.15, 3.50);
+        this.addJackOLantern3D(-7.05, 9.80);
+        this.addJackOLantern3D(7.05, 9.80);
       } else if (archType === 'world4_carnival') {
         // World 4 (Image 12): 3D Spooky Dark Carnival Tent & Glowing Neon Ferris Wheel!
-        this.addCarnivalTent3D(-2.35, -12.35);
-        this.addSpookyFerrisWheel3D(2.45, -12.35);
-        this.addJackOLantern3D(-7.05, -8.35);
-        this.addJackOLantern3D(7.05, -8.35);
-        this.addGraveyardCrypt3D(-7.25, 3.50);
-        this.addGraveyardCrypt3D(7.25, 3.50);
-        this.addJackOLantern3D(-7.15, 9.80);
-        this.addJackOLantern3D(7.15, 9.80);
+        this.addCarnivalTent3D(-2.15, -12.85);
+        this.addSpookyFerrisWheel3D(2.20, -12.85);
+        this.addJackOLantern3D(-6.80, -8.25);
+        this.addJackOLantern3D(6.80, -8.25);
+        this.addGraveyardCrypt3D(-7.15, 3.50);
+        this.addGraveyardCrypt3D(7.15, 3.50);
+        this.addJackOLantern3D(-7.05, 9.80);
+        this.addJackOLantern3D(7.05, 9.80);
       } else if (archType === 'world4_crypt') {
         // World 4 (Images 13 & 14): 3D Blood-Moon Gothic Crypts & Glowing Red Cyber Obelisks!
-        this.addGraveyardCrypt3D(-2.35, -12.35);
-        this.addGraveyardCrypt3D(2.35, -12.35);
-        this.addCyberPylon3D(-7.15, -8.35, 0xf43f5e);
-        this.addCyberPylon3D(7.15, -8.35, 0xf43f5e);
-        this.addGraveyardCrypt3D(-7.25, 3.80);
-        this.addGraveyardCrypt3D(7.25, 3.80);
-        this.addJackOLantern3D(-7.15, 9.80);
-        this.addJackOLantern3D(7.15, 9.80);
+        this.addGraveyardCrypt3D(-2.15, -12.85);
+        this.addGraveyardCrypt3D(2.15, -12.85);
+        this.addCyberPylon3D(-6.85, -8.25, 0xf43f5e);
+        this.addCyberPylon3D(6.85, -8.25, 0xf43f5e);
+        this.addGraveyardCrypt3D(-7.15, 3.80);
+        this.addGraveyardCrypt3D(7.15, 3.80);
+        this.addJackOLantern3D(-7.05, 9.80);
+        this.addJackOLantern3D(7.05, 9.80);
       } else if (archType === 'world4_biohazard') {
         // World 4 (Image 15): 3D Glowing Green Biohazard Specimen Tanks!
-        this.addBiohazardTank3D(-2.35, -12.35);
-        this.addBiohazardTank3D(2.35, -12.35);
-        this.addCyberPylon3D(-7.15, -8.35, 0x22c55e);
-        this.addCyberPylon3D(7.15, -8.35, 0x22c55e);
-        this.addBiohazardTank3D(-7.25, 4.20);
-        this.addBiohazardTank3D(7.25, 4.20);
+        this.addBiohazardTank3D(-2.15, -12.85);
+        this.addBiohazardTank3D(2.15, -12.85);
+        this.addCyberPylon3D(-6.85, -8.25, 0x22c55e);
+        this.addCyberPylon3D(6.85, -8.25, 0x22c55e);
+        this.addBiohazardTank3D(-7.15, 4.20);
+        this.addBiohazardTank3D(7.15, 4.20);
       } else {
         // World 1 (Levels 1-100): Classic Park Landmarks
         const archStyle = (lvl - 1) % 8;
         if (archStyle === 0) {
-          this.addMarbleFountain3D(-2.45, -12.35);
-          this.addMarbleFountain3D(2.45, -12.35);
-          this.addTree(-7.15, -8.35);
-          this.addTree(7.15, -8.35);
+          this.addMarbleFountain3D(-2.15, -12.85);
+          this.addMarbleFountain3D(2.15, -12.85);
+          this.addTree(-6.85, -8.25);
+          this.addTree(6.85, -8.25);
         } else if (archStyle === 1) {
-          this.addPalmTree3D(-2.45, -12.35, -1);
-          this.addPalmTree3D(2.45, -12.35, 1);
-          this.addPalmTree3D(-7.10, -8.35, 1);
-          this.addPalmTree3D(7.10, -8.35, -1);
+          this.addPalmTree3D(-2.15, -12.85, -1);
+          this.addPalmTree3D(2.15, -12.85, 1);
+          this.addPalmTree3D(-6.80, -8.25, 1);
+          this.addPalmTree3D(6.80, -8.25, -1);
         } else if (archStyle === 2) {
-          this.addToriiGate3D(-2.45, -12.35);
-          this.addToriiGate3D(2.45, -12.35);
-          this.addSakuraTree3D(-7.15, -8.40, 0.88);
-          this.addSakuraTree3D(7.15, -8.40, 0.88);
+          this.addToriiGate3D(-2.15, -12.85);
+          this.addToriiGate3D(2.15, -12.85);
+          this.addSakuraTree3D(-6.85, -8.30, 0.88);
+          this.addSakuraTree3D(6.85, -8.30, 0.88);
         } else if (archStyle === 3) {
-          this.addCastleTurret3D(-2.45, -12.35, 0.92);
-          this.addCastleTurret3D(2.45, -12.35, 0.92);
-          this.addMapleTree3D(-7.15, -8.35);
-          this.addMapleTree3D(7.15, -8.35);
+          this.addCastleTurret3D(-2.15, -12.85, 0.90);
+          this.addCastleTurret3D(2.15, -12.85, 0.90);
+          this.addMapleTree3D(-6.85, -8.25);
+          this.addMapleTree3D(6.85, -8.25);
         } else if (archStyle === 4) {
-          this.addWindmill3D(-2.45, -12.35);
-          this.addWindmill3D(2.45, -12.35);
-          this.addTree(-7.15, -8.35);
-          this.addTree(7.15, -8.35);
+          this.addWindmill3D(-2.15, -12.85);
+          this.addWindmill3D(2.15, -12.85);
+          this.addTree(-6.85, -8.25);
+          this.addTree(6.85, -8.25);
         } else if (archStyle === 5) {
-          this.addCyberPylon3D(-2.45, -12.35, 0x38bdf8);
-          this.addCyberPylon3D(2.45, -12.35, 0xf472b6);
-          this.addPineTree3D(-7.15, -8.35, 0.92);
-          this.addPineTree3D(7.15, -8.35, 0.92);
+          this.addCyberPylon3D(-2.15, -12.85, 0x38bdf8);
+          this.addCyberPylon3D(2.15, -12.85, 0xf472b6);
+          this.addPineTree3D(-6.85, -8.25, 0.90);
+          this.addPineTree3D(6.85, -8.25, 0.90);
         } else if (archStyle === 6) {
-          this.addPineTree3D(-2.45, -12.35, 1.05);
-          this.addPineTree3D(2.45, -12.35, 1.05);
-          this.addCastleTurret3D(-7.15, -8.35, 0.85);
-          this.addCastleTurret3D(7.15, -8.35, 0.85);
+          this.addPineTree3D(-2.15, -12.85, 1.00);
+          this.addPineTree3D(2.15, -12.85, 1.00);
+          this.addCastleTurret3D(-6.85, -8.25, 0.85);
+          this.addCastleTurret3D(6.85, -8.25, 0.85);
         } else {
-          this.addMarbleFountain3D(-2.45, -12.35);
-          this.addToriiGate3D(2.45, -12.35);
-          this.addPalmTree3D(-7.10, -8.35, 1);
-          this.addPalmTree3D(7.10, -8.35, -1);
+          this.addMarbleFountain3D(-2.15, -12.85);
+          this.addToriiGate3D(2.15, -12.85);
+          this.addPalmTree3D(-6.80, -8.25, 1);
+          this.addPalmTree3D(6.80, -8.25, -1);
         }
       }
 
@@ -7488,9 +7494,9 @@
       portalsMesh.renderOrder = -2;
       this.envGroup.add(portalsMesh);
 
-      // 2. Central Glowing Ruby Fire Crystal Citadel inside the Revolving Track Island (0, -8.55)
+      // 2. Central Glowing Ruby Fire Crystal Citadel inside the Revolving Track Island (0, -8.25)
       const citadelGlow = new THREE.Mesh(
-        new THREE.PlaneGeometry(4.45, 3.65),
+        new THREE.PlaneGeometry(5.15, 4.15),
         new THREE.MeshBasicMaterial({
           map: rubyGlowTex,
           transparent: true,
@@ -7499,14 +7505,14 @@
         })
       );
       citadelGlow.rotation.x = -Math.PI / 2;
-      citadelGlow.position.set(0, 0.025, -8.55);
+      citadelGlow.position.set(0, 0.025, -8.25);
       citadelGlow.renderOrder = 0;
       this.envGroup.add(citadelGlow);
       this._boss5000AnimProps.glowMeshes.push(citadelGlow);
 
-      const citadelH = 3.00;
+      const citadelH = 3.25;
       const citadelMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.45, citadelH),
+        new THREE.PlaneGeometry(3.75, citadelH),
         new THREE.MeshBasicMaterial({
           map: texs.rubyCitadel,
           transparent: true,
@@ -7514,7 +7520,7 @@
           depthWrite: false
         })
       );
-      citadelMesh.position.set(0, 0.08 + (citadelH * 0.5) * sinPitch, -7.75 - (citadelH * 0.5) * cosPitch);
+      citadelMesh.position.set(0, 0.08 + (citadelH * 0.5) * sinPitch, -7.45 - (citadelH * 0.5) * cosPitch);
       citadelMesh.rotation.x = camBillboardPitch;
       citadelMesh.renderOrder = 2;
       this.envGroup.add(citadelMesh);
@@ -7533,7 +7539,7 @@
             side: THREE.DoubleSide
           })
         );
-        dg.position.set(side * 6.35, 0.06 + (dragonH * 0.5) * sinPitch, -7.25 - (dragonH * 0.5) * cosPitch);
+        dg.position.set(side * 6.55, 0.06 + (dragonH * 0.5) * sinPitch, -7.15 - (dragonH * 0.5) * cosPitch);
         dg.rotation.x = camBillboardPitch;
         dg.scale.x = side < 0 ? 1 : -1;
         dg.renderOrder = 2;
@@ -8009,10 +8015,10 @@
         layer.appendChild(el);
       }
       el.className = `level-arch-3d-prop level-arch-idx-${archIdx}`;
-      el.style.width = '44px';
-      el.style.height = '44px';
-      // Positioned slightly higher inside the green kidney grass island (wx = 0, wy = 0, wz = -8.68) so it sits cleanly inside the grass and never overlaps the bottom white curb or passengers!
-      const pt = this.projectToScreen(0.0, 0.0, -8.68);
+      el.style.width = '54px';
+      el.style.height = '54px';
+      // Positioned dead-center inside the wider Revolving Track Island so landmark sits proudly without overlapping inner curb!
+      const pt = this.projectToScreen(0.0, 0.0, -8.35);
       el.style.left = `${pt.x}px`;
       el.style.top = `${pt.y}px`;
     }
@@ -8295,7 +8301,7 @@
       this.slots = [];
 
       const slotXPositions = [-5.85, -4.18, -2.51, -0.84, 0.84, 2.51, 4.18, 5.85];
-      const slotZ = -3.22;
+      const slotZ = -2.85;
       const slotTilt = 0.36;
 
       slotXPositions.forEach((sx, idx) => {
@@ -8959,6 +8965,7 @@
     createStickmanMesh() {
       this.initSharedStickmanResources();
       const mesh = new THREE.Mesh(this._mergedStickmanGeo, this._stickColorMats.yellow);
+      mesh.scale.set(1.10, 1.10, 1.10);
       mesh.userData = { colorKey: 'yellow' };
       return mesh;
     }
@@ -9194,11 +9201,11 @@
         }
       }
 
-      // Position all 32 radial rows using Equal-Arc-Length parameterization around the dynamic track shape!
-      // centerZ = -8.35 aligns 1:1 with the constant-width stroked asphalt road (zero curb overlap!)
-      const centerZ = -8.35;
-      const FEEDER_STOP_U = 0.435;
-      const FEEDER_ROW_STEP_U = 0.052;
+      // Position all 32 radial rows using Equal-Arc-Length parameterization around the wider track shape!
+      // centerZ = -8.05 aligns 1:1 with the constant-width stroked asphalt road (zero curb overlap!)
+      const centerZ = -8.05;
+      const FEEDER_STOP_U = 0.415;
+      const FEEDER_ROW_STEP_U = 0.055;
 
       for (let k = 0; k < RING_SLOT_COUNT; k++) {
         const rowData = this.ovalRingSlots[k];
@@ -9300,8 +9307,8 @@
           sm.visible = true;
           this.setStickmanColor(sm, rowData.color);
 
-          // 0.355 radial spacing keeps all 4 passengers centered inside the asphalt road (never stepping on inner/outer curbs!)
-          const radialOffset = (m - 1.5) * 0.355;
+          // 0.375 radial spacing keeps all 4 larger passengers centered inside the wider asphalt road
+          const radialOffset = (m - 1.5) * 0.375;
           const px = baseX + nx * radialOffset;
           const pz = baseZ + nz * radialOffset;
           const phase = now * runRate + k * 0.85 + m * 0.55;
@@ -9352,8 +9359,8 @@
       for (let r = 0; r < meshRows.length; r++) {
         const rowData = feederQueue[r];
         const members = meshRows[r];
-        // Start at u = 0.435 (outside the revolving loop's outer curb!) with 0.052 row-to-row spacing so feeder rows NEVER overlap circle rows!
-        const u = 0.435 + (r + slideOff) * 0.052;
+        // Start at u = 0.415 (outside the wider revolving loop's outer curb!) with 0.055 row-to-row spacing
+        const u = 0.415 + (r + slideOff) * 0.055;
         const hideOffTop = u > 1.38;
         const pt = this.getFeederCurvePoint(side, Math.min(1.42, u));
         const yaw = Math.atan2(pt.fx, pt.fz);
@@ -9367,7 +9374,7 @@
           sm.visible = true;
           this.setStickmanColor(sm, rowData.color);
 
-          const lateralOffset = (m - 1.5) * 0.365;
+          const lateralOffset = (m - 1.5) * 0.375;
           const targetX = pt.x + pt.nx * lateralOffset;
           const targetZ = pt.z + 0.24 + pt.nz * lateralOffset;
 
@@ -10346,8 +10353,8 @@
         // Vector-based exit along exact vehicle nose angle into wide outer perimeter lanes
         // (Parked vehicles are strictly clamped inside [-5.58, +5.58] x [0.14, 11.28], so perimeter lanes at ±6.54, -1.18, 12.28 have >0.55 units of pure open clearance!)
         const { fx, fz } = LevelGenerator.getVehicleForward(vehicle);
-        const minX = -6.54, maxX = 6.54;
-        const minZ = -1.18, maxZ = 12.28;
+        const minX = -6.58, maxX = 6.58;
+        const minZ = -0.95, maxZ = 12.35;
 
         let sX = Infinity;
         if (fx < -1e-4) sX = Math.max(0.2, (minX - vehicle.x) / fx);
