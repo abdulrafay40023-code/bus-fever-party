@@ -540,7 +540,7 @@ function buildPublicLeaderboard(myDeviceKey = '', myUsername = '') {
   all.sort((a, b) => {
     const lvDiff = (b.lvl || 1) - (a.lvl || 1);
     if (lvDiff !== 0) return lvDiff;
-    return (b.pass || 0) - (a.pass || 0);
+    return String(a.name || '').localeCompare(String(b.name || ''));
   });
 
   return all.slice(0, 300).map((d) => ({

@@ -17,9 +17,9 @@
     #app-wrapper { position: fixed; top: 0; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px); width: 100%; height: auto; background: #132238; overflow: hidden; }
   </style>
   <script>
-    window.BFP_HTML_VERSION = 'bus-rush-party-v120';
+    window.BFP_HTML_VERSION = 'bus-rush-party-v121';
   </script>
-  <link rel="stylesheet" href="styles.css?v=120" />
+  <link rel="stylesheet" href="styles.css?v=121" />
 </head>
 <body>
   <div id="app-wrapper">
@@ -1027,19 +1027,15 @@
                 <div class="prof-avatars-grid" id="prof-avatars-grid"></div>
               </div>
 
-              <!-- Compact 3 Stats Row: Level | Passengers | Days -->
-              <div class="prof-stats-mini-grid">
+              <!-- Compact 2 Stats Row: Level | Days (No Passenger / Sand Count!) -->
+              <div class="prof-stats-mini-grid" style="grid-template-columns: repeat(2, 1fr);">
                 <div class="prof-stat-card mini">
                   <div class="psc-title">Level</div>
                   <div class="psc-pill"><span class="psc-ico">🏅</span><span class="psc-val" id="prof-stat-level">1</span></div>
                 </div>
                 <div class="prof-stat-card mini">
-                  <div class="psc-title">Passengers</div>
-                  <div class="psc-pill"><span class="psc-ico">🧍‍♂️</span><span class="psc-val" id="prof-stat-passengers">2.8K</span></div>
-                </div>
-                <div class="prof-stat-card mini">
                   <div class="psc-title">Days</div>
-                  <div class="psc-pill"><span class="psc-ico">📅</span><span class="psc-val" id="prof-stat-days">6</span></div>
+                  <div class="psc-pill"><span class="psc-ico">📅</span><span class="psc-val" id="prof-stat-days">1</span></div>
                 </div>
               </div>
 
@@ -1301,7 +1297,9 @@
 
   <!-- Local Bundled Three.js -->
   <script src="three.min.js"></script>
+  <!-- 3D Sand Masterpiece Gallery & Cellular-Automata Physics Engine -->
+  <script src="sand_mode.js?v=121"></script>
   <!-- Main Bus Rush Party 3D Engine -->
-  <script src="game.js?v=120"></script>
+  <script src="game.js?v=121"></script>
 </body>
 </html>

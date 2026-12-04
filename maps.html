@@ -312,7 +312,7 @@
         </div>
         <div class="stats-pills">
           <div class="stat-pill" id="stat-veh">🚌 24 Vehicles</div>
-          <div class="stat-pill" id="stat-pax">🧍 456 Passengers</div>
+          <div class="stat-pill" id="stat-pax">🚌 Bus Rush Mode</div>
           <div class="stat-pill" id="stat-era">🌍 World 1</div>
         </div>
       </div>
@@ -330,6 +330,7 @@
     </div>
   </div>
 
+  <script src="sand_mode.js?v=121"></script>
   <script>
     (function () {
       const PAGE_SIZE = 50;
@@ -397,18 +398,24 @@
 
       function updateStats(lvl, vehicles, passengers, era, arch) {
         const isBoss5000 = lvl === 5000;
+        const isSand = !!(window.BFPSandEngine && window.BFPSandEngine.isSandBusLevel(lvl));
+        const sandSpec = isSand ? window.BFPSandEngine.getArtworkSpecForLevel(lvl) : null;
         const wEra = era || getWorldEra(lvl);
         const aId = typeof arch === 'number' ? arch : getArchForLevel(lvl);
         document.getElementById('stats-lvl').textContent = `Level ${lvl}`;
         document.getElementById('stats-sub').textContent = isBoss5000
           ? 'Final Boss • Volcanic Dragon Fortress'
-          : `${WORLD_NAMES[wEra] || 'World 1'} — ${ARCH_NAMES[aId] || '3D Formation'}`;
+          : isSand
+            ? `🏖️ Sand Masterpiece • ${sandSpec.art.title} (${sandSpec.art.category})`
+            : `${WORLD_NAMES[wEra] || 'World 1'} — ${ARCH_NAMES[aId] || '3D Formation'}`;
         if (typeof vehicles === 'number') {
           document.getElementById('stat-veh').textContent = `🚌 ${vehicles} Vehicles`;
         }
-        if (typeof passengers === 'number') {
-          document.getElementById('stat-pax').textContent = `🧍 ${passengers} Passengers`;
-        }
+        document.getElementById('stat-pax').textContent = isBoss5000
+          ? '🔥 Boss Challenge'
+          : isSand
+            ? `🎨 ${sandSpec.art.title}`
+            : '🚌 Bus Rush Mode';
         document.getElementById('stat-era').textContent = isBoss5000 ? '🐉 Boss Lv 5000' : `🌍 World ${wEra}`;
       }
 
@@ -424,8 +431,12 @@
           btn.type = 'button';
           btn.className = 'lvl-tile' + (lvl === currentLevel ? ' active' : '');
           btn.dataset.lvl = String(lvl);
+          const isSand = !!(window.BFPSandEngine && window.BFPSandEngine.isSandBusLevel(lvl));
           const arch = getArchForLevel(lvl);
-          btn.innerHTML = `<span class="lt-num">Lv ${lvl}</span><span class="lt-tag">${ARCH_NAMES[arch] || '3D Map'}</span>`;
+          const tagLabel = isSand
+            ? `🏖️ ${window.BFPSandEngine.getArtworkSpecForLevel(lvl).art.title}`
+            : (ARCH_NAMES[arch] || '3D Map');
+          btn.innerHTML = `<span class="lt-num">Lv ${lvl}</span><span class="lt-tag">${tagLabel}</span>`;
           btn.addEventListener('click', () => goToLevel(lvl));
           grid.appendChild(btn);
         }

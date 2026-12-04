@@ -732,13 +732,13 @@ html, body {
   cursor: pointer;
 }
 
-/* Bottom Boosters Bar — Flush Bottom & Clear of Puzzle Buses */
+/* Bottom Boosters Bar — Always Fully Visible Above Mobile Browser / OS Bars */
 .bottom-bar {
   display: flex;
   justify-content: center;
   align-items: flex-end;
   gap: clamp(10px, 3.4vw, 18px);
-  padding: 0 12px 10px 12px;
+  padding: 0 12px calc(18px + max(env(safe-area-inset-bottom, 0px), var(--extra-bot-safe, 6px))) 12px;
   width: 100%;
   flex-shrink: 0;
 }
@@ -6493,4 +6493,97 @@ body, #app-wrapper, #game-container {
     -1.5px  1.5px 0 #2a0606,
      1.5px  1.5px 0 #2a0606,
      0 2px 6px rgba(255, 85, 0, 0.95);
+}
+
+
+/* =========================================================================
+   3D SAND BUS MASTERPIECE MODE HUD: 0/5 [+] ROAD SIGN, % PILLS & SURPRISES
+   ========================================================================= */
+.sand-road-sign {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 55%, #1e3a8a 100%);
+  border: 2.5px solid #93c5fd;
+  border-radius: 12px;
+  padding: 3px 7px 3px 10px;
+  box-shadow: 0 4px 0 #0f172a, 0 6px 14px rgba(0, 0, 0, 0.48), inset 0 1.5px 2px rgba(255, 255, 255, 0.55);
+  color: #fef08a;
+  font-weight: 900;
+  font-size: 15px;
+  letter-spacing: 0.4px;
+  text-shadow: 0 1.5px 2px rgba(0, 0, 0, 0.75);
+  pointer-events: auto;
+  z-index: 14;
+}
+
+.sand-road-plus-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+  border: 1.5px solid #dcfce7;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 2px 0 #14532d;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+}
+
+.sand-road-plus-btn:active {
+  transform: translateY(1.5px);
+}
+
+.sand-veh-pct-pill {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffffff;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 2px #000;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 15;
+}
+
+.sand-veh-pct-pill.done {
+  background: linear-gradient(180deg, #22c55e, #15803d);
+  border-color: #bbf7d0;
+  color: #ffffff;
+  font-size: 12px;
+}
+
+.sand-surprise-badge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(254, 240, 138, 0.96) 0%, rgba(245, 158, 11, 0.88) 70%, rgba(180, 83, 9, 0.92) 100%);
+  border: 2px solid #ffffff;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.55), 0 0 10px rgba(250, 204, 21, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  pointer-events: none;
+  animation: sandSurpriseBob 1.3s ease-in-out infinite;
+  z-index: 13;
+}
+
+@keyframes sandSurpriseBob {
+  0%, 100% { transform: translate(-50%, -50%) scale(1); }
+  50% { transform: translate(-50%, -56%) scale(1.1); }
 }
