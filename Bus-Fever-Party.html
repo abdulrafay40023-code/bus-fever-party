@@ -17,7 +17,7 @@
     #app-wrapper { position: fixed; top: 0; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px); width: 100%; height: auto; background: #132238; overflow: hidden; }
   </style>
   <script>
-    window.BFP_HTML_VERSION = 'bus-rush-party-v124';
+    window.BFP_HTML_VERSION = 'bus-rush-party-v125';
   </script>
   <style>
 ﻿* {
@@ -10124,6 +10124,42 @@ body, #app-wrapper, #game-container {
       return levelNum >= 5 && levelNum < 5000 && (levelNum % 5 === 0 || levelNum % 13 === 8);
     }
 
+    static hasBlackMysteryBuses(levelNum) {
+      return levelNum >= 3 && levelNum < 5000 && (levelNum % 7 !== 2);
+    }
+
+    static hasFlipperBuses(levelNum) {
+      return levelNum >= 4 && levelNum < 5000 && (levelNum % 3 === 1 || levelNum % 7 === 6);
+    }
+
+    static hasIceBuses(levelNum) {
+      return levelNum >= 6 && levelNum < 5000 && (levelNum % 5 === 1 || levelNum % 9 === 0);
+    }
+
+    static hasTwinRopeBuses(levelNum) {
+      return levelNum >= 7 && levelNum < 5000 && (levelNum % 6 === 1);
+    }
+
+    static hasKeyGateBuses(levelNum) {
+      return levelNum >= 8 && levelNum < 5000 && (levelNum % 6 === 2);
+    }
+
+    static hasBombBus(levelNum) {
+      return levelNum >= 9 && levelNum < 5000 && (levelNum % 6 === 3);
+    }
+
+    static hasRainbowBus(levelNum) {
+      return levelNum >= 10 && levelNum < 5000 && (levelNum % 6 === 4);
+    }
+
+    static flipOppositeDir(dir) {
+      if (dir === 'UP') return 'DOWN';
+      if (dir === 'DOWN') return 'UP';
+      if (dir === 'LEFT') return 'RIGHT';
+      if (dir === 'RIGHT') return 'LEFT';
+      return dir;
+    }
+
     static finalizeWithRevolvingFeederQueues(levelNum, vehicles) {
       // Strictly enforce User's requested vehicle capacities across all 5000 levels:
       // - Small Bus / Car / Van (type !== 'bus'): strictly 16 passengers (4 rows of 4)
@@ -10417,6 +10453,32 @@ body, #app-wrapper, #game-container {
       //   outer vehicles are decoy trap colors! To reach deeper Wave 1 buses, the player must trace blocking arrows
       //   and strategically park the right blocker into their 4-slot buffer!
       const initialObstacles = vehicles.concat(mysteryContainers);
+      const containerFrontIds = new Set(mysteryContainers.map((mc) => mc.frontVehicleId).filter(Boolean));
+
+      // =====================================================================
+      // 🔄 FLIP-DIRECTION RETRY-CIRCLE BUSES (Every 2-3 Levels: Lv 4, 6, 7, 10, 13...)
+      // Vehicles marked with `isFlipper = true` carry the circular retry icon on roof
+      // and spin 180° (reversing exit direction with 0 OBB overlap) whenever ANY bus is sent!
+      // =====================================================================
+      if (this.hasFlipperBuses(levelNum) && vehicles.length >= 8) {
+        const fRand = this.createSeededRandom(levelNum * 6151 + 199);
+        const flipperPool = vehicles.filter((v) => !containerFrontIds.has(v.id));
+        // Keep at least 2 initially free outer vehicles non-flipper so level opening stays predictable & tactical
+        const freeNonCont = flipperPool.filter((v) => !this.findBlockingVehicle(v, initialObstacles));
+        const protectedFreeIds = new Set(freeNonCont.slice(0, 2).map((v) => v.id));
+        const eligibleFlippers = flipperPool.filter((v) => !protectedFreeIds.has(v.id));
+        const targetFlippers = Math.min(eligibleFlippers.length, 4 + (levelNum % 4)); // 4 to 7 flipper buses
+        for (let fi = eligibleFlippers.length - 1; fi > 0; fi--) {
+          const fj = Math.floor(fRand() * (fi + 1));
+          const tmp = eligibleFlippers[fi];
+          eligibleFlippers[fi] = eligibleFlippers[fj];
+          eligibleFlippers[fj] = tmp;
+        }
+        for (let k = 0; k < targetFlippers; k++) {
+          eligibleFlippers[k].isFlipper = true;
+        }
+      }
+
       const initialFreeVehicles = vehicles.filter((v) => !this.findBlockingVehicle(v, initialObstacles));
       const decoyIds = new Set();
       if (withheldColors.length > 0 && initialFreeVehicles.length >= 2) {
@@ -10434,7 +10496,7 @@ body, #app-wrapper, #game-container {
         }
       }
 
-      // Build physical peeling order (exitSequence), including 1-by-1 rollout of Mystery Container buses!
+      // Build physical peeling order (exitSequence), simulating both Mystery Containers & 180° Flipper spins!
       const simRemaining = vehicles.map((v) => ({ ...v }));
       const simContainers = mysteryContainers.map((mc) => ({
         ...mc,
@@ -10495,6 +10557,11 @@ body, #app-wrapper, #game-container {
         exitSequence.push(pick);
         const idx = simRemaining.findIndex((v) => v.id === pick.id);
         simRemaining.splice(idx, 1);
+        for (let fi = 0; fi < simRemaining.length; fi++) {
+          if (simRemaining[fi].isFlipper) {
+            simRemaining[fi].dir = this.flipOppositeDir(simRemaining[fi].dir);
+          }
+        }
         flushPeelContainers();
       }
       // Safety: if any container still held a hidden vehicle in simulation, flush it so 100% of seats get passengers!
@@ -10561,6 +10628,144 @@ body, #app-wrapper, #game-container {
             if (wRef) wRef.color = altCol;
           }
         });
+      }
+
+      // =====================================================================
+      // ASSIGN SPECIAL ENTERTAINMENT MECHANICS (Twin-Rope, Ice, Key&Gate, Bomb, Rainbow, Black Mystery ?)
+      // =====================================================================
+      const exitRankMap = {};
+      exitSequence.forEach((ev, idx) => { exitRankMap[ev.id] = idx; });
+      const allWaveRefs = wave1Vehicles.concat(wave2Vehicles);
+      const specialUsedIds = new Set();
+
+      // 1. 🔗 TOW-ROPE TWIN VEHICLES (Lv 7, 13, 19, 25...):
+      // Pick 2 co-unblocked outer vehicles (neither blocking the other, prefer 16-seat compact vans/cars)
+      // and give both active circle colors so launching both together into 2 slots clears smoothly!
+      if (this.hasTwinRopeBuses(levelNum) && initialFreeVehicles.length >= 2) {
+        const freeCompact = initialFreeVehicles.filter((v) => !v.isFlipper && !containerFrontIds.has(v.id));
+        const twinPool = freeCompact.length >= 2 ? freeCompact : initialFreeVehicles;
+        let bestPair = null;
+        let bestDist = Infinity;
+        for (let i = 0; i < twinPool.length; i++) {
+          for (let j = i + 1; j < twinPool.length; j++) {
+            const a = twinPool[i];
+            const b = twinPool[j];
+            if (a.cap + b.cap > 40) continue; // Ensure reasonable combined seats
+            const d = Math.hypot(a.x - b.x, a.z - b.z);
+            if (d < bestDist) {
+              bestDist = d;
+              bestPair = [a, b];
+            }
+          }
+        }
+        if (bestPair) {
+          const [tA, tB] = bestPair;
+          tA.twinPartnerId = tB.id;
+          tB.twinPartnerId = tA.id;
+          tA.isFlipper = false;
+          tB.isFlipper = false;
+          // Ensure both twins match activeCircleColors so they fill & depart quickly after dual launch!
+          tA.color = activeCircleColors[0];
+          tB.color = activeCircleColors[Math.min(1, activeCircleColors.length - 1)];
+          const wA = allWaveRefs.find((w) => w.id === tA.id);
+          const wB = allWaveRefs.find((w) => w.id === tB.id);
+          if (wA) wA.color = tA.color;
+          if (wB) wB.color = tB.color;
+          specialUsedIds.add(tA.id);
+          specialUsedIds.add(tB.id);
+        }
+      }
+
+      // 2. 🧊 ICE-FROZEN BUSES (Lv 6, 9, 11, 16, 18, 21...):
+      // Pick 1-2 mid/inner vehicles (exitRank >= 4 so outer moves naturally thaw the 3-move ice block!)
+      if (this.hasIceBuses(levelNum) && vehicles.length >= 8) {
+        const iceCandidates = vehicles
+          .filter((v) => !specialUsedIds.has(v.id) && (exitRankMap[v.id] ?? 0) >= 4)
+          .sort((a, b) => (exitRankMap[a.id] ?? 99) - (exitRankMap[b.id] ?? 99));
+        const iceCount = levelNum >= 16 ? Math.min(2, iceCandidates.length) : Math.min(1, iceCandidates.length);
+        for (let ic = 0; ic < iceCount; ic++) {
+          const iv = iceCandidates[ic * Math.max(1, Math.floor(iceCandidates.length / 3))] || iceCandidates[ic];
+          if (iv && !specialUsedIds.has(iv.id)) {
+            iv.iceMovesLeft = 3;
+            iv.iceInitialMoves = 3;
+            iv.isFlipper = false;
+            specialUsedIds.add(iv.id);
+          }
+        }
+      }
+
+      // 3. 🔑 KEY BUS & 🔒 TOLL GATE BUS (Lv 8, 14, 20, 26...):
+      // Key sits on an early-reachable vehicle (rank 1..4); Gate sits on a deeper vehicle (rank >= 6) -> 0 deadlock!
+      if (this.hasKeyGateBuses(levelNum) && vehicles.length >= 9) {
+        const sortedByRank = [...vehicles].sort((a, b) => (exitRankMap[a.id] ?? 99) - (exitRankMap[b.id] ?? 99));
+        const keyCand = sortedByRank.find((v, idx) => idx >= 1 && idx <= 4 && !specialUsedIds.has(v.id) && !v.isFlipper) ||
+          sortedByRank.find((v) => !specialUsedIds.has(v.id));
+        const gateCand = sortedByRank.find((v, idx) => idx >= Math.max(5, Math.floor(sortedByRank.length * 0.48)) && !specialUsedIds.has(v.id));
+        if (keyCand && gateCand && keyCand.id !== gateCand.id) {
+          keyCand.hasKey = true;
+          gateCand.lockedByKey = true;
+          gateCand.isFlipper = false;
+          specialUsedIds.add(keyCand.id);
+          specialUsedIds.add(gateCand.id);
+        }
+      }
+
+      // 4. 💣 BONUS COUNTDOWN BOMB BUS (Lv 9, 15, 21, 27...):
+      // Placed on an early-blocked vehicle (rank 1..3) with 6 moves to rescue for +25 Bonus Coins!
+      if (this.hasBombBus(levelNum) && vehicles.length >= 7) {
+        const sortedByRank = [...vehicles].sort((a, b) => (exitRankMap[a.id] ?? 99) - (exitRankMap[b.id] ?? 99));
+        const bombCand = sortedByRank.find((v, idx) => idx >= 1 && idx <= 4 && !specialUsedIds.has(v.id) && this.findBlockingVehicle(v, initialObstacles)) ||
+          sortedByRank.find((v, idx) => idx >= 1 && idx <= 3 && !specialUsedIds.has(v.id));
+        if (bombCand) {
+          bombCand.bombMovesLeft = 6;
+          specialUsedIds.add(bombCand.id);
+        }
+      }
+
+      // 5. 🌈 RAINBOW WILDCARD BUS (Lv 10, 16, 22, 28...):
+      // Accepts ANY passenger color at the gate while dynamically rebalancing its reserve passenger pool!
+      if (this.hasRainbowBus(levelNum) && vehicles.length >= 8) {
+        const sortedByRank = [...vehicles].sort((a, b) => (exitRankMap[a.id] ?? 99) - (exitRankMap[b.id] ?? 99));
+        const rbCand = sortedByRank.find((v, idx) => idx >= 1 && idx <= 6 && !specialUsedIds.has(v.id)) ||
+          sortedByRank.find((v) => !specialUsedIds.has(v.id));
+        if (rbCand) {
+          rbCand.isRainbow = true;
+          specialUsedIds.add(rbCand.id);
+        }
+      }
+
+      // 6. ❓ BLACK MYSTERY `?` BUSES (Almost Every Level from Lv 3+, skipping 1 breather in 7):
+      // 3 to 5 initially BLOCKED vehicles start Jet Black with a white `?` on roof;
+      // the instant their forward path becomes 100% clear, they shift from Black `?` into their true color!
+      if (this.hasBlackMysteryBuses(levelNum) && vehicles.length >= 6) {
+        const mRand = this.createSeededRandom(levelNum * 7331 + 97);
+        const blockedPool = vehicles.filter(
+          (v) => !specialUsedIds.has(v.id) && !v.isRainbow && !!this.findBlockingVehicle(v, initialObstacles)
+        );
+        // Sort so at least 2 of the Black `?` buses are 1-blocker away (quick satisfying reveals!) and 1-3 are deeper
+        blockedPool.sort((a, b) => (exitRankMap[a.id] ?? 99) - (exitRankMap[b.id] ?? 99));
+        const desiredMystery = Math.min(blockedPool.length, 3 + (levelNum % 3)); // 3, 4, or 5 Black `?` buses!
+        if (desiredMystery > 0) {
+          // Pick evenly across early-blocked & mid-blocked so player sees Black `?` buses across the formation!
+          const step = Math.max(1, Math.floor(blockedPool.length / desiredMystery));
+          let assigned = 0;
+          for (let bi = 0; bi < blockedPool.length && assigned < desiredMystery; bi += step) {
+            const pickIdx = Math.min(blockedPool.length - 1, bi + (Math.floor(mRand() * Math.max(1, step)) % step));
+            const mv = blockedPool[pickIdx] || blockedPool[bi];
+            if (mv && !mv.mysteryHidden) {
+              mv.mysteryHidden = true;
+              mv.isMysteryColor = true;
+              assigned++;
+            }
+          }
+          for (let bi = 0; bi < blockedPool.length && assigned < desiredMystery; bi++) {
+            if (!blockedPool[bi].mysteryHidden) {
+              blockedPool[bi].mysteryHidden = true;
+              blockedPool[bi].isMysteryColor = true;
+              assigned++;
+            }
+          }
+        }
       }
 
       // Convert Wave 1 and Wave 2 into 4-passenger rows.
@@ -10719,16 +10924,48 @@ body, #app-wrapper, #game-container {
           }
 
           const simObstacles = simLot.concat(simConts.filter((sc) => sc.queue.length > 0));
-          const freeNow = simLot.filter((v) => !this.findBlockingVehicle(v, simObstacles));
+          const isSimPlayable = (v) => {
+            if ((v.iceMovesLeft || 0) > 0) return false;
+            if (v.lockedByKey) return false;
+            if (this.findBlockingVehicle(v, simObstacles)) return false;
+            if (v.twinPartnerId) {
+              const p = simLot.find((o) => o.id === v.twinPartnerId);
+              if (p && (this.findBlockingVehicle(p, simObstacles) || simParked.length > MAX_NORMAL_SLOTS - 2)) return false;
+            }
+            return true;
+          };
+          const applySimMoveEffects = (movedVeh) => {
+            if (movedVeh.hasKey) {
+              for (const sv of simLot) sv.lockedByKey = false;
+            }
+            for (const sv of simLot) {
+              if ((sv.iceMovesLeft || 0) > 0) sv.iceMovesLeft = Math.max(0, sv.iceMovesLeft - 1);
+              if (sv.isFlipper) sv.dir = this.flipOppositeDir(sv.dir);
+            }
+            if (movedVeh.twinPartnerId) {
+              const pi = simLot.findIndex((o) => o.id === movedVeh.twinPartnerId);
+              if (pi !== -1) {
+                const partner = simLot.splice(pi, 1)[0];
+                simParked.push(partner);
+              }
+            }
+          };
+
+          let freeNow = simLot.filter(isSimPlayable);
+          if (freeNow.length === 0 && simLot.length > 0 && simParked.length === 0) {
+            // Mirror runtime checkAndAutoUnblockLot safety fallback
+            const nonLocked = simLot.filter((v) => !(v.iceMovesLeft > 0) && !v.lockedByKey);
+            if (nonLocked.length > 0) freeNow = [nonLocked[0]];
+          }
           freeNow.sort((a, b) => (exitRank[a.id] ?? 999) - (exitRank[b.id] ?? 999));
 
           let chosen = null;
           if (simParked.length < MAX_NORMAL_SLOTS && freeNow.length > 0) {
             // 1. Prefer an unblocked vehicle that can 100% finish from rows currently in the ring!
-            chosen = freeNow.find((v) => (ringColCounts[v.color] || 0) >= v.remRows) || null;
+            chosen = freeNow.find((v) => v.isRainbow || (ringColCounts[v.color] || 0) >= v.remRows) || null;
             // 2. Otherwise pick an unblocked vehicle with active matches in the ring if >= 2 slots are open (or 1 slot open & earliest rank)
             if (!chosen && simParked.length <= MAX_NORMAL_SLOTS - 2) {
-              chosen = freeNow.find((v) => (ringColCounts[v.color] || 0) > 0) || null;
+              chosen = freeNow.find((v) => v.isRainbow || (ringColCounts[v.color] || 0) > 0) || null;
             }
             // 3. Otherwise strategically park the earliest-exitRank blocker into buffer (up to 3 buffer slots, keeping 1 slot free!)
             if (!chosen && simParked.length < MAX_NORMAL_SLOTS - 1) {
@@ -10740,6 +10977,7 @@ body, #app-wrapper, #game-container {
             const li = simLot.findIndex((v) => v.id === chosen.id);
             if (li !== -1) simLot.splice(li, 1);
             simParked.push(chosen);
+            applySimMoveEffects(chosen);
             continue;
           }
 
@@ -10786,6 +11024,7 @@ body, #app-wrapper, #game-container {
             const li = simLot.findIndex((v) => v.id === fPick.id);
             if (li !== -1) simLot.splice(li, 1);
             simParked.push(fPick);
+            applySimMoveEffects(fPick);
           } else if (neededSwaps === rescueVeh.remRows) {
             break;
           }
@@ -10816,6 +11055,13 @@ body, #app-wrapper, #game-container {
         }
         toLeft = leftFeederRows.length <= rightFeederRows.length;
         idx = runEnd;
+      }
+
+      // 7. 👑 GOLDEN VIP BONUS PASSENGERS (Lv 5+): Tag 1-2 rows so boarding awards +5 Bonus Coins!
+      if (levelNum >= 5 && levelNum < 5000) {
+        const vipRingIdx = 9 + (levelNum % 14);
+        if (ovalRingSlots[vipRingIdx]) ovalRingSlots[vipRingIdx].vipGold = true;
+        if (leftFeederRows.length > 4) leftFeederRows[3].vipGold = true;
       }
 
       // Generous level timer scaled for 16/24/40 passenger buses (180s to 360s)
@@ -10868,6 +11114,7 @@ body, #app-wrapper, #game-container {
       this.levelNum = 1;
       this.lotVehicles = [];
       this.mysteryContainers = [];
+      this.twinRopeMeshes = [];
       this.movingVehicles = [];
       this.departingVehicles = [];
       this.slots = [];
@@ -12352,18 +12599,28 @@ body, #app-wrapper, #game-container {
         maxCap: v.maxCap || v.cap,
         type: v.type,
         subType: v.subType,
-        color: v.color
+        color: v.color,
+        mysteryHidden: !!v.mysteryHidden,
+        isMysteryColor: !!v.isMysteryColor,
+        isFlipper: !!v.isFlipper,
+        iceMovesLeft: v.iceMovesLeft || 0,
+        twinPartnerId: v.twinPartnerId || null,
+        hasKey: !!v.hasKey,
+        lockedByKey: !!v.lockedByKey,
+        bombMovesLeft: v.bombMovesLeft || 0,
+        isRainbow: !!v.isRainbow,
+        rainbowReservePool: Array.isArray(v.rainbowReservePool) ? v.rainbowReservePool.slice() : null
       }));
 
       const ringSnap = (this.ovalRingSlots || []).map((r) =>
-        r && r.count > 0 ? { color: r.color, count: r.count } : null
+        r && r.count > 0 ? { color: r.color, count: r.count, vipGold: !!r.vipGold } : null
       );
       const leftSnap = (this.leftFeederRows || [])
         .filter((r) => r && r.count > 0)
-        .map((r) => ({ color: r.color, count: r.count }));
+        .map((r) => ({ color: r.color, count: r.count, vipGold: !!r.vipGold }));
       const rightSnap = (this.rightFeederRows || [])
         .filter((r) => r && r.count > 0)
-        .map((r) => ({ color: r.color, count: r.count }));
+        .map((r) => ({ color: r.color, count: r.count, vipGold: !!r.vipGold }));
 
       const containersSnap = (this.mysteryContainers || [])
         .filter((mc) => mc && !mc.depleted && mc.queue && mc.queue.length > 0)
@@ -16339,7 +16596,7 @@ body, #app-wrapper, #game-container {
         });
       });
 
-      // Competitor Dark Charcoal Inset Windows + Cream-White Trim Belt
+      // Competitor Dark Charcoal Inset Windows + Cream-White Trim Belt + Black Mystery Materials
       this._vehGlassMat = new THREE.MeshStandardMaterial({
         color: 0x222838,
         roughness: 0.22,
@@ -16349,6 +16606,26 @@ body, #app-wrapper, #game-container {
         color: 0xf4f7fc,
         roughness: 0.30,
         metalness: 0.04
+      });
+      this._vehBlackMysteryBodyMat = new THREE.MeshStandardMaterial({
+        color: 0x0d121c,
+        roughness: 0.28,
+        metalness: 0.16
+      });
+      this._vehBlackMysteryTrimMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        roughness: 0.34,
+        metalness: 0.14
+      });
+      this._vehBlackMysteryBeltMat = new THREE.MeshStandardMaterial({
+        color: 0x334155,
+        roughness: 0.36,
+        metalness: 0.12
+      });
+      this._vehGoldTrimMat = new THREE.MeshStandardMaterial({
+        color: 0xfacc15,
+        roughness: 0.24,
+        metalness: 0.42
       });
       this._vehTireMat = new THREE.MeshStandardMaterial({
         color: 0x181d26,
@@ -16462,6 +16739,260 @@ body, #app-wrapper, #game-container {
       return this._vehShadowTex;
     }
 
+    getRainbowBodyMat() {
+      if (this._rainbowBodyMat) return this._rainbowBodyMat;
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 256, 256);
+      grad.addColorStop(0.00, '#ef4444');
+      grad.addColorStop(0.20, '#f97316');
+      grad.addColorStop(0.40, '#facc15');
+      grad.addColorStop(0.60, '#22c55e');
+      grad.addColorStop(0.80, '#3b82f6');
+      grad.addColorStop(1.00, '#a855f7');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 256);
+      const tex = new THREE.CanvasTexture(c);
+      this._rainbowBodyMat = new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.30,
+        metalness: 0.08
+      });
+      return this._rainbowBodyMat;
+    }
+
+    drawCircularRetryArrows(ctx, cx, cy, radius, lineW) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      const drawArcArrow = (startAng, endAng) => {
+        // Dark outline pass
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, startAng, endAng, false);
+        ctx.lineWidth = lineW + 5;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.88)';
+        ctx.stroke();
+
+        // Crisp white arc pass
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, startAng, endAng, false);
+        ctx.lineWidth = lineW;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        // Arrowhead tangent at endAng (clockwise)
+        const tipX = cx + Math.cos(endAng) * radius;
+        const tipY = cy + Math.sin(endAng) * radius;
+        const tanAng = endAng + Math.PI / 2;
+        const ahLen = lineW * 1.65;
+        ctx.save();
+        ctx.translate(tipX, tipY);
+        ctx.rotate(tanAng);
+        ctx.beginPath();
+        ctx.moveTo(ahLen * 0.65, 0);
+        ctx.lineTo(-ahLen * 0.75, -ahLen * 0.72);
+        ctx.lineTo(-ahLen * 0.75, ahLen * 0.72);
+        ctx.closePath();
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.88)';
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.restore();
+      };
+
+      // Two symmetrical curved retry arrows forming a circle (exact match to screenshot!)
+      drawArcArrow(-Math.PI * 0.82, -Math.PI * 0.14);
+      drawArcArrow(Math.PI * 0.18, Math.PI * 0.86);
+      ctx.restore();
+    }
+
+    getMysteryQuestionRoofMat() {
+      if (this._mysteryQuestionRoofMat) return this._mysteryQuestionRoofMat;
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 640;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(4, 4);
+      ctx.clearRect(0, 0, 128, 160);
+
+      // Subtle small nose chevron at top so nose end is subtly identifiable while bold "?" dominates roof
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.88)';
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(64, 12);
+      ctx.lineTo(80, 28);
+      ctx.lineTo(48, 28);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+
+      // Bold crisp white "?" on Jet-Black roof (exact screenshot style!)
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+      ctx.shadowBlur = 6;
+      ctx.font = '900 96px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 7;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.strokeText('?', 64, 92);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('?', 64, 92);
+      ctx.restore();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      this._mysteryQuestionRoofMat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2
+      });
+      return this._mysteryQuestionRoofMat;
+    }
+
+    getFlipperRoofMat() {
+      if (this._flipperRoofMat) return this._flipperRoofMat;
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 640;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(4, 4);
+      ctx.clearRect(0, 0, 128, 160);
+
+      // Clear forward nose pointer at top (-Z) so player sees current exit direction at a glance!
+      ctx.beginPath();
+      ctx.moveTo(64, 10);
+      ctx.lineTo(88, 34);
+      ctx.lineTo(40, 34);
+      ctx.closePath();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+
+      // Iconic White Circular Retry Double-Arrow ("🔄") in center of roof!
+      this.drawCircularRetryArrows(ctx, 64, 92, 34, 9.5);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      this._flipperRoofMat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2
+      });
+      return this._flipperRoofMat;
+    }
+
+    getMysteryFlipperRoofMat() {
+      if (this._mysteryFlipperRoofMat) return this._mysteryFlipperRoofMat;
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 640;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(4, 4);
+      ctx.clearRect(0, 0, 128, 160);
+
+      this.drawCircularRetryArrows(ctx, 64, 86, 40, 8.5);
+      ctx.font = '900 54px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
+      ctx.strokeText('?', 64, 88);
+      ctx.fillStyle = '#fde047';
+      ctx.fillText('?', 64, 88);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      this._mysteryFlipperRoofMat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2
+      });
+      return this._mysteryFlipperRoofMat;
+    }
+
+    getRainbowRoofMat() {
+      if (this._rainbowRoofMat) return this._rainbowRoofMat;
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 640;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(4, 4);
+      ctx.clearRect(0, 0, 128, 160);
+
+      // Forward white arrow at top half
+      ctx.beginPath();
+      ctx.moveTo(64, 14);
+      ctx.lineTo(98, 52);
+      ctx.lineTo(78, 52);
+      ctx.lineTo(78, 86);
+      ctx.lineTo(50, 86);
+      ctx.lineTo(50, 52);
+      ctx.lineTo(30, 52);
+      ctx.closePath();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+
+      // Star / wildcard "ANY" pill on lower roof
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+      ctx.beginPath();
+      ctx.roundRect(18, 98, 92, 42, 18);
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#fde047';
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.font = '900 24px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('★ ANY', 64, 120);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.anisotropy = 4;
+      this._rainbowRoofMat = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2
+      });
+      return this._rainbowRoofMat;
+    }
+
+    drawVehicleCounterPill(canvas, label, bgHex, borderHex = '#ffffff') {
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = bgHex;
+      ctx.beginPath();
+      ctx.roundRect(8, 8, canvas.width - 16, canvas.height - 16, 36);
+      ctx.fill();
+      ctx.lineWidth = 8;
+      ctx.strokeStyle = borderHex;
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 54px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, canvas.width / 2, canvas.height / 2 + 2);
+    }
+
     createVehicleMesh(vehicleData) {
       this.initSharedVehicleResources();
       const group = new THREE.Group();
@@ -16469,8 +17000,26 @@ body, #app-wrapper, #game-container {
       const isBus = vehicleData.type === 'bus';
       const isVan = !isBus && (vehicleData.subType === 'van' || ((vehicleData.id || 0) + (this.levelNum || 1)) % 3 === 1);
 
-      const bodyMat = this._vehBodyMats[colorKey];
-      const lightMat = this._vehLightMats[colorKey];
+      let bodyMat = this._vehBodyMats[colorKey];
+      let lightMat = this._vehLightMats[colorKey];
+      let trimMat = this._vehCreamTrimMat;
+      if (vehicleData.mysteryHidden) {
+        bodyMat = this._vehBlackMysteryBodyMat;
+        lightMat = this._vehBlackMysteryTrimMat;
+        trimMat = this._vehBlackMysteryBeltMat;
+      } else if (vehicleData.isRainbow) {
+        bodyMat = this.getRainbowBodyMat();
+        lightMat = this._vehGoldTrimMat;
+      }
+
+      const pickRoofMat = (defaultArrowMat) => {
+        if (vehicleData.mysteryHidden) {
+          return vehicleData.isFlipper ? this.getMysteryFlipperRoofMat() : this.getMysteryQuestionRoofMat();
+        }
+        if (vehicleData.isRainbow) return this.getRainbowRoofMat();
+        if (vehicleData.isFlipper) return this.getFlipperRoofMat();
+        return defaultArrowMat;
+      };
 
       if (!isBus && !isVan) {
         // --- 1. SMOOTH ROUNDED 3D SEDAN ---
@@ -16493,7 +17042,7 @@ body, #app-wrapper, #game-container {
         hoodAccent.position.set(0, 0.46, -0.50);
         group.add(hoodAccent);
 
-        const cabinTrim = new THREE.Mesh(g.cabinTrimGeo, this._vehCreamTrimMat);
+        const cabinTrim = new THREE.Mesh(g.cabinTrimGeo, trimMat);
         cabinTrim.position.set(0, 0.44, 0.06);
         group.add(cabinTrim);
 
@@ -16527,7 +17076,7 @@ body, #app-wrapper, #game-container {
           group.add(wg);
         }
 
-        const arrow = new THREE.Mesh(g.arrowGeo, g.arrowMat);
+        const arrow = new THREE.Mesh(g.arrowGeo, pickRoofMat(g.arrowMat));
         arrow.rotation.x = -Math.PI / 2;
         arrow.position.set(0, 0.745, 0.06);
         group.add(arrow);
@@ -16549,7 +17098,7 @@ body, #app-wrapper, #game-container {
         body.position.y = 0.12;
         group.add(body);
 
-        const creamBelt = new THREE.Mesh(g.creamBeltGeo, this._vehCreamTrimMat);
+        const creamBelt = new THREE.Mesh(g.creamBeltGeo, trimMat);
         creamBelt.position.set(0, 0.44, 0.02);
         group.add(creamBelt);
 
@@ -16583,7 +17132,7 @@ body, #app-wrapper, #game-container {
           group.add(wg);
         }
 
-        const arrow = new THREE.Mesh(g.arrowGeo, g.arrowMat);
+        const arrow = new THREE.Mesh(g.arrowGeo, pickRoofMat(g.arrowMat));
         arrow.rotation.x = -Math.PI / 2;
         arrow.position.set(0, 0.815, 0.02);
         group.add(arrow);
@@ -16605,7 +17154,7 @@ body, #app-wrapper, #game-container {
         body.position.y = 0.13;
         group.add(body);
 
-        const creamBelt = new THREE.Mesh(g.creamBeltGeo, this._vehCreamTrimMat);
+        const creamBelt = new THREE.Mesh(g.creamBeltGeo, trimMat);
         creamBelt.position.set(0, 0.54, 0);
         group.add(creamBelt);
 
@@ -16629,8 +17178,6 @@ body, #app-wrapper, #game-container {
           group.add(rail);
         }
 
-        // Keep center roof 100% open & clean so the directional arrow is never blocked or covered!
-
         for (const sx of [-0.36, 0.36]) {
           const hl = new THREE.Mesh(g.hlPillGeo, this._vehHlMat);
           hl.position.set(sx, 0.31, -1.22);
@@ -16647,10 +17194,163 @@ body, #app-wrapper, #game-container {
           group.add(wg);
         }
 
-        const arrow = new THREE.Mesh(g.arrowGeo, g.arrowMat);
+        const arrow = new THREE.Mesh(g.arrowGeo, pickRoofMat(g.arrowMat));
         arrow.rotation.x = -Math.PI / 2;
         arrow.position.set(0, 0.935, 0);
         group.add(arrow);
+      }
+
+      // --- 4. 3D SPECIAL MECHANIC ATTACHMENTS (Ice, Key, Toll Gate, Bomb, Twin Hitch) ---
+      const roofTopY = isBus ? 0.95 : (isVan ? 0.83 : 0.76);
+
+      // 🧊 3D Ice-Frozen Shell + Counter Pill
+      if ((vehicleData.iceMovesLeft || 0) > 0) {
+        if (!this._iceShellMat) {
+          this._iceShellMat = new THREE.MeshStandardMaterial({
+            color: 0x67e8f9,
+            transparent: true,
+            opacity: 0.48,
+            roughness: 0.12,
+            metalness: 0.22
+          });
+          this._iceFrostRimMat = new THREE.MeshBasicMaterial({
+            color: 0xe0f2fe,
+            transparent: true,
+            opacity: 0.78
+          });
+        }
+        const iceGroup = new THREE.Group();
+        const iw = isBus ? 1.20 : 1.11;
+        const il = isBus ? 2.52 : 1.84;
+        const ih = roofTopY + 0.08;
+        const iceBox = new THREE.Mesh(new THREE.BoxGeometry(iw, ih, il), this._iceShellMat);
+        iceBox.position.set(0, ih * 0.5 + 0.02, 0);
+        iceGroup.add(iceBox);
+
+        const frostRim = new THREE.Mesh(new THREE.BoxGeometry(iw + 0.04, 0.05, il + 0.04), this._iceFrostRimMat);
+        frostRim.position.set(0, ih + 0.025, 0);
+        iceGroup.add(frostRim);
+
+        const iceCanvas = document.createElement('canvas');
+        iceCanvas.width = 256;
+        iceCanvas.height = 112;
+        this.drawVehicleCounterPill(iceCanvas, `❄ ${vehicleData.iceMovesLeft}`, '#0284c7', '#bae6fd');
+        const iceTex = new THREE.CanvasTexture(iceCanvas);
+        const iceBadge = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.86, 0.38),
+          new THREE.MeshBasicMaterial({ map: iceTex, transparent: true, depthWrite: false })
+        );
+        iceBadge.rotation.x = -Math.PI / 2;
+        iceBadge.position.set(0, ih + 0.065, 0.36);
+        iceGroup.add(iceBadge);
+
+        group.add(iceGroup);
+        vehicleData.iceShellGroup = iceGroup;
+        vehicleData.iceBadgeCanvas = iceCanvas;
+        vehicleData.iceBadgeTex = iceTex;
+      }
+
+      // 🔑 3D Floating Golden Key Above Roof
+      if (vehicleData.hasKey) {
+        const keyGroup = new THREE.Group();
+        const bow = new THREE.Mesh(new THREE.TorusGeometry(0.18, 0.055, 10, 20), this._vehGoldTrimMat);
+        bow.position.set(0, 0.26, 0);
+        keyGroup.add(bow);
+        const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.36, 10), this._vehGoldTrimMat);
+        shaft.position.set(0, 0.02, 0);
+        keyGroup.add(shaft);
+        const tooth1 = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.055, 0.045), this._vehGoldTrimMat);
+        tooth1.position.set(0.065, -0.08, 0);
+        const tooth2 = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.055, 0.045), this._vehGoldTrimMat);
+        tooth2.position.set(0.05, -0.15, 0);
+        keyGroup.add(tooth1, tooth2);
+        keyGroup.position.set(0, roofTopY + 0.36, 0.25);
+        keyGroup.rotation.z = 0.32;
+        group.add(keyGroup);
+        vehicleData.keyPropMesh = keyGroup;
+      }
+
+      // 🔒 3D Red/White Striped Toll Barrier Gate Across Vehicle Nose
+      if (vehicleData.lockedByKey) {
+        const gateGroup = new THREE.Group();
+        const frontZ = isBus ? -1.30 : -0.96;
+        const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.5 });
+        const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.3 });
+        const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
+        for (const sx of [-0.52, 0.52]) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.62, 10), postMat);
+          post.position.set(sx, 0.31, frontZ);
+          gateGroup.add(post);
+        }
+        for (let seg = 0; seg < 5; seg++) {
+          const segMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(0.22, 0.11, 0.08),
+            seg % 2 === 0 ? redMat : whiteMat
+          );
+          segMesh.position.set(-0.44 + seg * 0.22, 0.54, frontZ);
+          gateGroup.add(segMesh);
+        }
+        const lockCanvas = document.createElement('canvas');
+        lockCanvas.width = 192;
+        lockCanvas.height = 112;
+        this.drawVehicleCounterPill(lockCanvas, '🔒 KEY', '#b91c1c', '#fde047');
+        const lockTex = new THREE.CanvasTexture(lockCanvas);
+        const lockPlane = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.76, 0.42),
+          new THREE.MeshBasicMaterial({ map: lockTex, transparent: true, depthWrite: false })
+        );
+        lockPlane.rotation.x = -Math.PI / 2;
+        lockPlane.position.set(0, roofTopY + 0.06, -0.35);
+        gateGroup.add(lockPlane);
+        group.add(gateGroup);
+        vehicleData.gatePropMesh = gateGroup;
+      }
+
+      // 💣 3D Glossy Cartoon Bomb + Sparkling Fuse + Move Counter
+      if ((vehicleData.bombMovesLeft || 0) > 0) {
+        const bombGroup = new THREE.Group();
+        const bombBall = new THREE.Mesh(
+          new THREE.SphereGeometry(0.22, 14, 12),
+          new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.22, metalness: 0.45 })
+        );
+        bombBall.position.set(0, 0.20, 0);
+        bombGroup.add(bombBall);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.08, 10), this._vehGoldTrimMat);
+        cap.position.set(0, 0.41, 0);
+        bombGroup.add(cap);
+        const spark = new THREE.Mesh(
+          new THREE.SphereGeometry(0.075, 8, 8),
+          new THREE.MeshBasicMaterial({ color: 0xf97316 })
+        );
+        spark.position.set(0.05, 0.49, 0);
+        bombGroup.add(spark);
+
+        const bombCanvas = document.createElement('canvas');
+        bombCanvas.width = 256;
+        bombCanvas.height = 112;
+        this.drawVehicleCounterPill(bombCanvas, `💣 ${vehicleData.bombMovesLeft}`, '#dc2626', '#fde047');
+        const bombTex = new THREE.CanvasTexture(bombCanvas);
+        const bombBadge = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.84, 0.38),
+          new THREE.MeshBasicMaterial({ map: bombTex, transparent: true, depthWrite: false })
+        );
+        bombBadge.rotation.x = -Math.PI / 2;
+        bombBadge.position.set(0, 0.56, 0.12);
+        bombGroup.add(bombBadge);
+
+        bombGroup.position.set(0, roofTopY + 0.02, 0.34);
+        group.add(bombGroup);
+        vehicleData.bombGroup = bombGroup;
+        vehicleData.bombBadgeCanvas = bombCanvas;
+        vehicleData.bombBadgeTex = bombTex;
+      }
+
+      // 🔗 3D Golden Hitch Ring on Twin-Linked Vehicles
+      if (vehicleData.twinPartnerId) {
+        const hitch = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.045, 8, 16), this._vehGoldTrimMat);
+        hitch.rotation.x = Math.PI / 2;
+        hitch.position.set(0, roofTopY + 0.05, 0.38);
+        group.add(hitch);
       }
 
       const vScale = vehicleData.scale || 1.0;
@@ -16934,6 +17634,7 @@ body, #app-wrapper, #game-container {
           if (mc.vanishTimer >= 0.34) {
             if (mc.mesh) this.vehiclesGroup.remove(mc.mesh);
             this.mysteryContainers.splice(i, 1);
+            this.checkAndRevealMysteryVehicles();
             this.checkAndAutoUnblockLot();
           }
           continue;
@@ -17234,6 +17935,19 @@ body, #app-wrapper, #game-container {
     setStickmanColor(sm, colorKey) {
       if (sm.userData.colorKey === colorKey) return;
       if (!this._stickColorMats) this.initSharedStickmanResources();
+      if (colorKey === '__vip_gold') {
+        if (!this._stickVipGoldMat) {
+          this._stickVipGoldMat = new THREE.MeshStandardMaterial({
+            color: 0xfacc15,
+            roughness: 0.22,
+            metalness: 0.45,
+            vertexColors: true
+          });
+        }
+        sm.material = this._stickVipGoldMat;
+        sm.userData.colorKey = colorKey;
+        return;
+      }
       sm.material = this._stickColorMats[colorKey] || this._stickColorMats.blue;
       sm.userData.colorKey = colorKey;
     }
@@ -17622,7 +18336,7 @@ body, #app-wrapper, #game-container {
             continue;
           }
           sm.visible = true;
-          this.setStickmanColor(sm, rowData.color);
+          this.setStickmanColor(sm, (rowData.vipGold && m === 0) ? '__vip_gold' : rowData.color);
 
           // 0.375 radial spacing keeps all 4 larger passengers centered inside the wider asphalt road
           const radialOffset = (m - 1.5) * 0.375;
@@ -17689,7 +18403,7 @@ body, #app-wrapper, #game-container {
             continue;
           }
           sm.visible = true;
-          this.setStickmanColor(sm, rowData.color);
+          this.setStickmanColor(sm, (rowData.vipGold && m === 0) ? '__vip_gold' : rowData.color);
 
           const lateralOffset = (m - 1.5) * 0.375;
           const targetX = pt.x + pt.nx * lateralOffset;
@@ -17735,6 +18449,7 @@ body, #app-wrapper, #game-container {
 
       this.lotVehicles = [];
       this.mysteryContainers = [];
+      this.twinRopeMeshes = [];
       this.movingVehicles = [];
       this.departingVehicles = [];
       this.jumpingPassengers = [];
@@ -17833,6 +18548,7 @@ body, #app-wrapper, #game-container {
         const vObj = {
           ...v,
           maxCap: v.cap,
+          rainbowReservePool: v.isRainbow ? new Array(v.cap).fill(v.color) : null,
           mesh: null
         };
         vObj.mesh = this.createVehicleMesh(vObj);
@@ -17863,8 +18579,9 @@ body, #app-wrapper, #game-container {
       this.leftFeederRows = levelData.leftFeederRows;
       this.rightFeederRows = levelData.rightFeederRows;
       this.levelIntroRushProgress = 0;
+      this.syncTwinRopes3D();
 
-      // Exact Competitor Challenge Tagline (Video 00:57 & 00:32!) + Mystery Container Feature Intro
+      // Exact Competitor Challenge Tagline + Dynamic Feature Intro Banner
       const pctVal = this.levelNum === 6 ? '74.5' : `${64 + ((this.levelNum * 7) % 27)}.${(this.levelNum * 3) % 10}`;
       const tagEl = document.getElementById('challenge-tagline');
       const tagTxt = document.getElementById('challenge-tag-text');
@@ -17874,10 +18591,32 @@ body, #app-wrapper, #game-container {
         this._l1GuidePending = true;
       }
       if (tagEl && tagTxt) {
+        const hasRainbow = this.lotVehicles.some((v) => v.isRainbow);
+        const hasBomb = this.lotVehicles.some((v) => (v.bombMovesLeft || 0) > 0);
+        const hasKeyGate = this.lotVehicles.some((v) => v.hasKey || v.lockedByKey);
+        const hasTwins = this.lotVehicles.some((v) => !!v.twinPartnerId);
+        const hasIce = this.lotVehicles.some((v) => (v.iceMovesLeft || 0) > 0);
+        const hasFlippers = this.lotVehicles.some((v) => v.isFlipper);
+        const hasBlackMystery = this.lotVehicles.some((v) => v.mysteryHidden);
+
         if (shouldRunGuide) {
           tagTxt.innerHTML = `<span class="challenge-tag-pct">Level 1 Guide</span><br/>Follow the taps to learn!`;
+        } else if (hasRainbow) {
+          tagTxt.innerHTML = `<span class="challenge-tag-pct">🌈 Rainbow Bus!</span><br/>Boards ANY passenger color at the gate!`;
+        } else if (hasBomb) {
+          tagTxt.innerHTML = `<span class="challenge-tag-pct">💣 Bonus Bomb Bus!</span><br/>Send it within 6 moves for +25 Coins!`;
+        } else if (hasKeyGate) {
+          tagTxt.innerHTML = `<span class="challenge-tag-pct">🔑 Key &amp; Toll Gate!</span><br/>Send the Key Bus to unlock the Barrier!`;
+        } else if (hasTwins) {
+          tagTxt.innerHTML = `<span class="challenge-tag-pct">🔗 Twin-Rope Buses!</span><br/>Keep 2 slots open — both launch together!`;
+        } else if (hasIce) {
+          tagTxt.innerHTML = `<span class="challenge-tag-pct">❄️ Ice-Frozen Bus!</span><br/>Send 3 other buses to shatter the ice!`;
         } else if (this.mysteryContainers.length > 0) {
           tagTxt.innerHTML = `<span class="challenge-tag-pct">📦 Mystery Container!</span><br/>Clear front bus to reveal 2 hidden buses!`;
+        } else if (hasFlippers) {
+          tagTxt.innerHTML = `<span class="challenge-tag-pct">🔄 Flip-Circle Buses!</span><br/>Every move spins 🔄 buses 180°!`;
+        } else if (hasBlackMystery) {
+          tagTxt.innerHTML = `<span class="challenge-tag-pct">❓ Mystery Black Buses!</span><br/>Clear their path to reveal true colors!`;
         } else {
           tagTxt.innerHTML = `<span class="challenge-tag-pct">${pctVal}%</span> of players found this level<br/>tricky too.`;
         }
@@ -18074,6 +18813,8 @@ body, #app-wrapper, #game-container {
       this.rightFeederRows = mid.rightFeederRows || [];
 
       if (sound.musicEnabled) sound.startMusic();
+      this.syncTwinRopes3D();
+      this.checkAndRevealMysteryVehicles();
       this.checkAndAutoUnblockLot();
       this.updateHUD();
       this.updateSlotOverlays();
@@ -18084,41 +18825,159 @@ body, #app-wrapper, #game-container {
       this.saveSessionSnapshot();
     }
 
+    // -----------------------------------------------------------------------
+    // SPECIAL MECHANICS ENGINE: BLACK `?` REVEAL, 3D TWIN ROPES & RAINBOW POOL
+    // -----------------------------------------------------------------------
+    checkAndRevealMysteryVehicles() {
+      if (!Array.isArray(this.lotVehicles) || this.lotVehicles.length === 0) return;
+      const allObs = this.lotVehicles.concat(this.getActiveContainerObstacles());
+      for (let i = 0; i < this.lotVehicles.length; i++) {
+        const v = this.lotVehicles[i];
+        if (!v || !v.mysteryHidden) continue;
+        // User rule: "jesi uskey agey ka rasta clear hoga ek dum clear tu woh black sy color mn shift hojayegi"
+        if (!LevelGenerator.findBlockingVehicle(v, allObs)) {
+          v.mysteryHidden = false;
+          const prevRotY = v.mesh ? v.mesh.rotation.y : LevelGenerator.getVehicleRotY(v);
+          if (v.mesh) this.vehiclesGroup.remove(v.mesh);
+          v.mesh = this.createVehicleMesh(v);
+          v.mesh.rotation.y = prevRotY;
+          v.revealAnim = 1.0;
+          this.vehiclesGroup.add(v.mesh);
+          this.spawnShockwave(v.x, v.z);
+          const cInfo = COLORS[v.color] || COLORS.blue;
+          this.spawnFloatingText(v.x, v.z, `✨ ${cInfo.name} Bus!`, cInfo.css || '#fde047');
+        }
+      }
+    }
+
+    syncTwinRopes3D() {
+      if (Array.isArray(this.twinRopeMeshes)) {
+        for (let i = 0; i < this.twinRopeMeshes.length; i++) {
+          if (this.twinRopeMeshes[i]) this.fxGroup.remove(this.twinRopeMeshes[i]);
+        }
+      }
+      this.twinRopeMeshes = [];
+      if (!Array.isArray(this.lotVehicles) || this.lotVehicles.length < 2) return;
+
+      const visited = new Set();
+      for (let i = 0; i < this.lotVehicles.length; i++) {
+        const a = this.lotVehicles[i];
+        if (!a || !a.twinPartnerId || visited.has(a.id)) continue;
+        const b = this.lotVehicles.find((o) => o.id === a.twinPartnerId);
+        if (!b) continue;
+        visited.add(a.id);
+        visited.add(b.id);
+
+        const dx = b.x - a.x;
+        const dz = b.z - a.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist < 0.1) continue;
+
+        const ropeGroup = new THREE.Group();
+        const cable = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.055, 0.055, dist, 10),
+          this._vehGoldTrimMat || new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+        );
+        cable.rotation.z = Math.PI / 2;
+        ropeGroup.add(cable);
+
+        // Midpoint 🔗 twin badge
+        const linkRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.18, 0.05, 8, 16),
+          this._vehGoldTrimMat || new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+        );
+        linkRing.rotation.x = Math.PI / 2;
+        ropeGroup.add(linkRing);
+
+        ropeGroup.position.set((a.x + b.x) * 0.5, 0.72, (a.z + b.z) * 0.5);
+        ropeGroup.rotation.y = -Math.atan2(dz, dx);
+        this.fxGroup.add(ropeGroup);
+        this.twinRopeMeshes.push(ropeGroup);
+      }
+    }
+
+    rebalanceRainbowReserveOnBoard(rainbowBus, boardedColor, takeCount) {
+      if (!rainbowBus || !Array.isArray(rainbowBus.rainbowReservePool)) return;
+      for (let t = 0; t < takeCount; t++) {
+        let idx = rainbowBus.rainbowReservePool.indexOf(boardedColor);
+        if (idx !== -1) {
+          rainbowBus.rainbowReservePool.splice(idx, 1);
+          continue;
+        }
+        const reserveCol = rainbowBus.rainbowReservePool.shift();
+        if (!reserveCol || reserveCol === boardedColor) continue;
+
+        // Convert 1 waiting passenger of `reserveCol` -> `boardedColor` so every normal bus keeps 100% of its seats!
+        const trySwapOneInQueue = (arr, fromEnd = true) => {
+          const start = fromEnd ? arr.length - 1 : 0;
+          const end = fromEnd ? -1 : arr.length;
+          const step = fromEnd ? -1 : 1;
+          for (let i = start; i !== end; i += step) {
+            const row = arr[i];
+            if (!row || row.count <= 0 || row.color !== reserveCol) continue;
+            if (row.count === 1) {
+              row.color = boardedColor;
+            } else {
+              row.count -= 1;
+              // Merge into an existing partial row of boardedColor or push a 1-passenger row
+              const existingPartial = arr.find((r) => r && r.color === boardedColor && r.count > 0 && r.count < ROW_PASSENGERS);
+              if (existingPartial) {
+                existingPartial.count += 1;
+              } else if (arr === this.ovalRingSlots) {
+                const emptySlot = arr.findIndex((r) => !r || r.count <= 0);
+                if (emptySlot !== -1) {
+                  arr[emptySlot] = { color: boardedColor, count: 1, traveledRad: Math.PI * 1.5 };
+                } else {
+                  this.leftFeederRows.push({ color: boardedColor, count: 1 });
+                }
+              } else {
+                arr.push({ color: boardedColor, count: 1 });
+              }
+            }
+            return true;
+          }
+          return false;
+        };
+
+        if (!trySwapOneInQueue(this.leftFeederRows, true)) {
+          if (!trySwapOneInQueue(this.rightFeederRows, true)) {
+            trySwapOneInQueue(this.ovalRingSlots, false);
+          }
+        }
+      }
+    }
+
     /**
-     * Real-time safety guard: ensures that at least one vehicle in the parking lot
+     * Real-time safety guard: ensures that at least one playable vehicle in the parking lot
      * is ALWAYS unblocked and that the remaining set has 0 cyclic deadlocks!
      */
     checkAndAutoUnblockLot() {
       if (this.lotVehicles.length === 0) return;
       const containerObs = this.getActiveContainerObstacles();
       const allObstacles = this.lotVehicles.concat(containerObs);
-      const anyFree = this.lotVehicles.some(
+      const playableVehicles = this.lotVehicles.filter((v) => !(v.iceMovesLeft > 0) && !v.lockedByKey);
+      const checkSet = playableVehicles.length > 0 ? playableVehicles : this.lotVehicles;
+      const anyFree = checkSet.some(
         (v) => !LevelGenerator.findBlockingVehicle(v, allObstacles)
       );
       if (!anyFree) {
-        if (containerObs.length === 0) {
-          LevelGenerator.enforceCleanVehicleSpacing(this.lotVehicles, 0.34);
-          LevelGenerator.ensureNoCyclicDeadlock(this.lotVehicles);
-        } else {
-          // Flip 1 outer vehicle away from center without moving vehicles off container spawn spots!
-          const outer = [...this.lotVehicles].sort(
-            (a, b) => Math.hypot(b.x, b.z - 5.5) - Math.hypot(a.x, a.z - 5.5)
-          );
-          for (const cand of outer) {
-            const oldDir = cand.dir;
-            for (const tryDir of ['UP', 'LEFT', 'RIGHT', 'DOWN']) {
-              cand.dir = tryDir;
-              if (!LevelGenerator.findBlockingVehicle(cand, this.lotVehicles.concat(containerObs))) break;
-            }
+        const outer = [...checkSet].sort(
+          (a, b) => Math.hypot(b.x, b.z - 5.5) - Math.hypot(a.x, a.z - 5.5)
+        );
+        for (const cand of outer) {
+          const oldDir = cand.dir;
+          for (const tryDir of ['UP', 'LEFT', 'RIGHT', 'DOWN']) {
+            cand.dir = tryDir;
             if (!LevelGenerator.findBlockingVehicle(cand, this.lotVehicles.concat(containerObs))) break;
-            cand.dir = oldDir;
           }
+          if (!LevelGenerator.findBlockingVehicle(cand, this.lotVehicles.concat(containerObs))) {
+            if (cand.mesh) this.vehiclesGroup.remove(cand.mesh);
+            cand.mesh = this.createVehicleMesh(cand);
+            this.vehiclesGroup.add(cand.mesh);
+            break;
+          }
+          cand.dir = oldDir;
         }
-        this.lotVehicles.forEach((v) => {
-          if (v.mesh) this.vehiclesGroup.remove(v.mesh);
-          v.mesh = this.createVehicleMesh(v);
-          this.vehiclesGroup.add(v.mesh);
-        });
       }
     }
 
@@ -18516,10 +19375,37 @@ body, #app-wrapper, #game-container {
     }
 
     handleVehicleTap(vehicle) {
-      if (vehicle.isBumping || (vehicle.rolloutAnim && vehicle.rolloutAnim > 0.15)) return;
+      if (
+        vehicle.isBumping ||
+        (vehicle.rolloutAnim && vehicle.rolloutAnim > 0.15) ||
+        (vehicle.flipAnim && vehicle.flipAnim > 0.25)
+      ) {
+        return;
+      }
 
       const hint = document.getElementById('tutorial-hint');
       if (hint) hint.style.display = 'none';
+
+      // 0A. Check Ice-Frozen Lock ("❄️ Frozen!")
+      if ((vehicle.iceMovesLeft || 0) > 0 && this.activeBoosterMode !== 'vip') {
+        try { sound.playCarBlocked(); } catch (e) {}
+        this.spawnShockwave(vehicle.x, vehicle.z);
+        this.spawnFloatingText(
+          vehicle.x,
+          vehicle.z,
+          `❄️ Frozen! Send ${vehicle.iceMovesLeft} more bus${vehicle.iceMovesLeft > 1 ? 'es' : ''}!`,
+          '#7dd3fc'
+        );
+        return;
+      }
+
+      // 0B. Check Key & Toll Gate Lock ("🔒 Send Key Bus first!")
+      if (vehicle.lockedByKey && this.activeBoosterMode !== 'vip') {
+        try { sound.playCarBlocked(); } catch (e) {}
+        this.spawnShockwave(vehicle.x, vehicle.z);
+        this.spawnFloatingText(vehicle.x, vehicle.z, '🔒 Send the 🔑 Key Bus first!', '#fde047');
+        return;
+      }
 
       // VIP Airlift Booster Mode (Exact Video 01:12 -> 01:16!)
       if (this.activeBoosterMode === 'vip') {
@@ -18532,6 +19418,11 @@ body, #app-wrapper, #game-container {
         const vipOverlay = document.getElementById('vip-selection-overlay');
         if (vipOverlay) vipOverlay.style.display = 'none';
         this.profile.boosters.vip = Math.max(0, this.profile.boosters.vip - 1);
+        if (vehicle.twinPartnerId) {
+          const partner = this.lotVehicles.find((o) => o.id === vehicle.twinPartnerId);
+          if (partner) partner.twinPartnerId = null;
+          vehicle.twinPartnerId = null;
+        }
         sound.playBooster();
         this.sendVehicleToSlot(vehicle, vipSlot, true);
         this.updateHUD();
@@ -18567,6 +19458,32 @@ body, #app-wrapper, #game-container {
         }
       }
 
+      // 1B. 🔗 Tow-Rope Twin Check: If linked to a twin partner still in the lot, BOTH must be clear & 2 slots open!
+      const twinPartner = vehicle.twinPartnerId
+        ? this.lotVehicles.find((o) => o.id === vehicle.twinPartnerId)
+        : null;
+      if (twinPartner) {
+        const partnerBlocker = LevelGenerator.findBlockingVehicle(twinPartner, activeObstacles.filter((o) => o.id !== vehicle.id));
+        if (partnerBlocker) {
+          this.triggerBlockedBumpAnimation(twinPartner, partnerBlocker);
+          this.spawnFloatingText(twinPartner.x, twinPartner.z, '🔗 Clear Twin Partner too!', '#fde047');
+          return;
+        }
+        const openSlots = this.slots.filter((s) => s.index >= 1 && s.unlocked && !s.vehicle && !s.reserved);
+        if (openSlots.length < 2) {
+          sound.playCarBlocked();
+          this.spawnFloatingText(vehicle.x, vehicle.z, '🔗 Need 2 Open Slots for Twin Buses!', '#fde047');
+          return;
+        }
+        vehicle.twinPartnerId = null;
+        twinPartner.twinPartnerId = null;
+        sound.playCarStart();
+        this.spawnFloatingText((vehicle.x + twinPartner.x) * 0.5, (vehicle.z + twinPartner.z) * 0.5, '🔗 Twin Launch!', '#fde047');
+        this.sendVehicleToSlot(vehicle, openSlots[0], false, false);
+        this.sendVehicleToSlot(twinPartner, openSlots[1], false, true);
+        return;
+      }
+
       // 2. Find first available unlocked slot (Slots 1..7)
       const targetSlot = this.slots.find(
         (s) => s.index >= 1 && s.unlocked && !s.vehicle && !s.reserved
@@ -18579,7 +19496,7 @@ body, #app-wrapper, #game-container {
       }
 
       sound.playCarStart();
-      this.sendVehicleToSlot(vehicle, targetSlot, false);
+      this.sendVehicleToSlot(vehicle, targetSlot, false, false);
     }
 
     showNoSpotsBanner() {
@@ -18726,10 +19643,53 @@ body, #app-wrapper, #game-container {
       }
     }
 
-    sendVehicleToSlot(vehicle, targetSlot, isAirlift = false) {
+    sendVehicleToSlot(vehicle, targetSlot, isAirlift = false, skipTurnEffects = false) {
       const idx = this.lotVehicles.findIndex((v) => v.id === vehicle.id);
       if (idx !== -1) {
         this.lotVehicles.splice(idx, 1);
+      }
+
+      // Clean up lot-only 3D attachments before vehicle drives to boarding slot (reveal true color if VIP-airlifted!)
+      if (vehicle.mysteryHidden || vehicle.hasKey || vehicle.lockedByKey || (vehicle.iceMovesLeft || 0) > 0) {
+        vehicle.mysteryHidden = false;
+        vehicle.lockedByKey = false;
+        vehicle.iceMovesLeft = 0;
+        const hadKey = !!vehicle.hasKey;
+        vehicle.hasKey = false;
+        if (vehicle.mesh) this.vehiclesGroup.remove(vehicle.mesh);
+        vehicle.mesh = this.createVehicleMesh(vehicle);
+        this.vehiclesGroup.add(vehicle.mesh);
+        if (hadKey) {
+          // Unlock all 🔒 Toll Barrier vehicles in the lot!
+          for (let ki = 0; ki < this.lotVehicles.length; ki++) {
+            const gv = this.lotVehicles[ki];
+            if (gv && gv.lockedByKey) {
+              gv.lockedByKey = false;
+              if (gv.gatePropMesh && gv.mesh) gv.mesh.remove(gv.gatePropMesh);
+              gv.gatePropMesh = null;
+              this.spawnShockwave(gv.x, gv.z);
+              this.spawnConfettiBurst(gv.x, gv.z);
+              this.spawnFloatingText(gv.x, gv.z, '🔑 Gate Unlocked!', '#4ade80');
+            }
+          }
+        }
+      }
+
+      // 💣 Bonus Bomb Defusal Reward (+25 Coins!)
+      if ((vehicle.bombMovesLeft || 0) > 0) {
+        vehicle.bombMovesLeft = 0;
+        if (vehicle.bombGroup && vehicle.mesh) {
+          vehicle.mesh.remove(vehicle.bombGroup);
+          vehicle.bombGroup = null;
+        }
+        this.profile.coins = (this.profile.coins || 0) + 25;
+        this.spawnConfettiBurst(vehicle.x, vehicle.z);
+        this.spawnFloatingText(vehicle.x, vehicle.z, '💣 Defused! +25 Coins!', '#fde047');
+        this.updateHUD();
+      }
+
+      if (vehicle.isRainbow && !Array.isArray(vehicle.rainbowReservePool)) {
+        vehicle.rainbowReservePool = new Array(vehicle.cap).fill(vehicle.color);
       }
 
       targetSlot.reserved = true;
@@ -18822,11 +19782,66 @@ body, #app-wrapper, #game-container {
         origType: vehicle.type,
         origSubType: vehicle.subType,
         origColor: vehicle.color,
+        isFlipper: !!vehicle.isFlipper,
+        isRainbow: !!vehicle.isRainbow,
+        didFlipLot: !skipTurnEffects,
         slotIndex: targetSlot.index
       });
 
+      // Turn-based lot reactions whenever a player sends a vehicle:
+      // 1) ❄️ Ice-Frozen buses thaw 1 step ("3 -> 2 -> 1 -> Shatter!")
+      // 2) 💣 Remaining Bomb buses tick 1 step
+      // 3) 🔄 All Flip-Direction Circle buses spin 180° in place!
+      if (!skipTurnEffects) {
+        for (let li = 0; li < this.lotVehicles.length; li++) {
+          const lv = this.lotVehicles[li];
+          if (!lv) continue;
+
+          if ((lv.iceMovesLeft || 0) > 0) {
+            lv.iceMovesLeft = Math.max(0, lv.iceMovesLeft - 1);
+            if (lv.iceMovesLeft === 0) {
+              if (lv.iceShellGroup && lv.mesh) lv.mesh.remove(lv.iceShellGroup);
+              lv.iceShellGroup = null;
+              this.spawnConfettiBurst(lv.x, lv.z);
+              this.spawnFloatingText(lv.x, lv.z, '❄️ Ice Shattered!', '#7dd3fc');
+            } else if (lv.iceBadgeCanvas && lv.iceBadgeTex) {
+              this.drawVehicleCounterPill(lv.iceBadgeCanvas, `❄ ${lv.iceMovesLeft}`, '#0284c7', '#bae6fd');
+              lv.iceBadgeTex.needsUpdate = true;
+            }
+          }
+
+          if ((lv.bombMovesLeft || 0) > 0) {
+            lv.bombMovesLeft = Math.max(0, lv.bombMovesLeft - 1);
+            if (lv.bombMovesLeft === 0) {
+              if (lv.bombGroup && lv.mesh) lv.mesh.remove(lv.bombGroup);
+              lv.bombGroup = null;
+              this.spawnExhaustSmoke(lv.x, lv.z);
+              this.spawnFloatingText(lv.x, lv.z, '💨 Bomb Bonus Missed!', '#cbd5e1');
+            } else if (lv.bombBadgeCanvas && lv.bombBadgeTex) {
+              this.drawVehicleCounterPill(lv.bombBadgeCanvas, `💣 ${lv.bombMovesLeft}`, '#dc2626', '#fde047');
+              lv.bombBadgeTex.needsUpdate = true;
+            }
+          }
+
+          if (lv.isFlipper) {
+            const prevRot = lv.mesh ? lv.mesh.rotation.y : LevelGenerator.getVehicleRotY(lv);
+            lv.dir = LevelGenerator.flipOppositeDir(lv.dir);
+            const nextRot = LevelGenerator.getVehicleRotY(lv);
+            lv.flipFromRotY = prevRot;
+            // Ensure smooth shortest +PI spin
+            lv.flipToRotY = prevRot + Math.PI;
+            lv.finalRotY = nextRot;
+            lv.flipAnim = 1.0;
+          }
+        }
+      }
+
+      this.syncTwinRopes3D();
+      // Immediately reveal any Black `?` Mystery Bus whose forward path just became 100% clear!
+      this.checkAndRevealMysteryVehicles();
       // Immediately verify remaining lot vehicles have at least one unobstructed move (0 deadlocks!)
       this.checkAndAutoUnblockLot();
+      this.checkAndRevealMysteryVehicles();
 
       this.saveGameProgress(false);
     }
@@ -18956,11 +19971,27 @@ body, #app-wrapper, #game-container {
         type: rec.origType,
         subType: rec.origSubType,
         color: rec.origColor,
+        isFlipper: !!rec.isFlipper,
+        isRainbow: !!rec.isRainbow,
+        rainbowReservePool: rec.isRainbow ? new Array(rec.origCap).fill(rec.origColor) : null,
         cap: rec.origCap,
         maxCap: rec.origCap,
         inFlightCount: 0,
         isBumping: false
       };
+      if (rec.didFlipLot) {
+        for (let li = 0; li < this.lotVehicles.length; li++) {
+          const lv = this.lotVehicles[li];
+          if (lv && lv.isFlipper) {
+            const prevRot = lv.mesh ? lv.mesh.rotation.y : LevelGenerator.getVehicleRotY(lv);
+            lv.dir = LevelGenerator.flipOppositeDir(lv.dir);
+            lv.flipFromRotY = prevRot;
+            lv.flipToRotY = prevRot - Math.PI;
+            lv.finalRotY = LevelGenerator.getVehicleRotY(lv);
+            lv.flipAnim = 1.0;
+          }
+        }
+      }
       restoredVeh.mesh = this.createVehicleMesh(restoredVeh);
       restoredVeh.baseRotY = restoredVeh.mesh.rotation.y;
       restoredVeh.shuffleAnim = 0.75;
@@ -18987,7 +20018,10 @@ body, #app-wrapper, #game-container {
       const containerObs = this.getActiveContainerObstacles();
       const allLotObs = this.lotVehicles.concat(containerObs);
       const unblocked = this.lotVehicles.filter(
-        (v) => !LevelGenerator.findBlockingVehicle(v, allLotObs)
+        (v) =>
+          !(v.iceMovesLeft > 0) &&
+          !v.lockedByKey &&
+          !LevelGenerator.findBlockingVehicle(v, allLotObs)
       );
       const candidates = unblocked.length > 0 ? unblocked : this.lotVehicles;
 
@@ -19344,7 +20378,7 @@ body, #app-wrapper, #game-container {
         const matchingSlot = this.slots.find(
           (s) =>
             s.vehicle &&
-            s.vehicle.color === rowData.color &&
+            (s.vehicle.isRainbow || s.vehicle.color === rowData.color) &&
             s.vehicle.cap - (s.vehicle.inFlightCount || 0) > 0
         );
 
@@ -19352,6 +20386,16 @@ body, #app-wrapper, #game-container {
           const remNeed = Math.max(0, matchingSlot.vehicle.cap - (matchingSlot.vehicle.inFlightCount || 0));
           const take = Math.min(rowData.count, remNeed);
           if (take <= 0) continue;
+
+          if (matchingSlot.vehicle.isRainbow) {
+            this.rebalanceRainbowReserveOnBoard(matchingSlot.vehicle, rowData.color, take);
+          }
+          if (rowData.vipGold) {
+            rowData.vipGold = false;
+            this.profile.coins = (this.profile.coins || 0) + 5;
+            this.spawnFloatingText(matchingSlot.x, matchingSlot.z, '👑 VIP +5 Coins!', '#fde047');
+            this.updateHUD();
+          }
 
           this.boardingCooldown = this._isHoldingFastSpin ? 0.025 : 0.065;
 
@@ -19421,7 +20465,10 @@ body, #app-wrapper, #game-container {
       }
 
       const anyMatchingInRing = this.slots.some(
-        (s) => s.vehicle && s.vehicle.cap > 0 && colorsInOvalRing.has(s.vehicle.color)
+        (s) =>
+          s.vehicle &&
+          s.vehicle.cap > 0 &&
+          ((s.vehicle.isRainbow && colorsInOvalRing.size > 0) || colorsInOvalRing.has(s.vehicle.color))
       );
 
       if (anyMatchingInRing) {
@@ -20438,8 +21485,10 @@ body, #app-wrapper, #game-container {
         }
       }
 
-      LevelGenerator.enforceCleanVehicleSpacing(this.lotVehicles, 0.34);
-      LevelGenerator.ensureNoCyclicDeadlock(this.lotVehicles);
+      if (containerObs.length === 0) {
+        LevelGenerator.enforceCleanVehicleSpacing(this.lotVehicles, 0.34);
+        LevelGenerator.ensureNoCyclicDeadlock(this.lotVehicles);
+      }
 
       this.lotVehicles.forEach((v, idx) => {
         if (v.mesh) this.vehiclesGroup.remove(v.mesh);
@@ -20457,6 +21506,8 @@ body, #app-wrapper, #game-container {
         v.shuffleAnim = 1.0;
         this.vehiclesGroup.add(v.mesh);
       });
+      this.syncTwinRopes3D();
+      this.checkAndRevealMysteryVehicles();
 
       this.spawnFloatingText(0, 4.5, '🔀 Vehicles Shuffled!', '#4ade80');
       this.updateHUD();
@@ -20820,6 +21871,35 @@ body, #app-wrapper, #game-container {
       // 1A. Animate 3D vehicle physical position-flight (Shuffle Booster) & Mystery Container forward rollout!
       for (let i = 0; i < this.lotVehicles.length; i++) {
         const lv = this.lotVehicles[i];
+        if (lv.keyPropMesh) {
+          lv.keyPropMesh.rotation.y += dt * 2.8;
+        }
+        if (lv.revealAnim && lv.revealAnim > 0 && lv.mesh) {
+          lv.revealAnim = Math.max(0, lv.revealAnim - dt * 3.2);
+          const rp = 1 - lv.revealAnim;
+          const baseScale = lv.scale || 1.0;
+          const pop = 1.0 + Math.sin(rp * Math.PI) * 0.24;
+          lv.mesh.scale.set(baseScale * pop, baseScale * pop, baseScale * pop);
+          lv.mesh.position.y = Math.sin(rp * Math.PI) * 0.26;
+          if (lv.revealAnim === 0) {
+            lv.mesh.scale.set(baseScale, baseScale, baseScale);
+            lv.mesh.position.y = 0;
+          }
+        }
+        if (lv.flipAnim && lv.flipAnim > 0 && lv.mesh) {
+          lv.flipAnim = Math.max(0, lv.flipAnim - dt * 3.6);
+          const fp = 1 - lv.flipAnim;
+          const ease = fp < 0.5 ? 2 * fp * fp : 1 - Math.pow(-2 * fp + 2, 2) / 2;
+          const fromR = typeof lv.flipFromRotY === 'number' ? lv.flipFromRotY : 0;
+          const toR = typeof lv.flipToRotY === 'number' ? lv.flipToRotY : (fromR + Math.PI);
+          lv.mesh.rotation.y = fromR + (toR - fromR) * ease;
+          lv.mesh.position.y = Math.sin(fp * Math.PI) * 0.22;
+          if (lv.flipAnim === 0) {
+            lv.mesh.position.set(lv.x, 0, lv.z);
+            lv.mesh.rotation.y = typeof lv.finalRotY === 'number' ? lv.finalRotY : LevelGenerator.getVehicleRotY(lv);
+          }
+          continue;
+        }
         if (lv.rolloutAnim && lv.rolloutAnim > 0 && lv.mesh) {
           lv.rolloutAnim = Math.max(0, lv.rolloutAnim - dt * 2.65);
           const p = 1 - lv.rolloutAnim;

@@ -288,19 +288,26 @@
       </div>
     </div>
     <div class="world-tabs">
-      <button type="button" class="btn w1" data-world="1">🌍 World 1: Lv 1–100 (Classic Plaza)</button>
-      <button type="button" class="btn" data-world="5" style="background:linear-gradient(180deg,#d97706,#92400e);border-color:#fde047;color:#fef08a;">📦 Lv 5 Mystery Container</button>
-      <button type="button" class="btn w2" data-world="101">🗽 World 2: Lv 101–500 (Cottage &amp; Harbor)</button>
-      <button type="button" class="btn w3" data-world="501">🏮 World 3: Lv 501–1000 (Lighthouse, Pagoda &amp; Windmill)</button>
-      <button type="button" class="btn w4" data-world="1001">💀 World 4: Lv 1001–1500+ (Horror, Dragon, Skull, Spider &amp; Mecha)</button>
-      <button type="button" class="btn" data-world="5000" style="background:linear-gradient(180deg,#dc2626,#7f1d1d);border-color:#fde047;color:#fef08a;">🔥 Lv 5000 Dragon Boss</button>
+      <button type="button" class="btn w1" data-world="1">🌍 World 1: Lv 1–100</button>
+      <button type="button" class="btn" data-world="3" style="background:linear-gradient(180deg,#1e293b,#0f172a);border-color:#94a3b8;color:#f8fafc;">❓ Lv 3 Black ? Bus</button>
+      <button type="button" class="btn" data-world="4" style="background:linear-gradient(180deg,#0284c7,#0369a1);border-color:#7dd3fc;color:#f0f9ff;">🔄 Lv 4 Flip Circle</button>
+      <button type="button" class="btn" data-world="5" style="background:linear-gradient(180deg,#d97706,#92400e);border-color:#fde047;color:#fef08a;">📦 Lv 5 Container</button>
+      <button type="button" class="btn" data-world="6" style="background:linear-gradient(180deg,#06b6d4,#0e7490);border-color:#bae6fd;color:#ecfeff;">❄️ Lv 6 Ice Bus</button>
+      <button type="button" class="btn" data-world="7" style="background:linear-gradient(180deg,#ca8a04,#854d0e);border-color:#fde047;color:#fefce8;">🔗 Lv 7 Twin Rope</button>
+      <button type="button" class="btn" data-world="8" style="background:linear-gradient(180deg,#16a34a,#166534);border-color:#86efac;color:#f0fdf4;">🔑 Lv 8 Key &amp; Gate</button>
+      <button type="button" class="btn" data-world="9" style="background:linear-gradient(180deg,#e11d48,#881337);border-color:#fda4af;color:#fff1f2;">💣 Lv 9 Bomb Bus</button>
+      <button type="button" class="btn" data-world="10" style="background:linear-gradient(90deg,#ef4444,#eab308,#22c55e,#3b82f6,#a855f7);border-color:#ffffff;color:#ffffff;">🌈 Lv 10 Rainbow Bus</button>
+      <button type="button" class="btn w2" data-world="101">🗽 World 2</button>
+      <button type="button" class="btn w3" data-world="501">🏮 World 3</button>
+      <button type="button" class="btn w4" data-world="1001">💀 World 4</button>
+      <button type="button" class="btn" data-world="5000" style="background:linear-gradient(180deg,#dc2626,#7f1d1d);border-color:#fde047;color:#fef08a;">🔥 Lv 5000 Boss</button>
     </div>
   </div>
 
   <div class="workspace">
     <div class="stage-col">
       <div class="phone-frame">
-        <iframe id="live-3d-frame" src="/?play=1&preview=1&v=124" title="Real 3D Live Level Map Preview"></iframe>
+        <iframe id="live-3d-frame" src="/?play=1&preview=1&v=125" title="Real 3D Live Level Map Preview"></iframe>
       </div>
       <div class="stage-hint">⚡ Live Real 3D Engine • Keyboard <b>← / →</b> se bhi next/prev level dekh sakte hain (Progress safe rahega!)</div>
     </div>
@@ -396,6 +403,20 @@
       const frame = document.getElementById('live-3d-frame');
       const jumpInput = document.getElementById('jump-input');
 
+      function getFeatureBadgesForLevel(lvl) {
+        if (lvl === 5000) return ['🔥 Boss'];
+        const badges = [];
+        if (lvl >= 5 && lvl < 5000 && (lvl % 5 === 0 || lvl % 13 === 8)) badges.push('📦');
+        if (lvl >= 4 && lvl < 5000 && (lvl % 3 === 1 || lvl % 7 === 6)) badges.push('🔄');
+        if (lvl >= 6 && lvl < 5000 && (lvl % 5 === 1 || lvl % 9 === 0)) badges.push('❄️');
+        if (lvl >= 7 && lvl < 5000 && (lvl % 6 === 1)) badges.push('🔗');
+        if (lvl >= 8 && lvl < 5000 && (lvl % 6 === 2)) badges.push('🔑');
+        if (lvl >= 9 && lvl < 5000 && (lvl % 6 === 3)) badges.push('💣');
+        if (lvl >= 10 && lvl < 5000 && (lvl % 6 === 4)) badges.push('🌈');
+        if (lvl >= 3 && lvl < 5000 && (lvl % 7 !== 2)) badges.push('❓');
+        return badges;
+      }
+
       function isMysteryContainerLevel(lvl) {
         return lvl >= 5 && lvl < 5000 && (lvl % 5 === 0 || lvl % 13 === 8);
       }
@@ -406,6 +427,7 @@
         const contCount = typeof containers === 'number' ? containers : (hasContainer ? ((lvl >= 30 && lvl % 15 === 0) ? 2 : 1) : 0);
         const wEra = era || getWorldEra(lvl);
         const aId = typeof arch === 'number' ? arch : getArchForLevel(lvl);
+        const fBadges = getFeatureBadgesForLevel(lvl);
         document.getElementById('stats-lvl').textContent = `Level ${lvl}`;
         document.getElementById('stats-sub').textContent = isBoss5000
           ? 'Final Boss • Volcanic Dragon Fortress'
@@ -417,11 +439,9 @@
         }
         document.getElementById('stat-pax').textContent = isBoss5000
           ? '🔥 Boss Challenge'
-          : hasContainer
-            ? `📦 ${contCount} Mystery Container${contCount > 1 ? 's' : ''}`
-            : lvl <= 2
-              ? '⚡ Warm-Up Puzzle'
-              : '🧠 Technical 3D Puzzle';
+          : fBadges.length > 0
+            ? `⚡ Features: ${fBadges.join(' ')}`
+            : '⚡ Warm-Up Puzzle';
         document.getElementById('stat-era').textContent = isBoss5000 ? '🐉 Boss Lv 5000' : `🌍 World ${wEra}`;
       }
 
@@ -438,8 +458,9 @@
           btn.className = 'lvl-tile' + (lvl === currentLevel ? ' active' : '');
           btn.dataset.lvl = String(lvl);
           const arch = getArchForLevel(lvl);
-          const hasCont = isMysteryContainerLevel(lvl);
-          const tagLabel = (hasCont ? '📦 ' : '') + (ARCH_NAMES[arch] || '3D Map');
+          const fBadges = getFeatureBadgesForLevel(lvl);
+          const prefix = fBadges.length > 0 ? (fBadges.slice(0, 3).join('') + ' ') : '';
+          const tagLabel = prefix + (ARCH_NAMES[arch] || '3D Map');
           btn.innerHTML = `<span class="lt-num">Lv ${lvl}</span><span class="lt-tag">${tagLabel}</span>`;
           btn.addEventListener('click', () => goToLevel(lvl));
           grid.appendChild(btn);
