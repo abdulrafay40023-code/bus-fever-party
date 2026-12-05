@@ -2311,6 +2311,10 @@
      * for the Central Revolving Oval Ring + Left Feeder Road + Right Feeder Road,
      * plus calculates the level's Countdown Timer!
      */
+    static isMysteryContainerLevel(levelNum) {
+      return levelNum >= 5 && levelNum < 5000 && (levelNum % 5 === 0 || levelNum % 13 === 8);
+    }
+
     static finalizeWithRevolvingFeederQueues(levelNum, vehicles) {
       // Strictly enforce User's requested vehicle capacities across all 5000 levels:
       // - Small Bus / Car / Van (type !== 'bus'): strictly 16 passengers (4 rows of 4)
@@ -2396,10 +2400,199 @@
         }
       }
 
+      // =====================================================================
+      // MYSTERY CONTAINER GARAGE FEATURE (Periodic Surprise Levels: 5, 8, 10, 15, 20...)
+      // Places a 3D Mystery Container directly behind a front vehicle.
+      // Holds 2 hidden vehicles (unknown color until rollout; smart large/small sizing)
+      // that emerge 1-by-1 ONLY after the vehicle directly in front leaves!
+      // =====================================================================
+      const mysteryContainers = [];
+      const hiddenAllVehicles = [];
+      if (this.isMysteryContainerLevel(levelNum) && vehicles.length >= 6) {
+        const cRand = this.createSeededRandom(levelNum * 8191 + 313);
+        const desiredContainers = (levelNum >= 30 && levelNum % 15 === 0) ? 2 : 1;
+        const usedVehIds = new Set();
+        // Alternate preference between large bus spots and compact car/van spots across levels ("choti ho ya bari")
+        const preferBusSpot = (levelNum % 10 === 5) || (levelNum % 15 === 0);
+
+        for (let cIdx = 0; cIdx < desiredContainers; cIdx++) {
+          const pairCandidates = [];
+          for (let bi = 0; bi < vehicles.length; bi++) {
+            const backV = vehicles[bi];
+            if (usedVehIds.has(backV.id)) continue;
+            const blocker = this.findBlockingVehicle(backV, vehicles);
+            if (!blocker || usedVehIds.has(blocker.id)) continue;
+
+            // Ensure nobody ELSE is also immediately sandwiched between backV and blocker
+            const dist = Math.hypot(blocker.x - backV.x, blocker.z - backV.z);
+            if (dist < 1.35 || dist > 3.95) continue;
+
+            const fBack = this.getVehicleForward(backV);
+            const fFront = this.getVehicleForward(blocker);
+            const dirDot = fBack.fx * fFront.fx + fBack.fz * fFront.fz;
+            // Prefer collinear pairs where backV sits cleanly behind frontV pointing the same way!
+            if (dirDot < 0.55) continue;
+
+            const toFrontX = (blocker.x - backV.x) / dist;
+            const toFrontZ = (blocker.z - backV.z) / dist;
+            const alignDot = fFront.fx * toFrontX + fFront.fz * toFrontZ;
+            if (alignDot < 0.62) continue;
+
+            const frontIsFree = !this.findBlockingVehicle(blocker, vehicles);
+            const frontBlocker = frontIsFree ? null : this.findBlockingVehicle(blocker, vehicles);
+            const frontOneStepAway = !frontIsFree && frontBlocker && !this.findBlockingVehicle(frontBlocker, vehicles);
+
+            let score = alignDot * 40 + dirDot * 30 - Math.abs(dist - 2.45) * 8;
+            if (frontIsFree) score += 45;
+            else if (frontOneStepAway) score += 32;
+            if (preferBusSpot && blocker.type === 'bus') score += 28;
+            if (!preferBusSpot && blocker.type !== 'bus') score += 28;
+            // On 2-container levels, spread containers across left & right sides of the lot!
+            if (cIdx === 1 && mysteryContainers.length === 1) {
+              score += Math.hypot(backV.x - mysteryContainers[0].x, backV.z - mysteryContainers[0].z) * 6;
+            }
+            pairCandidates.push({ backV, frontV: blocker, score });
+          }
+
+          if (pairCandidates.length === 0) {
+            // Relaxed pass for radial / star / diamond formations where angled vehicles still directly block each other!
+            for (let bi = 0; bi < vehicles.length; bi++) {
+              const backV = vehicles[bi];
+              if (usedVehIds.has(backV.id)) continue;
+              const blocker = this.findBlockingVehicle(backV, vehicles);
+              if (!blocker || usedVehIds.has(blocker.id)) continue;
+              const dist = Math.hypot(blocker.x - backV.x, blocker.z - backV.z);
+              if (dist < 1.15 || dist > 6.5) continue;
+              const frontIsFree = !this.findBlockingVehicle(blocker, vehicles);
+              pairCandidates.push({
+                backV,
+                frontV: blocker,
+                score: (frontIsFree ? 50 : 20) - dist * 4
+              });
+            }
+          }
+
+          pairCandidates.sort((a, b) => b.score - a.score);
+
+          let chosenBack = null;
+          let chosenFront = null;
+          if (pairCandidates.length > 0) {
+            chosenBack = pairCandidates[0].backV;
+            chosenFront = pairCandidates[0].frontV;
+          } else if (cIdx === 0) {
+            // Fallback: place a clean container behind an outer vehicle if inside lot bounds with 0 OBB overlap
+            const outerFree = vehicles.filter((v) => !usedVehIds.has(v.id));
+            for (const fv of outerFree) {
+              const { fx, fz } = this.getVehicleForward(fv);
+              const stepDist = fv.type === 'bus' ? 2.55 : 2.05;
+              const cx = fv.x - fx * stepDist;
+              const cz = fv.z - fz * stepDist;
+              if (cx < -5.0 || cx > 5.0 || cz < 0.65 || cz > 10.8) continue;
+              const probeC = {
+                id: `mc_probe_${cIdx}`,
+                x: cx,
+                z: cz,
+                dir: fv.dir,
+                tilt: fv.tilt || 0,
+                type: 'car',
+                scale: fv.scale || 1.0
+              };
+              if (!this.hasAnyOBBOverlap(probeC, vehicles, 0.20)) {
+                chosenFront = fv;
+                chosenBack = probeC;
+                break;
+              }
+            }
+          }
+
+          if (!chosenBack || !chosenFront) continue;
+
+          // Remove chosenBack from initial lot vehicles if it was an existing vehicle
+          const removeIdx = vehicles.findIndex((v) => v.id === chosenBack.id);
+          if (removeIdx !== -1) {
+            vehicles.splice(removeIdx, 1);
+          }
+          usedVehIds.add(chosenFront.id);
+          usedVehIds.add(chosenBack.id);
+
+          // Smart sizing ("choti ho ya bari dekh lena"):
+          // Test if a full-size 24/40-seat Bus fits cleanly at chosenFront's spot with 0 OBB overlap!
+          const otherLot = vehicles.filter((v) => v.id !== chosenFront.id);
+          const busProbeAtFront = {
+            id: '__bus_fit_probe',
+            x: chosenFront.x,
+            z: chosenFront.z,
+            dir: chosenFront.dir,
+            tilt: chosenFront.tilt || 0,
+            type: 'bus',
+            scale: chosenFront.scale || 1.0
+          };
+          const canFitLargeBus = chosenFront.type === 'bus' || !this.hasAnyOBBOverlap(busProbeAtFront, otherLot, 0.22);
+
+          const makeHiddenSpec = (slotNum) => {
+            let useLargeBus = false;
+            if (canFitLargeBus) {
+              if (slotNum === 1) {
+                useLargeBus = preferBusSpot ? true : (cRand() < 0.65);
+              } else {
+                // Mix sizes often (e.g. 1 big bus + 1 compact van/car, or 2 big buses!)
+                useLargeBus = cRand() < 0.52;
+              }
+            }
+            const cap = useLargeBus
+              ? (levelNum >= 18 && slotNum === 1 && cRand() < 0.32 ? 40 : 24)
+              : 16;
+            const type = cap >= 24 ? 'bus' : 'car';
+            const smallSubs = ['van', 'suv', 'sedan'];
+            const subType = cap === 40 ? 'coach' : (cap === 24 ? 'citybus' : smallSubs[Math.floor(cRand() * smallSubs.length)]);
+            const colorPool = ALL_COLOR_KEYS.slice(0, Math.min(ALL_COLOR_KEYS.length, 4 + Math.floor(levelNum / 6)));
+            const pickCol = colorPool[Math.floor(cRand() * colorPool.length)] || chosenFront.color;
+            return {
+              id: `mc_${levelNum}_${cIdx}_h${slotNum}`,
+              x: chosenFront.x,
+              z: chosenFront.z,
+              dir: chosenFront.dir,
+              tilt: chosenFront.tilt || 0,
+              scale: chosenFront.scale || 1.0,
+              cap,
+              maxCap: cap,
+              type,
+              subType,
+              color: pickCol,
+              fromMysteryContainer: true
+            };
+          };
+
+          const hidden1 = makeHiddenSpec(1);
+          const hidden2 = makeHiddenSpec(2);
+          hiddenAllVehicles.push(hidden1, hidden2);
+
+          mysteryContainers.push({
+            id: `mystery_container_${levelNum}_${cIdx}`,
+            x: chosenBack.x,
+            z: chosenBack.z,
+            dir: chosenBack.dir,
+            tilt: chosenBack.tilt || 0,
+            type: chosenBack.type || 'car',
+            scale: chosenBack.scale || 1.0,
+            spawnX: chosenFront.x,
+            spawnZ: chosenFront.z,
+            spawnDir: chosenFront.dir,
+            spawnTilt: chosenFront.tilt || 0,
+            spawnScale: chosenFront.scale || 1.0,
+            frontVehicleId: chosenFront.id,
+            queue: [hidden1, hidden2]
+          });
+        }
+      }
+
       // USER RULE: Keep only 2-3 active colors in the initial 32-slot circle so remaining colors act as strategic decoys!
       const levelColors = [];
       for (const v of vehicles) {
         if (!levelColors.includes(v.color)) levelColors.push(v.color);
+      }
+      for (const hv of hiddenAllVehicles) {
+        if (!levelColors.includes(hv.color)) levelColors.push(hv.color);
       }
       const activeCount = levelColors.length <= 3 ? 2 : 3;
       const activeCircleColors = levelColors.slice(0, activeCount);
@@ -2407,16 +2600,18 @@
 
       const vehById = {};
       for (const v of vehicles) vehById[v.id] = v;
+      for (const hv of hiddenAllVehicles) vehById[hv.id] = hv;
 
       // Technical Puzzle Setup:
       // - Levels 1-2: 2-3 unblocked outer vehicles match the circle (approachable warm-up).
       // - Level 3+: ONLY 1 unblocked outer vehicle immediately matches the initial circle, while the other 2-3 unblocked
       //   outer vehicles are decoy trap colors! To reach deeper Wave 1 buses, the player must trace blocking arrows
       //   and strategically park the right blocker into their 4-slot buffer!
-      const initialFreeVehicles = vehicles.filter((v) => !this.findBlockingVehicle(v, vehicles));
+      const initialObstacles = vehicles.concat(mysteryContainers);
+      const initialFreeVehicles = vehicles.filter((v) => !this.findBlockingVehicle(v, initialObstacles));
       const decoyIds = new Set();
       if (withheldColors.length > 0 && initialFreeVehicles.length >= 2) {
-        const countBlockedBy = (cand) => vehicles.filter((other) => other.id !== cand.id && this.findBlockingVehicle(other, vehicles)?.id === cand.id).length;
+        const countBlockedBy = (cand) => vehicles.filter((other) => other.id !== cand.id && this.findBlockingVehicle(other, initialObstacles)?.id === cand.id).length;
         const sortedFree = [...initialFreeVehicles].sort((a, b) => countBlockedBy(b) - countBlockedBy(a));
         const targetWinners = levelNum <= 2 ? 2 : 1;
         const numWinners = Math.min(sortedFree.length - 1, Math.max(1, targetWinners));
@@ -2430,10 +2625,31 @@
         }
       }
 
-      // Build physical peeling order (exitSequence). On Level 3+, allow up to 2 strategic decoy blockers
-      // to be peeled during Wave 1 (so the player uses 1-2 buffer slots to uncover hidden Wave 1 buses!),
-      // while keeping those decoy blockers as withheldColors at the very front of Wave 2!
+      // Build physical peeling order (exitSequence), including 1-by-1 rollout of Mystery Container buses!
       const simRemaining = vehicles.map((v) => ({ ...v }));
+      const simContainers = mysteryContainers.map((mc) => ({
+        ...mc,
+        queue: mc.queue.map((hv) => ({ ...hv }))
+      }));
+      const flushPeelContainers = () => {
+        for (const sc of simContainers) {
+          if (sc.queue.length === 0) continue;
+          const nextH = sc.queue[0];
+          const probe = {
+            id: '__peel_probe',
+            x: sc.spawnX,
+            z: sc.spawnZ,
+            dir: sc.spawnDir,
+            tilt: sc.spawnTilt || 0,
+            type: nextH.type,
+            scale: nextH.scale || 1.0
+          };
+          if (!this.hasAnyOBBOverlap(probe, simRemaining, 0.08)) {
+            simRemaining.push(sc.queue.shift());
+          }
+        }
+      };
+
       const exitSequence = [];
       const rand = this.createSeededRandom(levelNum * 4999 + 71);
       let accumRows = 0;
@@ -2441,7 +2657,8 @@
       const maxWave1Decoys = levelNum >= 3 ? 2 : 1;
 
       while (simRemaining.length > 0) {
-        let unblocked = simRemaining.filter((v) => !this.findBlockingVehicle(v, simRemaining));
+        const peelObstacles = simRemaining.concat(simContainers.filter((sc) => sc.queue.length > 0));
+        let unblocked = simRemaining.filter((v) => !this.findBlockingVehicle(v, peelObstacles));
         if (unblocked.length === 0) {
           unblocked = [simRemaining[0]];
         }
@@ -2469,6 +2686,13 @@
         exitSequence.push(pick);
         const idx = simRemaining.findIndex((v) => v.id === pick.id);
         simRemaining.splice(idx, 1);
+        flushPeelContainers();
+      }
+      // Safety: if any container still held a hidden vehicle in simulation, flush it so 100% of seats get passengers!
+      for (const sc of simContainers) {
+        while (sc.queue.length > 0) {
+          exitSequence.push(sc.queue.shift());
+        }
       }
 
       const wave1Vehicles = [];
@@ -2512,6 +2736,20 @@
             wv.color = wCol;
             if (vehById[wv.id]) vehById[wv.id].color = wCol;
             wAssign++;
+          }
+        });
+      }
+
+      // Ensure the 2 hidden vehicles inside each Mystery Container reveal two distinct surprise colors!
+      if (mysteryContainers.length > 0 && levelColors.length >= 2) {
+        const allWaveRefs = wave1Vehicles.concat(wave2Vehicles);
+        mysteryContainers.forEach((mc, mcIdx) => {
+          if (mc.queue && mc.queue.length >= 2 && mc.queue[0].color === mc.queue[1].color) {
+            const altPool = levelColors.filter((c) => c !== mc.queue[0].color);
+            const altCol = altPool[(levelNum + mcIdx) % altPool.length];
+            mc.queue[1].color = altCol;
+            const wRef = allWaveRefs.find((w) => w.id === mc.queue[1].id);
+            if (wRef) wRef.color = altCol;
           }
         });
       }
@@ -2583,7 +2821,8 @@
       appendRowsForGroup(wave2Vehicles);
 
       // 100% MATHEMATICAL 4-SLOT SOLVABILITY VERIFIER & AUTO-BALANCER:
-      // Guarantees ZERO levels (1..5000) are ever impossible — every level is solvable using <= 4 normal slots & smart play!
+      // Guarantees ZERO levels (1..5000) are ever impossible — every level (including Mystery Container rollouts!)
+      // is solvable using <= 4 normal slots & smart play!
       {
         const MAX_NORMAL_SLOTS = 4;
         const exitRank = {};
@@ -2593,6 +2832,35 @@
           ...v,
           remRows: Math.max(1, Math.round(v.cap / ROW_PASSENGERS))
         }));
+        const simConts = mysteryContainers.map((mc) => ({
+          ...mc,
+          queue: mc.queue.map((hv) => ({
+            ...hv,
+            remRows: Math.max(1, Math.round(hv.cap / ROW_PASSENGERS))
+          }))
+        }));
+        const flushSimContainers = () => {
+          let spawned = false;
+          for (const sc of simConts) {
+            if (sc.queue.length === 0) continue;
+            const nextH = sc.queue[0];
+            const probe = {
+              id: '__sim_probe',
+              x: sc.spawnX,
+              z: sc.spawnZ,
+              dir: sc.spawnDir,
+              tilt: sc.spawnTilt || 0,
+              type: nextH.type,
+              scale: nextH.scale || 1.0
+            };
+            if (!this.hasAnyOBBOverlap(probe, simLot, 0.08)) {
+              simLot.push(sc.queue.shift());
+              spawned = true;
+            }
+          }
+          return spawned;
+        };
+
         const simParked = [];
         const ringIndices = [];
         for (let i = 0; i < Math.min(RING_SLOT_COUNT, allRows.length); i++) {
@@ -2627,10 +2895,11 @@
         };
 
         let safetySteps = 0;
-        while ((simLot.length > 0 || simParked.length > 0) && safetySteps < 400) {
+        while ((simLot.length > 0 || simParked.length > 0 || simConts.some((sc) => sc.queue.length > 0)) && safetySteps < 500) {
           safetySteps++;
+          flushSimContainers();
           settleSimBoarding();
-          if (simLot.length === 0 && simParked.length === 0) break;
+          if (simLot.length === 0 && simParked.length === 0 && !simConts.some((sc) => sc.queue.length > 0)) break;
 
           const ringColCounts = {};
           for (const aIdx of ringIndices) {
@@ -2640,7 +2909,8 @@
             }
           }
 
-          const freeNow = simLot.filter((v) => !this.findBlockingVehicle(v, simLot));
+          const simObstacles = simLot.concat(simConts.filter((sc) => sc.queue.length > 0));
+          const freeNow = simLot.filter((v) => !this.findBlockingVehicle(v, simObstacles));
           freeNow.sort((a, b) => (exitRank[a.id] ?? 999) - (exitRank[b.id] ?? 999));
 
           let chosen = null;
@@ -2740,11 +3010,13 @@
       }
 
       // Generous level timer scaled for 16/24/40 passenger buses (180s to 360s)
-      const timeLimitSeconds = Math.max(180, Math.min(360, 110 + Math.round(vehicles.length * 6.5)));
+      const totalVehWithHidden = vehicles.length + hiddenAllVehicles.length;
+      const timeLimitSeconds = Math.max(180, Math.min(360, 110 + Math.round(totalVehWithHidden * 6.5)));
 
       return {
         levelNum,
         vehicles,
+        mysteryContainers,
         ovalRingSlots,
         leftFeederRows,
         rightFeederRows,
@@ -2786,6 +3058,7 @@
       // Live Level State
       this.levelNum = 1;
       this.lotVehicles = [];
+      this.mysteryContainers = [];
       this.movingVehicles = [];
       this.departingVehicles = [];
       this.slots = [];
@@ -4283,7 +4556,40 @@
         .filter((r) => r && r.count > 0)
         .map((r) => ({ color: r.color, count: r.count }));
 
-      const hasAnyActiveVehicle = lotSnap.length > 0 || slotMap.some((s) => !!s.vehicle);
+      const containersSnap = (this.mysteryContainers || [])
+        .filter((mc) => mc && !mc.depleted && mc.queue && mc.queue.length > 0)
+        .map((mc) => ({
+          id: mc.id,
+          x: mc.x,
+          z: mc.z,
+          dir: mc.dir,
+          tilt: mc.tilt || 0,
+          type: mc.type || 'car',
+          scale: mc.scale || 1.0,
+          spawnX: mc.spawnX,
+          spawnZ: mc.spawnZ,
+          spawnDir: mc.spawnDir,
+          spawnTilt: mc.spawnTilt || 0,
+          spawnScale: mc.spawnScale || 1.0,
+          frontVehicleId: mc.frontVehicleId || null,
+          totalHidden: mc.totalHidden || 2,
+          queue: mc.queue.map((hv) => ({
+            id: hv.id,
+            x: hv.x,
+            z: hv.z,
+            dir: hv.dir,
+            tilt: hv.tilt || 0,
+            scale: hv.scale || 1.0,
+            cap: hv.cap,
+            maxCap: hv.maxCap || hv.cap,
+            type: hv.type,
+            subType: hv.subType,
+            color: hv.color,
+            fromMysteryContainer: true
+          }))
+        }));
+
+      const hasAnyActiveVehicle = lotSnap.length > 0 || containersSnap.length > 0 || slotMap.some((s) => !!s.vehicle);
       if (!hasAnyActiveVehicle) return null;
 
       return {
@@ -4294,6 +4600,7 @@
         levelTimeTotal: this.levelTimeTotal || 90,
         levelTimeLeft: this.levelTimeLeft || 90,
         lotVehicles: lotSnap,
+        mysteryContainers: containersSnap,
         slots: slotMap,
         ovalRingSlots: ringSnap,
         leftFeederRows: leftSnap,
@@ -4401,6 +4708,7 @@
         type: 'BFP_PREVIEW_LOADED',
         lvl: clamped,
         vehicles: this.lotVehicles.length,
+        containers: (this.mysteryContainers || []).length,
         passengers: this.getTotalRemainingPassengers(),
         era,
         arch
@@ -8542,6 +8850,372 @@
       return group;
     }
 
+    // -----------------------------------------------------------------------
+    // 3D MYSTERY CONTAINER GARAGE (Spawns 2 Hidden Buses 1-by-1!)
+    // -----------------------------------------------------------------------
+    hasPendingMysteryContainers() {
+      return Array.isArray(this.mysteryContainers) &&
+        this.mysteryContainers.some((mc) => mc && !mc.depleted && mc.queue && mc.queue.length > 0);
+    }
+
+    getActiveContainerObstacles() {
+      if (!Array.isArray(this.mysteryContainers)) return [];
+      const obs = [];
+      for (let i = 0; i < this.mysteryContainers.length; i++) {
+        const mc = this.mysteryContainers[i];
+        if (mc && !mc.depleted && mc.queue && mc.queue.length > 0) {
+          obs.push({
+            id: mc.id,
+            x: mc.x,
+            z: mc.z,
+            dir: mc.dir,
+            tilt: mc.tilt || 0,
+            type: mc.type || 'car',
+            scale: mc.scale || 1.0,
+            isMysteryContainer: true,
+            mesh: mc.mesh
+          });
+        }
+      }
+      return obs;
+    }
+
+    drawMysteryContainerRoofCanvas(canvas, remainingCount) {
+      const ctx = canvas.getContext('2d');
+      const W = 256;
+      const H = 320;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+
+      // Rounded dark-gold industrial roof badge
+      const grad = ctx.createLinearGradient(0, 12, 0, H - 12);
+      grad.addColorStop(0, '#1e1b4b');
+      grad.addColorStop(1, '#0f172a');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(14, 14, W - 28, H - 28, 34);
+      ctx.fill();
+
+      ctx.lineWidth = 10;
+      ctx.strokeStyle = '#facc15';
+      ctx.stroke();
+
+      // Top yellow-black hazard chevron bar pointing toward the front shutter (-Z / top of canvas)
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(28, 28, W - 56, 38, 14);
+      ctx.clip();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(28, 28, W - 56, 38);
+      ctx.fillStyle = '#0f172a';
+      for (let sx = 10; sx < W + 40; sx += 34) {
+        ctx.beginPath();
+        ctx.moveTo(sx, 28);
+        ctx.lineTo(sx + 18, 28);
+        ctx.lineTo(sx + 4, 66);
+        ctx.lineTo(sx - 14, 66);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Forward exit triangle indicator at top
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath();
+      ctx.moveTo(W / 2, 76);
+      ctx.lineTo(W / 2 + 24, 102);
+      ctx.lineTo(W / 2 - 24, 102);
+      ctx.closePath();
+      ctx.fill();
+
+      // Giant glowing "?" emblem in the middle
+      ctx.save();
+      ctx.shadowColor = 'rgba(250, 204, 21, 0.75)';
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = '#fde047';
+      ctx.font = '900 124px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('?', W / 2, 174);
+      ctx.restore();
+
+      // Bottom pill showing remaining hidden buses ("x2" -> "x1")
+      ctx.fillStyle = remainingCount >= 2 ? '#f59e0b' : '#ec4899';
+      ctx.beginPath();
+      ctx.roundRect(42, 236, W - 84, 54, 24);
+      ctx.fill();
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 36px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`BUS ×${Math.max(0, remainingCount)}`, W / 2, 264);
+    }
+
+    updateMysteryContainerBadgeTex(mc) {
+      if (!mc || !mc.badgeCanvas || !mc.badgeTex) return;
+      const rem = mc.queue ? mc.queue.length : 0;
+      this.drawMysteryContainerRoofCanvas(mc.badgeCanvas, rem);
+      mc.badgeTex.needsUpdate = true;
+    }
+
+    createMysteryContainerMesh(mc) {
+      const isLarge = mc.type === 'bus';
+      const bodyW = isLarge ? 1.12 : 1.04;
+      const bodyL = isLarge ? 2.42 : 1.84;
+      const bodyH = 1.08;
+
+      if (!this._mcSharedMats) {
+        this._mcSharedMats = {
+          wallMat: new THREE.MeshStandardMaterial({ color: 0x262f59, roughness: 0.36, metalness: 0.42 }),
+          ribMat: new THREE.MeshStandardMaterial({ color: 0x3b4984, roughness: 0.30, metalness: 0.48 }),
+          goldFrameMat: new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.26, metalness: 0.35 }),
+          interiorMat: new THREE.MeshBasicMaterial({ color: 0x090d16 }),
+          shutterMat: new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.28, metalness: 0.62 }),
+          rampWarnMat: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.40, metalness: 0.15 }),
+          beaconMat: new THREE.MeshBasicMaterial({ color: 0x4ade80 })
+        };
+      }
+      const m = this._mcSharedMats;
+      const group = new THREE.Group();
+
+      // 1. Ground shadow
+      const shadow = new THREE.Mesh(
+        new THREE.PlaneGeometry(bodyW + 0.26, bodyL + 0.28),
+        this._vehShadowMat || new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.28 })
+      );
+      shadow.rotation.x = -Math.PI / 2;
+      shadow.position.y = 0.015;
+      group.add(shadow);
+
+      // 2. Main corrugated steel container shell
+      const shell = new THREE.Mesh(new THREE.BoxGeometry(bodyW, bodyH, bodyL), m.wallMat);
+      shell.position.set(0, bodyH * 0.5 + 0.03, 0);
+      group.add(shell);
+
+      // 3. 3D corrugated vertical side ribs along Left & Right walls
+      const ribCount = isLarge ? 6 : 4;
+      const ribGeo = new THREE.BoxGeometry(bodyW + 0.06, bodyH - 0.14, 0.11);
+      for (let r = 0; r < ribCount; r++) {
+        const t = ribCount === 1 ? 0 : (r / (ribCount - 1)) - 0.5;
+        const rib = new THREE.Mesh(ribGeo, m.ribMat);
+        rib.position.set(0, bodyH * 0.5 + 0.03, t * (bodyL - 0.38));
+        group.add(rib);
+      }
+
+      // 4. Golden corner posts & roof trim rails for crisp 3D silhouette
+      const postGeo = new THREE.BoxGeometry(0.11, bodyH + 0.05, 0.11);
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const post = new THREE.Mesh(postGeo, m.goldFrameMat);
+          post.position.set(sx * (bodyW * 0.5), bodyH * 0.5 + 0.035, sz * (bodyL * 0.5));
+          group.add(post);
+        }
+      }
+      const sideRailGeo = new THREE.BoxGeometry(0.09, 0.09, bodyL + 0.08);
+      for (const sx of [-1, 1]) {
+        const sRail = new THREE.Mesh(sideRailGeo, m.goldFrameMat);
+        sRail.position.set(sx * (bodyW * 0.5), bodyH + 0.05, 0);
+        group.add(sRail);
+      }
+      const crossRailGeo = new THREE.BoxGeometry(bodyW + 0.08, 0.09, 0.09);
+      for (const sz of [-1, 1]) {
+        const cRail = new THREE.Mesh(crossRailGeo, m.goldFrameMat);
+        cRail.position.set(0, bodyH + 0.05, sz * (bodyL * 0.5));
+        group.add(cRail);
+      }
+
+      // 5. Front doorway dark recess + animated metallic roll-up shutter at -Z (facing front vehicle!)
+      const darkRecess = new THREE.Mesh(new THREE.BoxGeometry(bodyW - 0.18, bodyH - 0.14, 0.06), m.interiorMat);
+      darkRecess.position.set(0, bodyH * 0.5, -bodyL * 0.5 - 0.005);
+      group.add(darkRecess);
+
+      const shutterH = bodyH - 0.18;
+      const shutterGroup = new THREE.Group();
+      const slatCount = 5;
+      const slatH = (shutterH / slatCount) - 0.018;
+      const slatGeo = new THREE.BoxGeometry(bodyW - 0.22, slatH, 0.045);
+      for (let s = 0; s < slatCount; s++) {
+        const slat = new THREE.Mesh(slatGeo, m.shutterMat);
+        slat.position.set(0, -shutterH * 0.5 + (s + 0.5) * (shutterH / slatCount), 0);
+        shutterGroup.add(slat);
+      }
+      shutterGroup.position.set(0, 0.06 + shutterH * 0.5, -bodyL * 0.5 - 0.025);
+      group.add(shutterGroup);
+      mc.shutterMesh = shutterGroup;
+      mc.shutterRestY = shutterGroup.position.y;
+
+      // Yellow caution ramp threshold lip & glowing status beacon at front exit (-Z)
+      const ramp = new THREE.Mesh(new THREE.BoxGeometry(bodyW - 0.10, 0.045, 0.24), m.rampWarnMat);
+      ramp.position.set(0, 0.024, -bodyL * 0.5 - 0.10);
+      group.add(ramp);
+
+      const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.08), m.beaconMat);
+      beacon.position.set(0, bodyH + 0.10, -bodyL * 0.5);
+      group.add(beacon);
+
+      // 6. High-DPI Roof Mystery Badge ("? BUS ×2" -> "? BUS ×1")
+      const badgeCanvas = document.createElement('canvas');
+      badgeCanvas.width = 256;
+      badgeCanvas.height = 320;
+      const rem = mc.queue ? mc.queue.length : 2;
+      this.drawMysteryContainerRoofCanvas(badgeCanvas, rem);
+      const badgeTex = new THREE.CanvasTexture(badgeCanvas);
+      badgeTex.anisotropy = 4;
+      const badgeMat = new THREE.MeshBasicMaterial({ map: badgeTex, transparent: true });
+      const badgePlane = new THREE.Mesh(
+        new THREE.PlaneGeometry(bodyW * 0.86, Math.min(bodyL * 0.84, bodyW * 1.08)),
+        badgeMat
+      );
+      badgePlane.rotation.x = -Math.PI / 2;
+      badgePlane.position.set(0, bodyH + 0.072, 0);
+      group.add(badgePlane);
+
+      mc.badgeCanvas = badgeCanvas;
+      mc.badgeTex = badgeTex;
+
+      const cScale = mc.scale || 1.0;
+      group.scale.set(cScale, cScale, cScale);
+
+      // Orient front shutter (-Z) toward spawn spot (front vehicle)!
+      const dx = (mc.spawnX ?? mc.x) - mc.x;
+      const dz = (mc.spawnZ ?? (mc.z - 2)) - mc.z;
+      const faceRotY = Math.hypot(dx, dz) > 0.05
+        ? Math.atan2(-dx, -dz)
+        : LevelGenerator.getVehicleRotY(mc);
+      group.rotation.y = faceRotY;
+      group.position.set(mc.x, 0, mc.z);
+      group.userData.mysteryContainerId = mc.id;
+
+      return group;
+    }
+
+    updateMysteryContainers(dt) {
+      if (!Array.isArray(this.mysteryContainers) || this.mysteryContainers.length === 0) return;
+
+      for (let i = this.mysteryContainers.length - 1; i >= 0; i--) {
+        const mc = this.mysteryContainers[i];
+        if (!mc) continue;
+
+        // Animate shutter lifting & closing smoothly during rollout
+        if (mc.shutterOpenTimer && mc.shutterOpenTimer > 0) {
+          mc.shutterOpenTimer = Math.max(0, mc.shutterOpenTimer - dt);
+          if (mc.shutterMesh) {
+            const lift = mc.shutterOpenTimer > 0.14 ? 1.0 : (mc.shutterOpenTimer / 0.14);
+            mc.shutterMesh.scale.y = Math.max(0.14, 1 - lift * 0.82);
+            mc.shutterMesh.position.y = (mc.shutterRestY || 0.5) + lift * 0.36;
+          }
+        }
+
+        // Empty container shrink-away animation once 2nd hidden bus has exited!
+        if (mc.depleted) {
+          mc.vanishTimer = (mc.vanishTimer || 0) + dt;
+          if (mc.mesh) {
+            const p = Math.min(1, mc.vanishTimer / 0.34);
+            const s = (mc.scale || 1.0) * Math.max(0.01, 1 - p);
+            mc.mesh.scale.set(s, s * (1 + p * 0.25), s);
+            mc.mesh.position.y = p * 0.35;
+          }
+          if (mc.vanishTimer >= 0.34) {
+            if (mc.mesh) this.vehiclesGroup.remove(mc.mesh);
+            this.mysteryContainers.splice(i, 1);
+            this.checkAndAutoUnblockLot();
+          }
+          continue;
+        }
+
+        if (this.isLevelOver || !mc.queue || mc.queue.length === 0) continue;
+
+        // Check if the spot directly in front of this container (spawnX, spawnZ) is now completely clear!
+        const nextHidden = mc.queue[0];
+        const probe = {
+          id: '__mc_live_probe',
+          x: mc.spawnX,
+          z: mc.spawnZ,
+          dir: mc.spawnDir,
+          tilt: mc.spawnTilt || 0,
+          type: nextHidden.type,
+          scale: nextHidden.scale || 1.0
+        };
+
+        const lotOverlap = LevelGenerator.hasAnyOBBOverlap(probe, this.lotVehicles, 0.06);
+        const movingTooClose = this.movingVehicles.some(
+          (mv) => mv && mv.mesh && Math.hypot(mv.mesh.position.x - mc.spawnX, mv.mesh.position.z - mc.spawnZ) < 1.55
+        );
+
+        if (lotOverlap || movingTooClose) {
+          mc.clearHoldSec = 0;
+          continue;
+        }
+
+        // Brief 0.12s beat after front bus clears its spot so rollout looks crisp & cinematic!
+        mc.clearHoldSec = (mc.clearHoldSec || 0) + dt;
+        if (mc.clearHoldSec < 0.12) continue;
+        mc.clearHoldSec = 0;
+
+        // Lock Undo for any previous vehicle that vacated this container's front spot so it cannot teleport onto the new bus!
+        if (Array.isArray(this._undoStack)) {
+          for (let u = 0; u < this._undoStack.length; u++) {
+            const rec = this._undoStack[u];
+            if (rec && Math.hypot(rec.origX - mc.spawnX, rec.origZ - mc.spawnZ) < 1.05) {
+              rec.lockedByContainer = true;
+            }
+          }
+        }
+
+        const rolledData = mc.queue.shift();
+        const totalInContainer = mc.totalHidden || 2;
+        const emergedIndex = totalInContainer - mc.queue.length;
+
+        const vObj = {
+          ...rolledData,
+          x: mc.spawnX,
+          z: mc.spawnZ,
+          dir: mc.spawnDir,
+          tilt: mc.spawnTilt || 0,
+          scale: rolledData.scale || mc.spawnScale || 1.0,
+          maxCap: rolledData.maxCap || rolledData.cap,
+          inFlightCount: 0,
+          isBumping: false,
+          mesh: null
+        };
+        vObj.mesh = this.createVehicleMesh(vObj);
+        vObj.baseRotY = LevelGenerator.getVehicleRotY(vObj);
+        vObj.rolloutFromX = mc.x;
+        vObj.rolloutFromZ = mc.z;
+        vObj.rolloutTargetX = mc.spawnX;
+        vObj.rolloutTargetZ = mc.spawnZ;
+        vObj.rolloutAnim = 1.0;
+        vObj.mesh.position.set(mc.x, 0, mc.z);
+        this.vehiclesGroup.add(vObj.mesh);
+        this.lotVehicles.push(vObj);
+
+        mc.shutterOpenTimer = 0.52;
+        this.updateMysteryContainerBadgeTex(mc);
+        try { sound.playCarStart(); } catch (e) {}
+        this.spawnShockwave(mc.spawnX, mc.spawnZ);
+        this.spawnExhaustSmoke(mc.x, mc.z);
+        const sizeLabel = vObj.cap >= 24 ? `Bus (${vObj.cap})` : `Van (${vObj.cap})`;
+        this.spawnFloatingText(
+          mc.spawnX,
+          mc.spawnZ,
+          `📦 Mystery ${sizeLabel} ${emergedIndex}/${totalInContainer}!`,
+          '#fde047'
+        );
+
+        if (mc.queue.length === 0) {
+          mc.depleted = true;
+          mc.vanishTimer = 0;
+          this.spawnConfettiBurst(mc.x, mc.z);
+        }
+
+        this.saveGameProgress(false);
+      }
+    }
+
     getArrowTexture() {
       if (this._arrowTex) return this._arrowTex;
       const canvas = document.createElement('canvas');
@@ -9248,6 +9922,7 @@
       }
 
       this.lotVehicles = [];
+      this.mysteryContainers = [];
       this.movingVehicles = [];
       this.departingVehicles = [];
       this.jumpingPassengers = [];
@@ -9353,13 +10028,31 @@
         this.lotVehicles.push(vObj);
       });
 
-      this.totalVehiclesInLevel = this.lotVehicles.length;
+      this.mysteryContainers = [];
+      let hiddenVehiclesTotal = 0;
+      (levelData.mysteryContainers || []).forEach((mc) => {
+        const mcObj = {
+          ...mc,
+          totalHidden: mc.queue ? mc.queue.length : 2,
+          queue: (mc.queue || []).map((hv) => ({ ...hv, maxCap: hv.maxCap || hv.cap })),
+          depleted: false,
+          clearHoldSec: 0,
+          shutterOpenTimer: 0,
+          mesh: null
+        };
+        mcObj.mesh = this.createMysteryContainerMesh(mcObj);
+        this.vehiclesGroup.add(mcObj.mesh);
+        this.mysteryContainers.push(mcObj);
+        hiddenVehiclesTotal += mcObj.queue.length;
+      });
+
+      this.totalVehiclesInLevel = this.lotVehicles.length + hiddenVehiclesTotal;
       this.ovalRingSlots = levelData.ovalRingSlots;
       this.leftFeederRows = levelData.leftFeederRows;
       this.rightFeederRows = levelData.rightFeederRows;
       this.levelIntroRushProgress = 0;
 
-      // Exact Competitor Challenge Tagline (Video 00:57 & 00:32!)
+      // Exact Competitor Challenge Tagline (Video 00:57 & 00:32!) + Mystery Container Feature Intro
       const pctVal = this.levelNum === 6 ? '74.5' : `${64 + ((this.levelNum * 7) % 27)}.${(this.levelNum * 3) % 10}`;
       const tagEl = document.getElementById('challenge-tagline');
       const tagTxt = document.getElementById('challenge-tag-text');
@@ -9371,6 +10064,8 @@
       if (tagEl && tagTxt) {
         if (shouldRunGuide) {
           tagTxt.innerHTML = `<span class="challenge-tag-pct">Level 1 Guide</span><br/>Follow the taps to learn!`;
+        } else if (this.mysteryContainers.length > 0) {
+          tagTxt.innerHTML = `<span class="challenge-tag-pct">📦 Mystery Container!</span><br/>Clear front bus to reveal 2 hidden buses!`;
         } else {
           tagTxt.innerHTML = `<span class="challenge-tag-pct">${pctVal}%</span> of players found this level<br/>tricky too.`;
         }
@@ -9506,7 +10201,26 @@
         this.lotVehicles.push(vObj);
       });
 
-      this.totalVehiclesInLevel = mid.totalVehiclesInLevel || (this.lotVehicles.length + this.totalBusesSentThisLevel);
+      this.mysteryContainers = [];
+      let midHiddenCount = 0;
+      (mid.mysteryContainers || []).forEach((mc) => {
+        if (!mc || !mc.queue || mc.queue.length === 0) return;
+        const mcObj = {
+          ...mc,
+          totalHidden: mc.totalHidden || 2,
+          queue: mc.queue.map((hv) => ({ ...hv, maxCap: hv.maxCap || hv.cap })),
+          depleted: false,
+          clearHoldSec: 0,
+          shutterOpenTimer: 0,
+          mesh: null
+        };
+        mcObj.mesh = this.createMysteryContainerMesh(mcObj);
+        this.vehiclesGroup.add(mcObj.mesh);
+        this.mysteryContainers.push(mcObj);
+        midHiddenCount += mcObj.queue.length;
+      });
+
+      this.totalVehiclesInLevel = mid.totalVehiclesInLevel || (this.lotVehicles.length + midHiddenCount + this.totalBusesSentThisLevel);
 
       (mid.slots || []).forEach((savedSlot) => {
         const slot = this.slots[savedSlot.index];
@@ -9538,7 +10252,7 @@
         }
       });
 
-      if (this.lotVehicles.length === 0 && !this.slots.some((s) => s.vehicle !== null)) {
+      if (this.lotVehicles.length === 0 && !this.hasPendingMysteryContainers() && !this.slots.some((s) => s.vehicle !== null)) {
         this.loadLevel(Math.max(1, this.profile.currentLevel || this.levelNum || 1), false);
         return;
       }
@@ -9564,12 +10278,30 @@
      */
     checkAndAutoUnblockLot() {
       if (this.lotVehicles.length === 0) return;
+      const containerObs = this.getActiveContainerObstacles();
+      const allObstacles = this.lotVehicles.concat(containerObs);
       const anyFree = this.lotVehicles.some(
-        (v) => !LevelGenerator.findBlockingVehicle(v, this.lotVehicles)
+        (v) => !LevelGenerator.findBlockingVehicle(v, allObstacles)
       );
       if (!anyFree) {
-        LevelGenerator.enforceCleanVehicleSpacing(this.lotVehicles, 0.34);
-      LevelGenerator.ensureNoCyclicDeadlock(this.lotVehicles);
+        if (containerObs.length === 0) {
+          LevelGenerator.enforceCleanVehicleSpacing(this.lotVehicles, 0.34);
+          LevelGenerator.ensureNoCyclicDeadlock(this.lotVehicles);
+        } else {
+          // Flip 1 outer vehicle away from center without moving vehicles off container spawn spots!
+          const outer = [...this.lotVehicles].sort(
+            (a, b) => Math.hypot(b.x, b.z - 5.5) - Math.hypot(a.x, a.z - 5.5)
+          );
+          for (const cand of outer) {
+            const oldDir = cand.dir;
+            for (const tryDir of ['UP', 'LEFT', 'RIGHT', 'DOWN']) {
+              cand.dir = tryDir;
+              if (!LevelGenerator.findBlockingVehicle(cand, this.lotVehicles.concat(containerObs))) break;
+            }
+            if (!LevelGenerator.findBlockingVehicle(cand, this.lotVehicles.concat(containerObs))) break;
+            cand.dir = oldDir;
+          }
+        }
         this.lotVehicles.forEach((v) => {
           if (v.mesh) this.vehiclesGroup.remove(v.mesh);
           v.mesh = this.createVehicleMesh(v);
@@ -9582,8 +10314,9 @@
     // LEVEL 1 STRICT INTERACTIVE GUIDED TUTORIAL (Click-Only Onboarding!)
     // -----------------------------------------------------------------------
     pickBestGuidedBus(excludeIds = new Set()) {
+      const allObs = this.lotVehicles.concat(this.getActiveContainerObstacles());
       const freeList = (this.lotVehicles || []).filter(
-        (v) => v && !excludeIds.has(v.id) && !LevelGenerator.findBlockingVehicle(v, this.lotVehicles)
+        (v) => v && !excludeIds.has(v.id) && !LevelGenerator.findBlockingVehicle(v, allObs)
       );
       if (freeList.length === 0) return null;
 
@@ -9940,11 +10673,17 @@
       this.raycaster.setFromCamera(this.pointer, this.camera);
 
       const meshes = this.lotVehicles.map((v) => v.mesh);
+      if (Array.isArray(this.mysteryContainers)) {
+        for (let ci = 0; ci < this.mysteryContainers.length; ci++) {
+          const mc = this.mysteryContainers[ci];
+          if (mc && !mc.depleted && mc.mesh) meshes.push(mc.mesh);
+        }
+      }
       const intersects = this.raycaster.intersectObjects(meshes, true);
 
       if (intersects.length > 0) {
         let obj = intersects[0].object;
-        while (obj && !obj.userData.vehicleId && obj.parent) {
+        while (obj && !obj.userData.vehicleId && !obj.userData.mysteryContainerId && obj.parent) {
           obj = obj.parent;
         }
         if (obj && obj.userData.vehicleId) {
@@ -9952,12 +10691,20 @@
           if (vehicle) {
             this.handleVehicleTap(vehicle);
           }
+        } else if (obj && obj.userData.mysteryContainerId) {
+          const mc = (this.mysteryContainers || []).find((c) => c.id === obj.userData.mysteryContainerId);
+          if (mc && !mc.depleted) {
+            const rem = mc.queue ? mc.queue.length : 0;
+            try { sound.playCarBlocked(); } catch (e) {}
+            this.spawnShockwave(mc.x, mc.z);
+            this.spawnFloatingText(mc.x, mc.z, `📦 Move front bus first! (${rem} hidden)`, '#fde047');
+          }
         }
       }
     }
 
     handleVehicleTap(vehicle) {
-      if (vehicle.isBumping) return;
+      if (vehicle.isBumping || (vehicle.rolloutAnim && vehicle.rolloutAnim > 0.15)) return;
 
       const hint = document.getElementById('tutorial-hint');
       if (hint) hint.style.display = 'none';
@@ -9980,8 +10727,8 @@
         return;
       }
 
-      // 1. Check if blocked by another parked OR currently moving vehicle (strictly never pass through another vehicle!)
-      const activeObstacles = this.lotVehicles.slice();
+      // 1. Check if blocked by another parked vehicle, Mystery Container, OR currently moving vehicle
+      const activeObstacles = this.lotVehicles.concat(this.getActiveContainerObstacles());
       for (let mIdx = 0; mIdx < this.movingVehicles.length; mIdx++) {
         const mv = this.movingVehicles[mIdx];
         if (mv && mv.mesh && mv.id !== vehicle.id && mv.mesh.position.z > -0.5) {
@@ -10288,8 +11035,13 @@
       let parkedSlot = null;
       let movingIdx = -1;
 
+      let blockedByContainerUndo = false;
       while (this._undoStack.length > 0) {
         const cand = this._undoStack.pop();
+        if (cand && cand.lockedByContainer) {
+          blockedByContainerUndo = true;
+          continue;
+        }
         const mIdx = this.movingVehicles.findIndex((mv) => mv.id === cand.vehicleId);
         if (mIdx !== -1) {
           rec = cand;
@@ -10305,7 +11057,12 @@
       }
 
       if (!rec) {
-        this.spawnFloatingText(0, 2, '↩ Bus Already Departed!', '#fde047');
+        this.spawnFloatingText(
+          0,
+          2,
+          blockedByContainerUndo ? '📦 Mystery Bus Filled That Spot!' : '↩ Bus Already Departed!',
+          '#fde047'
+        );
         sound.playCarBlocked();
         return;
       }
@@ -10415,8 +11172,10 @@
       if (this.isLevelOver || this.lotVehicles.length === 0) return;
       this.checkAndAutoUnblockLot();
 
+      const containerObs = this.getActiveContainerObstacles();
+      const allLotObs = this.lotVehicles.concat(containerObs);
       const unblocked = this.lotVehicles.filter(
-        (v) => !LevelGenerator.findBlockingVehicle(v, this.lotVehicles)
+        (v) => !LevelGenerator.findBlockingVehicle(v, allLotObs)
       );
       const candidates = unblocked.length > 0 ? unblocked : this.lotVehicles;
 
@@ -10478,13 +11237,19 @@
         const avail = ringAvailByColor[v.color] || 0;
         if (avail <= 0) continue; // NEVER hint a vehicle whose passenger color is not in the revolving circle!
 
-        const remainingWithoutV = this.lotVehicles.filter((o) => o.id !== v.id);
+        const remainingWithoutV = this.lotVehicles.filter((o) => o.id !== v.id).concat(containerObs);
         let unblocksCount = 0;
-        for (const o of remainingWithoutV) {
-          const wasBlocked = !!LevelGenerator.findBlockingVehicle(o, this.lotVehicles);
+        for (const o of this.lotVehicles) {
+          if (o.id === v.id) continue;
+          const wasBlocked = !!LevelGenerator.findBlockingVehicle(o, allLotObs);
           const nowBlocked = !!LevelGenerator.findBlockingVehicle(o, remainingWithoutV);
           if (wasBlocked && !nowBlocked) unblocksCount++;
         }
+        // Bonus if moving this vehicle triggers a Mystery Container rollout right behind it!
+        const triggersContainer = (this.mysteryContainers || []).some(
+          (mc) => mc && !mc.depleted && Math.hypot(v.x - mc.spawnX, v.z - mc.spawnZ) < 0.85
+        );
+        if (triggersContainer) unblocksCount += 2;
 
         const canCompleteImmediately = avail >= v.cap ? 10000 : 0;
         const fillRatioScore = Math.round((Math.min(avail, v.cap) / Math.max(1, v.cap)) * 500);
@@ -11145,12 +11910,13 @@
       const remainingPass = this.getTotalRemainingPassengers();
       const totalInFlight = this.jumpingPassengers.length;
 
-      // If 0 passengers remain anywhere on the map and no buses are left in the lot/moving,
+      // If 0 passengers remain anywhere on the map and no buses are left in the lot/containers/moving,
       // any partially-filled bus still waiting in a slot has no more passengers to board — depart it!
       if (
         remainingPass === 0 &&
         totalInFlight === 0 &&
         this.lotVehicles.length === 0 &&
+        !this.hasPendingMysteryContainers() &&
         this.movingVehicles.length === 0
       ) {
         let departedAny = false;
@@ -11173,6 +11939,7 @@
       const anyParked = this.slots.some((s) => s.vehicle !== null);
       const allVehiclesGone =
         this.lotVehicles.length === 0 &&
+        !this.hasPendingMysteryContainers() &&
         this.movingVehicles.length === 0 &&
         this.departingVehicles.length === 0 &&
         !anyParked &&
@@ -11185,8 +11952,13 @@
 
     _triggerWin() {
       if (this.isLevelOver) return;
-      if (this.lotVehicles.length > 0 || this.movingVehicles.length > 0 || this.slots.some((s) => s.vehicle !== null)) {
-        return; // Guard: Never trigger win if vehicles are still in lot, moving to slots, or parked
+      if (
+        this.lotVehicles.length > 0 ||
+        this.hasPendingMysteryContainers() ||
+        this.movingVehicles.length > 0 ||
+        this.slots.some((s) => s.vehicle !== null)
+      ) {
+        return; // Guard: Never trigger win if vehicles are still in lot, inside Mystery Containers, moving, or parked
       }
       this.isLevelOver = true;
       if (this._extratimeInterval) {
@@ -11758,10 +12530,27 @@
         }
       };
 
-      const buses = this.lotVehicles.filter((v) => v.type === 'bus');
-      const smalls = this.lotVehicles.filter((v) => v.type !== 'bus');
+      const containerObs = this.getActiveContainerObstacles();
+      const isPinnedFrontOfContainer = (v) =>
+        (this.mysteryContainers || []).some(
+          (mc) => mc && !mc.depleted && Math.hypot(v.x - mc.spawnX, v.z - mc.spawnZ) < 0.9
+        );
+
+      const buses = this.lotVehicles.filter((v) => v.type === 'bus' && !isPinnedFrontOfContainer(v));
+      const smalls = this.lotVehicles.filter((v) => v.type !== 'bus' && !isPinnedFrontOfContainer(v));
       derangeGroupSpots(buses);
       derangeGroupSpots(smalls);
+
+      // If any vehicle sits right in front of an active Mystery Container, keep its spot & exit heading pinned,
+      // and swap its color with another vehicle of equal seat capacity so Shuffle refreshes it without breaking rollout!
+      this.lotVehicles.filter(isPinnedFrontOfContainer).forEach((pv) => {
+        const partner = this.lotVehicles.find((o) => o.id !== pv.id && o.cap === pv.cap && o.color !== pv.color);
+        if (partner) {
+          const tmpCol = pv.color;
+          pv.color = partner.color;
+          partner.color = tmpCol;
+        }
+      });
 
       // If only 1 bus (or 1 small vehicle) remained so it couldn't swap spots within its footprint group,
       // flip its direction and swap its color with another same-capacity vehicle (or cycle its spot)
@@ -11773,8 +12562,10 @@
       }
 
       // 2. Ensure 0 cyclic deadlocks after position & direction shuffle!
-      LevelGenerator.enforceCleanVehicleSpacing(this.lotVehicles, 0.34);
-      LevelGenerator.ensureNoCyclicDeadlock(this.lotVehicles);
+      if (containerObs.length === 0) {
+        LevelGenerator.enforceCleanVehicleSpacing(this.lotVehicles, 0.34);
+        LevelGenerator.ensureNoCyclicDeadlock(this.lotVehicles);
+      }
 
       // 3. SMART SHUFFLE GUARANTEE: Place the colors most needed by the revolving oval loop onto unblocked outer vehicles!
       const loopColorDemand = {};
@@ -11793,11 +12584,12 @@
         if (r && r.count > 0) loopColorDemand[r.color] = (loopColorDemand[r.color] || 0) + r.count;
       }
 
+      const allAfterShuffleObs = this.lotVehicles.concat(containerObs);
       const unblockedList = this.lotVehicles.filter(
-        (v) => !LevelGenerator.findBlockingVehicle(v, this.lotVehicles)
+        (v) => !isPinnedFrontOfContainer(v) && !LevelGenerator.findBlockingVehicle(v, allAfterShuffleObs)
       );
       const unblockedSet = new Set(unblockedList);
-      const blockedList = this.lotVehicles.filter((v) => !unblockedSet.has(v));
+      const blockedList = this.lotVehicles.filter((v) => !isPinnedFrontOfContainer(v) && !unblockedSet.has(v));
 
       // If any high-demand color is stuck on a blocked vehicle and not on any unblocked vehicle,
       // physically swap the parking spots (x, z, dir, tilt) of that blocked vehicle and a low-demand unblocked vehicle of the same type!
@@ -11937,8 +12729,9 @@
           for (const r of this.leftFeederRows) if (r && r.count > 0) availColors.add(r.color);
           for (const r of this.rightFeederRows) if (r && r.count > 0) availColors.add(r.color);
 
+          const magObs = this.lotVehicles.concat(this.getActiveContainerObstacles());
           let autoVeh =
-            this.lotVehicles.find((v) => availColors.has(v.color) && !LevelGenerator.findBlockingVehicle(v, this.lotVehicles)) ||
+            this.lotVehicles.find((v) => availColors.has(v.color) && !LevelGenerator.findBlockingVehicle(v, magObs)) ||
             this.lotVehicles.find((v) => availColors.has(v.color)) ||
             this.lotVehicles[0];
 
@@ -12212,9 +13005,30 @@
         }
       }
 
-      // 1A. Animate 3D vehicle physical position-flight & arc across the lot when Shuffle Booster is triggered
+      // 1A. Animate 3D vehicle physical position-flight (Shuffle Booster) & Mystery Container forward rollout!
       for (let i = 0; i < this.lotVehicles.length; i++) {
         const lv = this.lotVehicles[i];
+        if (lv.rolloutAnim && lv.rolloutAnim > 0 && lv.mesh) {
+          lv.rolloutAnim = Math.max(0, lv.rolloutAnim - dt * 2.65);
+          const p = 1 - lv.rolloutAnim;
+          const ease = 1 - Math.pow(1 - p, 3);
+          const fromX = typeof lv.rolloutFromX === 'number' ? lv.rolloutFromX : lv.x;
+          const fromZ = typeof lv.rolloutFromZ === 'number' ? lv.rolloutFromZ : lv.z;
+          const toX = typeof lv.rolloutTargetX === 'number' ? lv.rolloutTargetX : lv.x;
+          const toZ = typeof lv.rolloutTargetZ === 'number' ? lv.rolloutTargetZ : lv.z;
+          const baseScale = lv.scale || 1.0;
+          const grow = 0.78 + 0.22 * ease;
+          lv.mesh.scale.set(baseScale * grow, baseScale * grow, baseScale * grow);
+          lv.mesh.position.x = fromX + (toX - fromX) * ease;
+          lv.mesh.position.z = fromZ + (toZ - fromZ) * ease;
+          lv.mesh.position.y = Math.sin(p * Math.PI) * 0.08;
+          if (lv.rolloutAnim === 0) {
+            lv.mesh.scale.set(baseScale, baseScale, baseScale);
+            lv.mesh.position.set(lv.x, 0, lv.z);
+            lv.mesh.rotation.y = LevelGenerator.getVehicleRotY(lv);
+          }
+          continue;
+        }
         if (lv.shuffleAnim && lv.shuffleAnim > 0 && lv.mesh) {
           lv.shuffleAnim = Math.max(0, lv.shuffleAnim - dt * 1.55);
           const p = 1 - lv.shuffleAnim;
@@ -12269,8 +13083,9 @@
       }
       const isPaused = (this._cachedPauseModal && this._cachedPauseModal.classList.contains('active')) || this._inHomeLobby;
 
-      // 2. Continuously revolve Central Oval Ring & update Feeder Lanes (freeze while Paused or in Home Lobby!)
+      // 2. Continuously revolve Central Oval Ring, roll out Mystery Containers & update Feeder Lanes
       if (!isPaused) {
+        this.updateMysteryContainers(dt);
         this.updateRevolvingLoopAndFeederMeshes(dt, now);
         // 3. Board matching passengers at the bottom gate of the revolving oval
         this.updateBoardingFromRevolvingLoop(dt);
@@ -12393,6 +13208,7 @@
           ft >= 0.24 &&
           !this.isLevelOver &&
           this.lotVehicles.length === 0 &&
+          !this.hasPendingMysteryContainers() &&
           this.movingVehicles.length === 0 &&
           this.jumpingPassengers.length === 0 &&
           !this.slots.some((s) => s.vehicle !== null)

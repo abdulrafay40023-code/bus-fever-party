@@ -111,10 +111,11 @@ const outStandalone = path.join(distDir, 'Bus-Fever-Party.html');
 fs.writeFileSync(outStandalone, html, 'utf8');
 console.log('Created standalone offline game file:', outStandalone, (fs.statSync(outStandalone).size / 1024).toFixed(1) + ' KB');
 
-const desktopStandalone = 'C:\\Users\\Rafay\\Desktop\\BusFeverParty_PlayNow.html';
+const fDriveStandalone = 'F:\\BusFeverGame\\BusFeverParty_PlayNow.html';
 try {
-  fs.writeFileSync(desktopStandalone, html, 'utf8');
-  console.log('Updated Desktop standalone file:', desktopStandalone);
+  fs.mkdirSync('F:\\BusFeverGame', { recursive: true });
+  fs.writeFileSync(fDriveStandalone, html, 'utf8');
+  console.log('Updated F: standalone file:', fDriveStandalone);
 } catch (e) {}
 
 const desktopExe = 'C:\\Users\\Rafay\\Desktop\\Bus Fever Party.exe';
