@@ -34,9 +34,16 @@ if (bossHeaderDataUrl) {
 }
 
 const threeJs = fs.readFileSync(path.join(distDir, 'three.min.js'), 'utf8');
-const sandModeJs = fs.existsSync(path.join(distDir, 'sand_mode.js'))
+let sandModeJs = fs.existsSync(path.join(distDir, 'sand_mode.js'))
   ? fs.readFileSync(path.join(distDir, 'sand_mode.js'), 'utf8')
   : '';
+const sandAtlasPath = path.join(distDir, 'sand_masterpieces_atlas.jpg');
+const sandAtlasDataUrl = fs.existsSync(sandAtlasPath)
+  ? toDataUrl(sandAtlasPath, 'image/jpeg')
+  : '';
+if (sandAtlasDataUrl && sandModeJs) {
+  sandModeJs = sandModeJs.replace(/'sand_masterpieces_atlas\.jpg(?:\?v=\d+)?'/g, `'${sandAtlasDataUrl}'`);
+}
 let gameJs = fs.readFileSync(path.join(distDir, 'game.js'), 'utf8');
 
 const inlineGameAssets = [
@@ -57,11 +64,7 @@ const inlineGameAssets = [
   ['boss5000_ruby_citadel.png', 'image/png'],
   ['boss5000_dragon_left.png', 'image/png'],
   ['boss5000_lava_pit.png', 'image/png'],
-  ['boss5000_torch.png', 'image/png'],
-  ['world1_ridge_hd.jpg', 'image/jpeg'],
-  ['world2_ridge_hd.jpg', 'image/jpeg'],
-  ['world3_ridge_hd.jpg', 'image/jpeg'],
-  ['world4_ridge_hd.jpg', 'image/jpeg']
+  ['boss5000_torch.png', 'image/png']
 ];
 inlineGameAssets.forEach(([fn, mime]) => {
   const fp = path.join(distDir, fn);
@@ -79,6 +82,9 @@ html = html.replace(/href="icon_192\.png"/g, `href="${iconDataUrl}"`);
 html = html.replace(/src="icon_192\.png"/g, `src="${iconDataUrl}"`);
 html = html.replace(/href="bus_fever_hd\.ico"/g, `href="${iconDataUrl}"`);
 html = html.replace(/src="great_job_banner\.png(?:\?v=\d+)?"/g, `src="${greatJobDataUrl}"`);
+if (sandAtlasDataUrl) {
+  html = html.replace(/src="sand_masterpieces_atlas\.jpg(?:\?v=\d+)?"/g, `src="${sandAtlasDataUrl}"`);
+}
 
 const home3dPngs = [
   'home_avatar_3d.png',

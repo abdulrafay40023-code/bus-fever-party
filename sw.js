@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'bus-rush-party-v121';
+﻿const CACHE_NAME = 'bus-rush-party-v122';
 
 const OFFLINE_ASSETS = [
   '/',
@@ -53,10 +53,7 @@ const OFFLINE_ASSETS = [
   '/boss5000_lava_pit.png',
   '/boss5000_torch.png',
   '/boss5000_header_dragon.png',
-  '/world1_ridge_hd.jpg',
-  '/world2_ridge_hd.jpg',
-  '/world3_ridge_hd.jpg',
-  '/world4_ridge_hd.jpg',
+  '/sand_masterpieces_atlas.jpg',
   '/.well-known/assetlinks.json'
 ];
 
