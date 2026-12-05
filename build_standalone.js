@@ -34,16 +34,10 @@ if (bossHeaderDataUrl) {
 }
 
 const threeJs = fs.readFileSync(path.join(distDir, 'three.min.js'), 'utf8');
-let sandModeJs = fs.existsSync(path.join(distDir, 'sand_mode.js'))
-  ? fs.readFileSync(path.join(distDir, 'sand_mode.js'), 'utf8')
+const worldPropsAtlasPath = path.join(distDir, 'world_props_3d_atlas.png');
+const worldPropsDataUrl = fs.existsSync(worldPropsAtlasPath)
+  ? toDataUrl(worldPropsAtlasPath, 'image/png')
   : '';
-const sandAtlasPath = path.join(distDir, 'sand_masterpieces_atlas.jpg');
-const sandAtlasDataUrl = fs.existsSync(sandAtlasPath)
-  ? toDataUrl(sandAtlasPath, 'image/jpeg')
-  : '';
-if (sandAtlasDataUrl && sandModeJs) {
-  sandModeJs = sandModeJs.replace(/'sand_masterpieces_atlas\.jpg(?:\?v=\d+)?'/g, `'${sandAtlasDataUrl}'`);
-}
 let gameJs = fs.readFileSync(path.join(distDir, 'game.js'), 'utf8');
 
 const inlineGameAssets = [
@@ -64,7 +58,8 @@ const inlineGameAssets = [
   ['boss5000_ruby_citadel.png', 'image/png'],
   ['boss5000_dragon_left.png', 'image/png'],
   ['boss5000_lava_pit.png', 'image/png'],
-  ['boss5000_torch.png', 'image/png']
+  ['boss5000_torch.png', 'image/png'],
+  ['world_props_3d_atlas.png', 'image/png']
 ];
 inlineGameAssets.forEach(([fn, mime]) => {
   const fp = path.join(distDir, fn);
@@ -82,8 +77,8 @@ html = html.replace(/href="icon_192\.png"/g, `href="${iconDataUrl}"`);
 html = html.replace(/src="icon_192\.png"/g, `src="${iconDataUrl}"`);
 html = html.replace(/href="bus_fever_hd\.ico"/g, `href="${iconDataUrl}"`);
 html = html.replace(/src="great_job_banner\.png(?:\?v=\d+)?"/g, `src="${greatJobDataUrl}"`);
-if (sandAtlasDataUrl) {
-  html = html.replace(/src="sand_masterpieces_atlas\.jpg(?:\?v=\d+)?"/g, `src="${sandAtlasDataUrl}"`);
+if (worldPropsDataUrl) {
+  html = html.replace(/src="world_props_3d_atlas\.png(?:\?v=\d+)?"/g, `src="${worldPropsDataUrl}"`);
 }
 
 const home3dPngs = [
@@ -109,7 +104,7 @@ home3dPngs.forEach((fn) => {
 html = html.replace(/<link rel="stylesheet" href="styles\.css(?:\?v=\d+)?"\s*\/?>/, `<style>\n${css}\n</style>`);
 html = html.replace(
   /<script src="three\.min\.js"><\/script>[\s\S]*?<script src="game\.js(?:\?v=\d+)?"><\/script>/,
-  `<script>window.BFP_STANDALONE = true;</script>\n<script>\n${threeJs}\n</script>\n<script>\n${sandModeJs}\n</script>\n<script>\n${gameJs}\n</script>`
+  `<script>window.BFP_STANDALONE = true;</script>\n<script>\n${threeJs}\n</script>\n<script>\n${gameJs}\n</script>`
 );
 
 const outStandalone = path.join(distDir, 'Bus-Fever-Party.html');

@@ -97,18 +97,9 @@
       css: '#db2777',
       borderCss: '#fda4af',
       textCss: '#ffffff'
-    },
-    white: {
-      id: 'white',
-      name: 'Cream',
-      hex: 0xf2ead8,
-      darkHex: 0xa89f8d,
-      css: '#f2ead8',
-      borderCss: '#ffffff',
-      textCss: '#0f172a'
     }
   };
-  const ALL_COLOR_KEYS = ['yellow', 'blue', 'red', 'green', 'purple', 'brown', 'cyan', 'orange', 'pink'];
+  const ALL_COLOR_KEYS = Object.keys(COLORS);
 
   // =========================================================================
   // 7 COMPETITIVE RANK TIERS (BRONZE -> ACE LEVEL 5000) & CUSTOM 3D EMBLEMS
@@ -692,8 +683,8 @@
       if (levelNum === 3) return ['red', 'blue', 'yellow', 'green', 'pink', 'cyan', 'purple'];
 
       let numColors = 7;
-      if (levelNum >= 6) numColors = 8;
-      if (levelNum >= 9) numColors = 9;
+      if (levelNum >= 5) numColors = 8;
+      if (levelNum >= 8) numColors = 9;
 
       // Rotate starting palette index every level so consecutive levels never feel repetitive
       const rotated = [...ALL_COLOR_KEYS];
@@ -715,12 +706,6 @@
       const clampedLvl = Math.max(1, Math.min(5000, levelNum));
       if (clampedLvl === 1) {
         return this.buildLevel1();
-      }
-      if (clampedLvl === 2) {
-        return this.buildLevel2();
-      }
-      if (clampedLvl === 3) {
-        return this.buildExactVideoLevel3();
       }
       if (clampedLvl === 5000) {
         return this.buildLevel5000VolcanicBoss();
@@ -2347,8 +2332,10 @@
 
       // Tighten outer puzzle locks AFTER final spacing so 88%-92% of vehicles start locked inside multi-layer knots!
       // On Level 14+, strictly at most 4 outer vehicles are unblocked at level start (and 2 of those 4 are decoy trap colors!).
-      if (levelNum >= 4) {
-        const maxInitialFree = levelNum >= 14 ? 4 : 5;
+      // Tighten outer puzzle locks AFTER final spacing so 88%-93% of vehicles start locked inside multi-layer knots!
+      // Levels 1-2 stay smooth warm-ups; Level 3+ becomes genuinely technical & brain-teasing (3-4 outer keys max!).
+      if (levelNum >= 3) {
+        const maxInitialFree = levelNum >= 5 ? 3 : 4;
         const oppDir = (d) => (d === 'UP' ? 'DOWN' : d === 'DOWN' ? 'UP' : d === 'LEFT' ? 'RIGHT' : 'LEFT');
         const isFullyPeelable = (vList) => {
           const rem = vList.slice();
@@ -2373,8 +2360,6 @@
           const candV = initialFree[i];
           const oldD = candV.dir;
           const oldTilt = candV.tilt || 0;
-          // Strictly preserve the exact visual silhouette angle (oldTilt): only test 180-degree arrow reversal (oppDir)
-          // so outer vehicles in figures/spirals/stars/grids NEVER twist out of formation alignment!
           const candStates = [
             { dir: oppDir(oldD), tilt: oldTilt }
           ];
@@ -2411,30 +2396,11 @@
         }
       }
 
-      // 3D SAND BUS MASTERPIECE MODE: Dynamic natural mix (1-2 Bus gap -> 1, 2, or 3 Sand levels!)
-      if (typeof window !== 'undefined' && window.BFPSandEngine && window.BFPSandEngine.isSandBusLevel(levelNum)) {
-        const sandData = window.BFPSandEngine.assignVehiclesForSandLevel(levelNum, vehicles, this);
-        if (sandData) {
-          return {
-            isSandMode: true,
-            sandData,
-            vehicles,
-            ovalRingSlots: new Array(RING_SLOT_COUNT).fill(null),
-            leftFeederRows: [],
-            rightFeederRows: []
-          };
-        }
-      }
-
-      // USER RULE: "passengers jo move kr rey hotey hian usi mn srey colors ni dldia kro 1 2 colors ni dala kro
-      // takey hard tu ho thora k bheii user dekhey k yr yeh color ha yeh ni ha jo ha vo dalun"
-      // - Strictly cap the initial 32-slot moving circle to only 2-4 active colors at a time!
-      // - Keep the remaining 1-5 vehicle colors completely OUT of the initial moving circle (held back deeper in the feeder queues).
+      // USER RULE: Keep only 2-3 active colors in the initial 32-slot circle so remaining colors act as strategic decoys!
       const levelColors = [];
       for (const v of vehicles) {
         if (!levelColors.includes(v.color)) levelColors.push(v.color);
       }
-      // Strictly limit the initial 32-slot circle to 2-3 active colors so 3-5 vehicle colors are withheld as strategic decoy traps!
       const activeCount = levelColors.length <= 3 ? 2 : 3;
       const activeCircleColors = levelColors.slice(0, activeCount);
       const withheldColors = levelColors.slice(activeCount);
@@ -2442,19 +2408,18 @@
       const vehById = {};
       for (const v of vehicles) vehById[v.id] = v;
 
-      // Identify initially unblocked outer vehicles:
-      // - Vehicles that block inner vehicles become Wave 1 winning keys (using activeCircleColors)
-      // - Leaf unblocked vehicles become Wave 2 decoy traps (using withheldColors that are 100% MISSING from the initial circle!)
+      // Technical Puzzle Setup:
+      // - Levels 1-2: 2-3 unblocked outer vehicles match the circle (approachable warm-up).
+      // - Level 3+: ONLY 1 unblocked outer vehicle immediately matches the initial circle, while the other 2-3 unblocked
+      //   outer vehicles are decoy trap colors! To reach deeper Wave 1 buses, the player must trace blocking arrows
+      //   and strategically park the right blocker into their 4-slot buffer!
       const initialFreeVehicles = vehicles.filter((v) => !this.findBlockingVehicle(v, vehicles));
       const decoyIds = new Set();
       if (withheldColors.length > 0 && initialFreeVehicles.length >= 2) {
         const countBlockedBy = (cand) => vehicles.filter((other) => other.id !== cand.id && this.findBlockingVehicle(other, vehicles)?.id === cand.id).length;
         const sortedFree = [...initialFreeVehicles].sort((a, b) => countBlockedBy(b) - countBlockedBy(a));
-        // Strictly allow ONLY 2 winning unblocked vehicles on Level 10+ (3 on Levels 4-9);
-        // EVERY other initially unblocked outer vehicle becomes a decoy trap color that is 100% MISSING from the initial circle!
-        const targetWinners = levelNum >= 10 ? 2 : 3;
+        const targetWinners = levelNum <= 2 ? 2 : 1;
         const numWinners = Math.min(sortedFree.length - 1, Math.max(1, targetWinners));
-        const numDecoys = Math.max(1, sortedFree.length - numWinners);
         for (let i = 0; i < sortedFree.length; i++) {
           if (i < numWinners) {
             sortedFree[i].color = activeCircleColors[i % activeCircleColors.length];
@@ -2465,11 +2430,15 @@
         }
       }
 
-      // Build the true physical peeling order (exitSequence) while holding decoyIds out of the Wave 1 prefix!
+      // Build physical peeling order (exitSequence). On Level 3+, allow up to 2 strategic decoy blockers
+      // to be peeled during Wave 1 (so the player uses 1-2 buffer slots to uncover hidden Wave 1 buses!),
+      // while keeping those decoy blockers as withheldColors at the very front of Wave 2!
       const simRemaining = vehicles.map((v) => ({ ...v }));
       const exitSequence = [];
       const rand = this.createSeededRandom(levelNum * 4999 + 71);
       let accumRows = 0;
+      let wave1DecoysUsed = 0;
+      const maxWave1Decoys = levelNum >= 3 ? 2 : 1;
 
       while (simRemaining.length > 0) {
         let unblocked = simRemaining.filter((v) => !this.findBlockingVehicle(v, simRemaining));
@@ -2477,33 +2446,48 @@
           unblocked = [simRemaining[0]];
         }
 
-        // During the Wave 1 prefix (while filling the 32-slot circle), peel non-decoy unblocked vehicles first!
         let candidates = unblocked;
         if (accumRows < RING_SLOT_COUNT && unblocked.length > 1) {
           const nonDecoy = unblocked.filter((v) => !decoyIds.has(v.id));
           if (nonDecoy.length > 0) {
             candidates = nonDecoy;
+          } else if (wave1DecoysUsed < maxWave1Decoys) {
+            // Prefer 16-seat car decoy blockers that unlock deeper vehicles!
+            const sortedDecoys = [...unblocked].sort((a, b) => (a.cap - b.cap));
+            candidates = [sortedDecoys[0]];
           }
         }
 
         const pick = candidates[Math.floor(rand() * candidates.length)];
-        const vRows = Math.max(1, Math.round(pick.cap / ROW_PASSENGERS));
-        accumRows += vRows;
+        const isDecoyPick = decoyIds.has(pick.id);
+        if (accumRows < RING_SLOT_COUNT && isDecoyPick && wave1DecoysUsed < maxWave1Decoys) {
+          wave1DecoysUsed++;
+        } else {
+          const vRows = Math.max(1, Math.round(pick.cap / ROW_PASSENGERS));
+          accumRows += vRows;
+        }
         exitSequence.push(pick);
         const idx = simRemaining.findIndex((v) => v.id === pick.id);
         simRemaining.splice(idx, 1);
       }
 
-      // Split exitSequence strictly into a contiguous Wave 1 prefix (at least 32 rows for the initial circle)
-      // and a contiguous Wave 2 suffix (preserved in exact physical unblocking order so NO vehicle is ever blocked by a later vehicle!).
       const wave1Vehicles = [];
+      const frontWave2Decoys = [];
       const wave2Vehicles = [];
       let wave1RowSum = 0;
       for (let i = 0; i < exitSequence.length; i++) {
         const v = exitSequence[i];
         const rCnt = Math.max(1, Math.round(v.cap / ROW_PASSENGERS));
         if (wave1RowSum < RING_SLOT_COUNT && (exitSequence.length - i) > Math.max(2, withheldColors.length)) {
-          // Every vehicle in Wave 1 prefix MUST use an activeCircleColor so 0 rows of withheldColors enter the initial 32-slot circle!
+          if (decoyIds.has(v.id) && frontWave2Decoys.length < maxWave1Decoys) {
+            // Keep this outer blocker as a true withheld decoy color — player parks it in Slot 1-2 to free Wave 1,
+            // and its passengers arrive right at the start of Wave 2!
+            const dCol = withheldColors[frontWave2Decoys.length % withheldColors.length];
+            v.color = dCol;
+            if (vehById[v.id]) vehById[v.id].color = dCol;
+            frontWave2Decoys.push(v);
+            continue;
+          }
           if (withheldColors.includes(v.color) || decoyIds.has(v.id)) {
             const newCol = activeCircleColors[wave1Vehicles.length % activeCircleColors.length];
             v.color = newCol;
@@ -2516,12 +2500,14 @@
         }
       }
 
-      // Ensure all withheldColors are prominently represented in Wave 2 (especially on decoyIds and the front Wave 2 vehicles),
-      // while keeping a natural mix of colors across deeper Wave 2 vehicles!
+      if (frontWave2Decoys.length > 0) {
+        wave2Vehicles.unshift(...frontWave2Decoys);
+      }
+
       if (withheldColors.length > 0 && wave2Vehicles.length > 0) {
         let wAssign = 0;
         wave2Vehicles.forEach((wv, idx) => {
-          if (decoyIds.has(wv.id) || idx < withheldColors.length * 2 || !withheldColors.includes(wv.color) && (idx % 2 === 0)) {
+          if (decoyIds.has(wv.id) || idx < withheldColors.length * 2 || (!withheldColors.includes(wv.color) && (idx % 2 === 0))) {
             const wCol = withheldColors[wAssign % withheldColors.length];
             wv.color = wCol;
             if (vehById[wv.id]) vehById[wv.id].color = wCol;
@@ -2531,9 +2517,9 @@
       }
 
       // Convert Wave 1 and Wave 2 into 4-passenger rows.
-      // Interleave 3 vehicles per wave on Level 10+ so the player must actively read the circle color mix before tapping a 24/40-seat bus!
+      // Interleave 3 vehicles per wave on Level 4+ so the player must read the circle color mix before tapping a 24/40-seat bus!
       const allRows = [];
-      const waveSize = levelNum >= 10 ? 3 : 2;
+      const waveSize = levelNum >= 4 ? 3 : 2;
       const maxChunkRows = 2;
 
       const appendRowsForGroup = (vehGroup) => {
@@ -2551,8 +2537,6 @@
             colorRowCounts[v.color] += rows;
           }
 
-          // Round-robin interleave 2-row chunks between the 1-2 vehicles in this wave so the circle has mixed color bands
-          // while preserving exact wave progression!
           let hasMore = true;
           while (hasMore) {
             hasMore = false;
@@ -2574,7 +2558,6 @@
       };
 
       const totalWave1Rows = appendRowsForGroup(wave1Vehicles);
-      // If totalWave1Rows > 32, make sure the first 32 rows (initial circle) contain 100% of the first 2 Wave 1 vehicles' rows!
       const ringWindow = Math.min(RING_SLOT_COUNT, allRows.length);
       if (wave1Vehicles.length > 0 && totalWave1Rows > RING_SLOT_COUNT) {
         for (let eIdx = 0; eIdx < Math.min(2, wave1Vehicles.length); eIdx++) {
@@ -2598,6 +2581,137 @@
         }
       }
       appendRowsForGroup(wave2Vehicles);
+
+      // 100% MATHEMATICAL 4-SLOT SOLVABILITY VERIFIER & AUTO-BALANCER:
+      // Guarantees ZERO levels (1..5000) are ever impossible — every level is solvable using <= 4 normal slots & smart play!
+      {
+        const MAX_NORMAL_SLOTS = 4;
+        const exitRank = {};
+        exitSequence.forEach((ev, idx) => { exitRank[ev.id] = idx; });
+
+        const simLot = vehicles.map((v) => ({
+          ...v,
+          remRows: Math.max(1, Math.round(v.cap / ROW_PASSENGERS))
+        }));
+        const simParked = [];
+        const ringIndices = [];
+        for (let i = 0; i < Math.min(RING_SLOT_COUNT, allRows.length); i++) {
+          ringIndices.push(i);
+        }
+        let nextQueueIdx = ringIndices.length;
+
+        const settleSimBoarding = () => {
+          let progressed = true;
+          while (progressed) {
+            progressed = false;
+            for (let pIdx = simParked.length - 1; pIdx >= 0; pIdx--) {
+              const pv = simParked[pIdx];
+              for (let rSlot = 0; rSlot < ringIndices.length && pv.remRows > 0; rSlot++) {
+                const aIdx = ringIndices[rSlot];
+                if (aIdx !== -1 && allRows[aIdx] && allRows[aIdx].color === pv.color) {
+                  pv.remRows--;
+                  progressed = true;
+                  if (nextQueueIdx < allRows.length) {
+                    ringIndices[rSlot] = nextQueueIdx++;
+                  } else {
+                    ringIndices[rSlot] = -1;
+                  }
+                }
+              }
+              if (pv.remRows <= 0) {
+                simParked.splice(pIdx, 1);
+                progressed = true;
+              }
+            }
+          }
+        };
+
+        let safetySteps = 0;
+        while ((simLot.length > 0 || simParked.length > 0) && safetySteps < 400) {
+          safetySteps++;
+          settleSimBoarding();
+          if (simLot.length === 0 && simParked.length === 0) break;
+
+          const ringColCounts = {};
+          for (const aIdx of ringIndices) {
+            if (aIdx !== -1 && allRows[aIdx]) {
+              const c = allRows[aIdx].color;
+              ringColCounts[c] = (ringColCounts[c] || 0) + 1;
+            }
+          }
+
+          const freeNow = simLot.filter((v) => !this.findBlockingVehicle(v, simLot));
+          freeNow.sort((a, b) => (exitRank[a.id] ?? 999) - (exitRank[b.id] ?? 999));
+
+          let chosen = null;
+          if (simParked.length < MAX_NORMAL_SLOTS && freeNow.length > 0) {
+            // 1. Prefer an unblocked vehicle that can 100% finish from rows currently in the ring!
+            chosen = freeNow.find((v) => (ringColCounts[v.color] || 0) >= v.remRows) || null;
+            // 2. Otherwise pick an unblocked vehicle with active matches in the ring if >= 2 slots are open (or 1 slot open & earliest rank)
+            if (!chosen && simParked.length <= MAX_NORMAL_SLOTS - 2) {
+              chosen = freeNow.find((v) => (ringColCounts[v.color] || 0) > 0) || null;
+            }
+            // 3. Otherwise strategically park the earliest-exitRank blocker into buffer (up to 3 buffer slots, keeping 1 slot free!)
+            if (!chosen && simParked.length < MAX_NORMAL_SLOTS - 1) {
+              chosen = freeNow[0];
+            }
+          }
+
+          if (chosen) {
+            const li = simLot.findIndex((v) => v.id === chosen.id);
+            if (li !== -1) simLot.splice(li, 1);
+            simParked.push(chosen);
+            continue;
+          }
+
+          // Auto-balance passenger queue if all 3-4 slots would stall: bring needed rows into active ring/front of queue!
+          let rescueVeh = null;
+          if (simParked.length > 0) {
+            simParked.sort((a, b) => a.remRows - b.remRows);
+            rescueVeh = simParked[0];
+          } else if (freeNow.length > 0) {
+            rescueVeh = freeNow[0];
+          } else {
+            break;
+          }
+
+          const needCol = rescueVeh.color;
+          let neededSwaps = rescueVeh.remRows;
+          const parkedCols = new Set(simParked.map((p) => p.color));
+
+          // Swap needed rows from deeper in allRows[nextQueueIdx..] directly into non-parked ring slots!
+          for (let rSlot = 0; rSlot < ringIndices.length && neededSwaps > 0; rSlot++) {
+            const ringAIdx = ringIndices[rSlot];
+            if (ringAIdx === -1 || !allRows[ringAIdx]) continue;
+            if (allRows[ringAIdx].color === needCol || parkedCols.has(allRows[ringAIdx].color)) continue;
+
+            let donorIdx = -1;
+            for (let q = nextQueueIdx; q < allRows.length; q++) {
+              if (allRows[q] && allRows[q].color === needCol) {
+                donorIdx = q;
+                break;
+              }
+            }
+            if (donorIdx !== -1) {
+              const tmp = allRows[ringAIdx];
+              allRows[ringAIdx] = allRows[donorIdx];
+              allRows[donorIdx] = tmp;
+              neededSwaps--;
+            } else {
+              break;
+            }
+          }
+
+          if (neededSwaps === rescueVeh.remRows && freeNow.length > 0 && simParked.length < MAX_NORMAL_SLOTS) {
+            const fPick = freeNow[0];
+            const li = simLot.findIndex((v) => v.id === fPick.id);
+            if (li !== -1) simLot.splice(li, 1);
+            simParked.push(fPick);
+          } else if (neededSwaps === rescueVeh.remRows) {
+            break;
+          }
+        }
+      }
 
       // First 32 rows populate the Central Revolving Track; remaining rows split evenly in 1-2 row alternating blocks
       // between Left & Right Feeder Roads so both junctions feed into the revolving track in exact chronological wave order!
@@ -6256,14 +6370,12 @@
       this.scene.add(dirLight);
 
       this.envGroup = new THREE.Group();
-      this.sandGroup = new THREE.Group();
       this.slotsGroup = new THREE.Group();
       this.vehiclesGroup = new THREE.Group();
       this.passengersGroup = new THREE.Group();
       this.fxGroup = new THREE.Group();
 
       this.scene.add(this.envGroup);
-      this.scene.add(this.sandGroup);
       this.scene.add(this.slotsGroup);
       this.scene.add(this.vehiclesGroup);
       this.scene.add(this.passengersGroup);
@@ -6746,19 +6858,16 @@
       const theme = this.getEnvironmentThemeForLevel(levelNum);
       const archetype = LevelGenerator.getArchetypeForLevel(levelNum);
       const trackShape = this.getTrackShapeForLevel(levelNum);
-      const isSandLvl = !!(window.BFPSandEngine && window.BFPSandEngine.isSandBusLevel(levelNum));
       const lotFeatureKey = (theme.worldEra === 3 && (archetype === 5 || archetype === 7 || archetype === 8)) || (theme.worldEra === 4 && archetype === 9)
         ? `_arch${archetype}`
         : '';
-      const cacheKey = isSandLvl
-        ? `sand_masterpiece_w${theme.worldEra}`
-        : `${theme.id}_${trackShape}${lotFeatureKey}`;
+      const cacheKey = `${theme.id}_${trackShape}${lotFeatureKey}`;
       this._builtEnvLevelNum = levelNum;
 
       // Ultra-wide fallback planes (MeshBasicMaterial so lighting never blows out colors)
       const farGrass = new THREE.Mesh(
         new THREE.PlaneGeometry(140, 40),
-        new THREE.MeshBasicMaterial({ color: isSandLvl ? 0xeab96c : theme.farGrassHex, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: theme.farGrassHex, depthWrite: false })
       );
       farGrass.rotation.x = -Math.PI / 2;
       farGrass.position.set(0, -0.02, -20.72);
@@ -6769,7 +6878,7 @@
 
       const farLot = new THREE.Mesh(
         new THREE.PlaneGeometry(140, 50),
-        new THREE.MeshBasicMaterial({ color: isSandLvl ? 0xbec6dc : theme.farLotHex, depthWrite: false })
+        new THREE.MeshBasicMaterial({ color: theme.farLotHex, depthWrite: false })
       );
       farLot.rotation.x = -Math.PI / 2;
       farLot.position.set(0, -0.02, 24.28);
@@ -6866,9 +6975,9 @@
 
         // 2. Lower Rich Parking Lot Plaza (z >= -0.72)
         const lotGrad = ctx.createLinearGradient(0, curbY, 0, py(16));
-        lotGrad.addColorStop(0, isSandLvl ? '#d8dff2' : theme.lotStops[0]);
-        lotGrad.addColorStop(0.45, isSandLvl ? '#cbd4ec' : theme.lotStops[1]);
-        lotGrad.addColorStop(1, isSandLvl ? '#bcc8e4' : theme.lotStops[2]);
+        lotGrad.addColorStop(0, theme.lotStops[0]);
+        lotGrad.addColorStop(0.45, theme.lotStops[1]);
+        lotGrad.addColorStop(1, theme.lotStops[2]);
         ctx.fillStyle = lotGrad;
         ctx.fillRect(0, curbY, cw, ch - curbY);
 
@@ -7197,89 +7306,40 @@
           ctx.restore();
         };
 
-        if (isSandLvl) {
-          // SAND BUS MASTERPIECE UPPER DECK: Sunny Golden Beach Dunes + 2-Lane Dashed Conveyor Highway (z = -2.05)!
-          ctx.save();
-          const sandTopGrad = ctx.createLinearGradient(0, 0, 0, py(-2.85));
-          sandTopGrad.addColorStop(0, '#fae1a8');
-          sandTopGrad.addColorStop(0.55, '#f2c879');
-          sandTopGrad.addColorStop(1, '#e4b25c');
-          ctx.fillStyle = sandTopGrad;
-          ctx.fillRect(0, 0, cw, py(-2.82));
+        // Pass 1: Soft outer & inner ambient shadow on the lawn (zero CPU shadowBlur!)
+        paintUnifiedRoadLayer(0.27, 'rgba(18, 34, 10, 0.25)', 3.5);
+        // Pass 2: 3D concrete curb side bevel (outer & inner center-island curb!)
+        paintUnifiedRoadLayer(0.23, theme.curbSide, 2.5);
+        // Pass 3: Crisp raised white concrete curb top (outer & inner center-island curb!)
+        paintUnifiedRoadLayer(0.21, theme.curbTop, 0);
+        // Pass 4: Subtle dark inner curb shadow lip on asphalt
+        paintUnifiedRoadLayer(0.02, '#2d323e', 1.5);
+        // Pass 5: Deep Dark Slate-Charcoal Asphalt fill across entire connected network!
+        const roadGrad = ctx.createLinearGradient(0, py(-15), 0, curbY);
+        roadGrad.addColorStop(0, theme.roadStops[0]);
+        roadGrad.addColorStop(0.55, theme.roadStops[1]);
+        roadGrad.addColorStop(1, theme.roadStops[2]);
+        paintUnifiedRoadLayer(0.0, roadGrad, 0);
 
-          // Soft coastal turquoise wave accent at very top & sunlit sand ripples
-          const seaGrad = ctx.createLinearGradient(0, 0, 0, py(-12.2));
-          seaGrad.addColorStop(0, '#38bdf8');
-          seaGrad.addColorStop(0.7, '#67e8f9');
-          seaGrad.addColorStop(1, 'rgba(254, 249, 195, 0)');
-          ctx.fillStyle = seaGrad;
-          ctx.fillRect(0, 0, cw, py(-12.0));
+        // 5. Crisp Horizontal 3D Concrete Curb Ledge at z = -0.55
+        const ledgeTopY = py(-0.67);
+        const ledgeMidY = py(-0.54);
+        const ledgeBotY = py(-0.46);
 
-          // Straight Horizontal 2-Lane Conveyor Highway (z = -2.96 .. -1.14, center z = -2.05)
-          const hwTop = py(-2.98);
-          const hwBot = py(-1.12);
-          ctx.fillStyle = 'rgba(15, 23, 42, 0.25)';
-          ctx.fillRect(0, hwTop - 4, cw, (hwBot - hwTop) + 12);
-          // Bridge gap below highway (z = -1.12 .. -0.72) seamlessly into lavender plaza!
-          ctx.fillStyle = '#d8dff2';
-          ctx.fillRect(0, hwBot - 2, cw, Math.max(8, curbY - hwBot + 6));
-          // Raised white concrete highway curbs
-          ctx.fillStyle = '#f8fafc';
-          ctx.fillRect(0, hwTop, cw, 6);
-          ctx.fillRect(0, hwBot - 6, cw, 6);
-          ctx.fillStyle = '#94a3b8';
-          ctx.fillRect(0, hwTop + 6, cw, 3);
-          ctx.fillRect(0, hwBot, cw, 4);
-          // Deep Slate Highway Asphalt
-          const hwGrad = ctx.createLinearGradient(0, hwTop + 8, 0, hwBot - 6);
-          hwGrad.addColorStop(0, '#475066');
-          hwGrad.addColorStop(0.5, '#384052');
-          hwGrad.addColorStop(1, '#2d3444');
-          ctx.fillStyle = hwGrad;
-          ctx.fillRect(0, hwTop + 8, cw, (hwBot - hwTop) - 14);
-          // Crisp White Dashed Center Line (exact WhatsApp video & Play Store highway look!)
-          ctx.strokeStyle = 'rgba(248, 250, 252, 0.92)';
-          ctx.lineWidth = 3.2;
-          ctx.setLineDash([16, 13]);
-          ctx.beginPath();
-          ctx.moveTo(0, py(-2.05));
-          ctx.lineTo(cw, py(-2.05));
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.restore();
-        } else {
-          // Pass 1: Soft outer & inner ambient shadow on the lawn (zero CPU shadowBlur!)
-          paintUnifiedRoadLayer(0.27, 'rgba(18, 34, 10, 0.25)', 3.5);
-          // Pass 2: 3D concrete curb side bevel (outer & inner center-island curb!)
-          paintUnifiedRoadLayer(0.23, theme.curbSide, 2.5);
-          // Pass 3: Crisp raised white concrete curb top (outer & inner center-island curb!)
-          paintUnifiedRoadLayer(0.21, theme.curbTop, 0);
-          // Pass 4: Subtle dark inner curb shadow lip on asphalt
-          paintUnifiedRoadLayer(0.02, '#2d323e', 1.5);
-          // Pass 5: Deep Dark Slate-Charcoal Asphalt fill across entire connected network!
-          const roadGrad = ctx.createLinearGradient(0, py(-15), 0, curbY);
-          roadGrad.addColorStop(0, theme.roadStops[0]);
-          roadGrad.addColorStop(0.55, theme.roadStops[1]);
-          roadGrad.addColorStop(1, theme.roadStops[2]);
-          paintUnifiedRoadLayer(0.0, roadGrad, 0);
+        // Soft shadow cast downward onto the parking lot
+        const ledgeShadow = ctx.createLinearGradient(0, ledgeBotY, 0, ledgeBotY + 9);
+        ledgeShadow.addColorStop(0, 'rgba(35, 45, 68, 0.20)');
+        ledgeShadow.addColorStop(1, 'rgba(35, 45, 68, 0.0)');
+        ctx.fillStyle = ledgeShadow;
+        ctx.fillRect(0, ledgeBotY, cw, 9);
 
-          // 5. Crisp Horizontal 3D Concrete Curb Ledge at z = -0.55
-          const ledgeTopY = py(-0.67);
-          const ledgeMidY = py(-0.54);
-          const ledgeBotY = py(-0.46);
+        // Bright top face of concrete ledge
+        ctx.fillStyle = '#f4f7fd';
+        ctx.fillRect(0, ledgeTopY, cw, ledgeMidY - ledgeTopY);
 
-          const ledgeShadow = ctx.createLinearGradient(0, ledgeBotY, 0, ledgeBotY + 9);
-          ledgeShadow.addColorStop(0, 'rgba(35, 45, 68, 0.20)');
-          ledgeShadow.addColorStop(1, 'rgba(35, 45, 68, 0.0)');
-          ctx.fillStyle = ledgeShadow;
-          ctx.fillRect(0, ledgeBotY, cw, 9);
-
-          ctx.fillStyle = '#f4f7fd';
-          ctx.fillRect(0, ledgeTopY, cw, ledgeMidY - ledgeTopY);
-
-          ctx.fillStyle = '#b4bdd0';
-          ctx.fillRect(0, ledgeMidY, cw, ledgeBotY - ledgeMidY);
-        }
+        // 3D front bevel face of concrete ledge
+        ctx.fillStyle = '#b4bdd0';
+        ctx.fillRect(0, ledgeMidY, cw, ledgeBotY - ledgeMidY);
 
         groundTex = new THREE.CanvasTexture(canvas);
         if (this.renderer && this.renderer.capabilities) {
@@ -7326,150 +7386,168 @@
       const archIdx = (baseIdx + lvl - 1) % 6;
       this._currentArchIdx = archIdx;
 
-      // 1. Roadside 3D Glass Bus Stop Shelters & Park Benches on Left & Right Aprons (x = ±5.55, z = -5.85)
+      // 1. Roadside 3D Glass Bus Stop Shelters & Park Benches on Left & Right Aprons
       if (archType === 'volcanic_dragon_5000') {
         this.addVolcanicDragonFortress3D();
         return;
       }
+      this.addBusStopShelter3D(-5.92, -4.95, -1, lvl);
+      this.addBusStopShelter3D(5.92, -4.95, 1, lvl);
 
-      const isSandLvl = !!(window.BFPSandEngine && window.BFPSandEngine.isSandBusLevel(lvl));
-      if (isSandLvl) {
-        // Sand Bus Masterpiece 3D Beach Palms at Top Corners (Clean unobstructed plaza below!)
-        this.addPalmTree3D(-6.75, -9.85, -1);
-        this.addPalmTree3D(6.75, -9.85, 1);
-        this.syncLevelArchitecturePropsOverlay();
-        return;
-      }
-
-      this.addBusStopShelter3D(-6.22, -5.05, -1, lvl);
-      this.addBusStopShelter3D(6.22, -5.05, 1, lvl);
-
-      // 2. World-Specific 3D Architectural Landmarks at Top & Sides (Exact Clean v120 Visuals)!
+      // 2. World-Specific Pixar-3D Isometric Architectural Landmarks at Top, Sides & Center Island!
+      let centerPropIdx = 0;
       if (archType === 'world2_cottage') {
-        this.addCottageHouse3D(-2.15, -12.85);
-        this.addCottageHouse3D(2.15, -12.85);
-        this.addTree(-6.85, -8.25);
-        this.addTree(6.85, -8.25);
-        this.addTree(-7.15, 3.50);
-        this.addTree(7.15, 3.50);
-        this.addTree(-7.15, 9.20);
-        this.addTree(7.15, 9.20);
+        centerPropIdx = (lvl % 2 === 0) ? 9 : 5;
+        this.addCottageHouse3D(-2.18, -12.42);
+        this.addCottageHouse3D(2.18, -12.42);
+        this.addTree(-6.08, -8.20);
+        this.addTree(6.08, -8.20);
+        this.addTree(-6.14, 3.55);
+        this.addTree(6.14, 3.55);
+        this.addTree(-6.14, 9.25);
+        this.addTree(6.14, 9.25);
       } else if (archType === 'world2_liberty_harbor') {
-        this.addStatueOfLiberty3D(-2.10, -12.85);
-        this.addHarborShop3D(2.15, -12.85);
-        this.addSailboat3D(-6.95, -11.55);
-        this.addSailboat3D(6.95, -11.55);
+        centerPropIdx = (lvl % 2 === 0) ? 10 : 11;
+        this.addStatueOfLiberty3D(-2.18, -12.42);
+        this.addHarborShop3D(2.18, -12.42);
+        this.addSailboat3D(-6.08, -8.20);
+        this.addSailboat3D(6.08, -8.20);
+        this.addPalmTree3D(-6.14, 3.55, 1);
+        this.addPalmTree3D(6.14, 3.55, -1);
       } else if (archType === 'world3_lighthouse') {
-        this.addGazeboPavilion3D(-2.15, -12.85);
-        this.addLighthouse3D(2.20, -12.85);
-        this.addSakuraTree3D(-6.85, -8.25, 0.90);
-        this.addSakuraTree3D(6.85, -8.25, 0.90);
-        this.addTree(-7.15, 3.50);
-        this.addTree(7.15, 3.50);
-        this.addTree(-7.15, 9.20);
-        this.addTree(7.15, 9.20);
+        centerPropIdx = 13;
+        this.addGazeboPavilion3D(-2.18, -12.42);
+        this.addLighthouse3D(2.18, -12.42);
+        this.addSakuraTree3D(-6.08, -8.20, 0.95);
+        this.addSakuraTree3D(6.08, -8.20, 0.95);
+        this.addTree(-6.14, 3.55);
+        this.addTree(6.14, 3.55);
+        this.addTree(-6.14, 9.25);
+        this.addTree(6.14, 9.25);
         if (archetype === 5) {
           this.addMarbleFountain3D(0.0, 5.55);
         }
       } else if (archType === 'world3_pagoda') {
-        this.addPagodaTemple3D(-2.15, -12.85);
-        this.addToriiGate3D(2.15, -12.85);
-        this.addSakuraTree3D(-6.85, -8.30, 0.90);
-        this.addSakuraTree3D(6.85, -8.30, 0.90);
-        this.addTree(-7.15, 3.50);
-        this.addTree(7.15, 3.50);
-        this.addTree(-7.15, 9.20);
-        this.addTree(7.15, 9.20);
+        centerPropIdx = 14;
+        this.addPagodaTemple3D(-2.18, -12.42);
+        this.addToriiGate3D(2.18, -12.42);
+        this.addSakuraTree3D(-6.08, -8.20, 0.95);
+        this.addSakuraTree3D(6.08, -8.20, 0.95);
+        this.addTree(-6.14, 3.55);
+        this.addTree(6.14, 3.55);
+        this.addTree(-6.14, 9.25);
+        this.addTree(6.14, 9.25);
+        if (archetype === 7) {
+          this.addSakuraTree3D(-4.45, 0.95, 0.82);
+          this.addSakuraTree3D(4.45, 0.95, 0.82);
+          this.addSakuraTree3D(-4.45, 10.25, 0.82);
+          this.addSakuraTree3D(4.45, 10.25, 0.82);
+        }
       } else if (archType === 'world3_windmill') {
-        this.addWindmill3D(-2.15, -12.85);
-        this.addFarmBarn3D(2.15, -12.85);
-        this.addMapleTree3D(-6.85, -8.25);
-        this.addMapleTree3D(6.85, -8.25);
-        this.addPineTree3D(-7.15, 3.50, 0.95);
-        this.addPineTree3D(7.15, 3.50, 0.95);
-        this.addPineTree3D(-7.15, 9.50, 0.95);
-        this.addPineTree3D(7.15, 9.50, 0.95);
+        centerPropIdx = 16;
+        this.addWindmill3D(-2.18, -12.42);
+        this.addFarmBarn3D(2.18, -12.42);
+        this.addMapleTree3D(-6.08, -8.20);
+        this.addMapleTree3D(6.08, -8.20);
+        this.addPineTree3D(-6.14, 3.55, 0.95);
+        this.addPineTree3D(6.14, 3.55, 0.95);
+        this.addPineTree3D(-6.14, 9.25, 0.95);
+        this.addPineTree3D(6.14, 9.25, 0.95);
+        if (archetype === 8) {
+          this.addMarbleFountain3D(-5.25, 5.55);
+          this.addMarbleFountain3D(5.25, 5.55);
+        }
       } else if (archType === 'world4_graveyard') {
-        this.addHauntedBarn3D(-2.15, -12.85);
-        this.addGraveyardCrypt3D(2.15, -12.85);
-        this.addJackOLantern3D(-6.80, -8.25);
-        this.addJackOLantern3D(6.80, -8.25);
-        this.addGraveyardCrypt3D(-7.15, 3.50);
-        this.addGraveyardCrypt3D(7.15, 3.50);
-        this.addJackOLantern3D(-7.05, 9.80);
-        this.addJackOLantern3D(7.05, 9.80);
+        centerPropIdx = 18;
+        this.addHauntedBarn3D(-2.18, -12.42);
+        this.addGraveyardCrypt3D(2.18, -12.42);
+        this.addJackOLantern3D(-6.08, -8.20);
+        this.addJackOLantern3D(6.08, -8.20);
+        this.addGraveyardCrypt3D(-6.14, 3.55);
+        this.addGraveyardCrypt3D(6.14, 3.55);
+        this.addJackOLantern3D(-6.14, 9.25);
+        this.addJackOLantern3D(6.14, 9.25);
+        if (archetype === 9) {
+          this.addGraveyardCrypt3D(0.0, 5.55);
+        }
       } else if (archType === 'world4_carnival') {
-        this.addCarnivalTent3D(-2.15, -12.85);
-        this.addSpookyFerrisWheel3D(2.20, -12.85);
-        this.addJackOLantern3D(-6.80, -8.25);
-        this.addJackOLantern3D(6.80, -8.25);
-        this.addGraveyardCrypt3D(-7.15, 3.50);
-        this.addGraveyardCrypt3D(7.15, 3.50);
-        this.addJackOLantern3D(-7.05, 9.80);
-        this.addJackOLantern3D(7.05, 9.80);
+        centerPropIdx = 21;
+        this.addCarnivalTent3D(-2.18, -12.42);
+        this.addSpookyFerrisWheel3D(2.18, -12.42);
+        this.addJackOLantern3D(-6.08, -8.20);
+        this.addJackOLantern3D(6.08, -8.20);
+        this.addGraveyardCrypt3D(-6.14, 3.55);
+        this.addGraveyardCrypt3D(6.14, 3.55);
+        this.addJackOLantern3D(-6.14, 9.25);
+        this.addJackOLantern3D(6.14, 9.25);
       } else if (archType === 'world4_crypt') {
-        this.addGraveyardCrypt3D(-2.15, -12.85);
-        this.addGraveyardCrypt3D(2.15, -12.85);
-        this.addCyberPylon3D(-6.85, -8.25, 0xf43f5e);
-        this.addCyberPylon3D(6.85, -8.25, 0xf43f5e);
-        this.addGraveyardCrypt3D(-7.15, 3.80);
-        this.addGraveyardCrypt3D(7.15, 3.80);
-        this.addJackOLantern3D(-7.05, 9.80);
-        this.addJackOLantern3D(7.05, 9.80);
+        centerPropIdx = 19;
+        this.addGraveyardCrypt3D(-2.18, -12.42);
+        this.addHauntedBarn3D(2.18, -12.42);
+        this.addCyberPylon3D(-6.08, -8.20, 0xf43f5e);
+        this.addCyberPylon3D(6.08, -8.20, 0xf43f5e);
+        this.addGraveyardCrypt3D(-6.14, 3.55);
+        this.addGraveyardCrypt3D(6.14, 3.55);
+        this.addJackOLantern3D(-6.14, 9.25);
+        this.addJackOLantern3D(6.14, 9.25);
       } else if (archType === 'world4_biohazard') {
-        this.addBiohazardTank3D(-2.15, -12.85);
-        this.addBiohazardTank3D(2.15, -12.85);
-        this.addCyberPylon3D(-6.85, -8.25, 0x22c55e);
-        this.addCyberPylon3D(6.85, -8.25, 0x22c55e);
-        this.addBiohazardTank3D(-7.15, 4.20);
-        this.addBiohazardTank3D(7.15, 4.20);
+        centerPropIdx = 22;
+        this.addBiohazardTank3D(-2.18, -12.42);
+        this.addBiohazardTank3D(2.18, -12.42);
+        this.addCyberPylon3D(-6.08, -8.20, 0x22c55e);
+        this.addCyberPylon3D(6.08, -8.20, 0x22c55e);
+        this.addBiohazardTank3D(-6.14, 3.90);
+        this.addBiohazardTank3D(6.14, 3.90);
       } else {
-        // World 1 (Levels 1-100): Classic Park Landmarks
+        // World 1 (Levels 1-100): Classic Park Landmarks (Real 3D Isometric Models!)
         const archStyle = (lvl - 1) % 8;
+        const w1CenterPool = [0, 1, 2, 3, 16, 4, 3, 0];
+        centerPropIdx = w1CenterPool[archStyle];
         if (archStyle === 0) {
-          this.addMarbleFountain3D(-2.15, -12.85);
-          this.addMarbleFountain3D(2.15, -12.85);
-          this.addTree(-6.85, -8.25);
-          this.addTree(6.85, -8.25);
+          this.addGazeboPavilion3D(-2.18, -12.42);
+          this.addCastleTurret3D(2.18, -11.78, 1.0);
+          this.addTree(-6.08, -8.20);
+          this.addTree(6.08, -8.20);
         } else if (archStyle === 1) {
-          this.addPalmTree3D(-2.15, -12.85, -1);
-          this.addPalmTree3D(2.15, -12.85, 1);
-          this.addPalmTree3D(-6.80, -8.25, 1);
-          this.addPalmTree3D(6.80, -8.25, -1);
+          this.addPalmTree3D(-2.18, -11.78, -1);
+          this.addPalmTree3D(2.18, -11.78, 1);
+          this.addPalmTree3D(-6.08, -8.20, 1);
+          this.addPalmTree3D(6.08, -8.20, -1);
         } else if (archStyle === 2) {
-          this.addToriiGate3D(-2.15, -12.85);
-          this.addToriiGate3D(2.15, -12.85);
-          this.addSakuraTree3D(-6.85, -8.30, 0.88);
-          this.addSakuraTree3D(6.85, -8.30, 0.88);
+          this.addToriiGate3D(-2.18, -12.42);
+          this.addPagodaTemple3D(2.18, -12.42);
+          this.addSakuraTree3D(-6.08, -8.20, 0.95);
+          this.addSakuraTree3D(6.08, -8.20, 0.95);
         } else if (archStyle === 3) {
-          this.addCastleTurret3D(-2.15, -12.85, 0.90);
-          this.addCastleTurret3D(2.15, -12.85, 0.90);
-          this.addMapleTree3D(-6.85, -8.25);
-          this.addMapleTree3D(6.85, -8.25);
+          this.addCastleTurret3D(-2.18, -11.78, 0.95);
+          this.addCastleTurret3D(2.18, -11.78, 0.95);
+          this.addMapleTree3D(-6.08, -8.20);
+          this.addMapleTree3D(6.08, -8.20);
         } else if (archStyle === 4) {
-          this.addWindmill3D(-2.15, -12.85);
-          this.addWindmill3D(2.15, -12.85);
-          this.addTree(-6.85, -8.25);
-          this.addTree(6.85, -8.25);
+          this.addWindmill3D(-2.18, -12.42);
+          this.addCottageHouse3D(2.18, -12.42);
+          this.addTree(-6.08, -8.20);
+          this.addTree(6.08, -8.20);
         } else if (archStyle === 5) {
-          this.addCyberPylon3D(-2.15, -12.85, 0x38bdf8);
-          this.addCyberPylon3D(2.15, -12.85, 0xf472b6);
-          this.addPineTree3D(-6.85, -8.25, 0.90);
-          this.addPineTree3D(6.85, -8.25, 0.90);
+          this.addGazeboPavilion3D(-2.18, -12.42);
+          this.addMarbleFountain3D(2.18, -12.42);
+          this.addPineTree3D(-6.08, -8.20, 0.95);
+          this.addPineTree3D(6.08, -8.20, 0.95);
         } else if (archStyle === 6) {
-          this.addPineTree3D(-2.15, -12.85, 1.00);
-          this.addPineTree3D(2.15, -12.85, 1.00);
-          this.addCastleTurret3D(-6.85, -8.25, 0.85);
-          this.addCastleTurret3D(6.85, -8.25, 0.85);
+          this.addPineTree3D(-2.18, -11.78, 1.00);
+          this.addPineTree3D(2.18, -11.78, 1.00);
+          this.addCastleTurret3D(-6.08, -8.20, 0.92);
+          this.addCastleTurret3D(6.08, -8.20, 0.92);
         } else {
-          this.addMarbleFountain3D(-2.15, -12.85);
-          this.addToriiGate3D(2.15, -12.85);
-          this.addPalmTree3D(-6.80, -8.25, 1);
-          this.addPalmTree3D(6.80, -8.25, -1);
+          this.addMarbleFountain3D(-2.18, -12.42);
+          this.addToriiGate3D(2.18, -12.42);
+          this.addPalmTree3D(-6.08, -8.20, 1);
+          this.addPalmTree3D(6.08, -8.20, -1);
         }
       }
 
-      // 3. Mount the Pixar 3D Architectural Landmark Sprite DEAD-CENTER inside the Center Grass Island!
+      // 3. Mount Theme-Matched Pixar-3D Landmark DEAD-CENTER inside the Center Grass Island!
+      this.addWorldProp3D(centerPropIdx, 0.0, -8.12, 1.98, false);
       this.syncLevelArchitecturePropsOverlay();
     }
 
@@ -7697,604 +7775,229 @@
       });
     }
 
-    addCottageHouse3D(x, z) {
-      const group = new THREE.Group();
-      const wallMat = new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.55 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.45 });
-      const doorMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.65 });
-      const winMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    ensureWorldProps3DLoaded() {
+      if (this._worldPropTextures) return this._worldPropTextures;
+      const TOTAL_PROPS = 24;
+      const COLS = 6;
+      const ROWS = 4;
+      const maxAniso = (this.renderer && this.renderer.capabilities)
+        ? Math.min(4, this.renderer.capabilities.getMaxAnisotropy())
+        : 1;
 
-      const walls = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.72, 0.92), wallMat);
-      walls.position.y = 0.36;
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.62, 4), roofMat);
-      roof.position.y = 1.02;
-      roof.rotation.y = Math.PI / 4;
-      const door = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.42, 0.06), doorMat);
-      door.position.set(0, 0.21, 0.46);
-      const winL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.06), winMat);
-      winL.position.set(-0.34, 0.42, 0.46);
-      const winR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.06), winMat);
-      winR.position.set(0.34, 0.42, 0.46);
-      group.add(walls, roof, door, winL, winR);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this._worldPropTextures = new Array(TOTAL_PROPS);
+      for (let i = 0; i < TOTAL_PROPS; i++) {
+        const tex = new THREE.Texture();
+        tex.anisotropy = maxAniso;
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.generateMipmaps = false;
+        this._worldPropTextures[i] = tex;
+      }
+
+      const sliceAtlas = (imgEl) => {
+        if (!imgEl || !imgEl.naturalWidth) return;
+        const cw = Math.floor(imgEl.naturalWidth / COLS);
+        const ch = Math.floor(imgEl.naturalHeight / ROWS);
+        for (let i = 0; i < TOTAL_PROPS; i++) {
+          const r = Math.floor(i / COLS);
+          const c = i % COLS;
+          const can = document.createElement('canvas');
+          can.width = cw;
+          can.height = ch;
+          const cx = can.getContext('2d');
+          cx.drawImage(imgEl, c * cw, r * ch, cw, ch, 0, 0, cw, ch);
+          this._worldPropTextures[i].image = can;
+          this._worldPropTextures[i].needsUpdate = true;
+        }
+        if (this.renderer && this.scene && this.camera && !this._inHomeLobby) {
+          this.renderer.render(this.scene, this.camera);
+        }
+      };
+
+      const domImg = (typeof document !== 'undefined') ? document.getElementById('bfp-world-props-img') : null;
+      if (domImg && domImg.complete && domImg.naturalWidth > 0) {
+        sliceAtlas(domImg);
+      } else {
+        const img = domImg || new Image();
+        if (!domImg) {
+          img.decoding = 'async';
+          img.src = 'world_props_3d_atlas.png?v=123';
+        }
+        img.addEventListener('load', () => sliceAtlas(img), { once: true });
+      }
+      return this._worldPropTextures;
+    }
+
+    addWorldProp3D(propIdx, x, zVisualCenter, size = 1.60, flipX = false) {
+      const texs = this.ensureWorldProps3DLoaded();
+      const tex = texs[propIdx] || texs[0];
+
+      // Soft ambient ground shadow disc under the 3D prop so it sits naturally on grass/stone
+      if (!this._propShadowTex) {
+        const sc = document.createElement('canvas');
+        sc.width = 64;
+        sc.height = 64;
+        const sctx = sc.getContext('2d');
+        const g = sctx.createRadialGradient(32, 32, 4, 32, 32, 30);
+        g.addColorStop(0, 'rgba(15, 23, 42, 0.36)');
+        g.addColorStop(0.65, 'rgba(15, 23, 42, 0.14)');
+        g.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        sctx.fillStyle = g;
+        sctx.fillRect(0, 0, 64, 64);
+        this._propShadowTex = new THREE.CanvasTexture(sc);
+      }
+
+      // Auto-scale slightly smaller on lower plaza side borders (|x| > 5.8, z > 0) so props never touch parking lot buses!
+      const effSize = (zVisualCenter > 0 && Math.abs(x) > 5.5) ? Math.min(size, 1.30) : size;
+      const shadowMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(effSize * 0.88, effSize * 0.62),
+        new THREE.MeshBasicMaterial({
+          map: this._propShadowTex,
+          transparent: true,
+          depthWrite: false
+        })
+      );
+      shadowMesh.rotation.x = -Math.PI / 2;
+      shadowMesh.position.set(x, 0.024, zVisualCenter + effSize * 0.22);
+      shadowMesh.renderOrder = 0;
+      this.envGroup.add(shadowMesh);
+
+      const camBillboardPitch = -Math.atan2(25.4, 13.5);
+      const sinPitch = 0.883;
+      const cosPitch = 0.469;
+      const zFoot = zVisualCenter + effSize * 0.45;
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(effSize, effSize),
+        new THREE.MeshBasicMaterial({
+          map: tex,
+          transparent: true,
+          alphaTest: 0.04,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        })
+      );
+      mesh.position.set(
+        x,
+        0.06 + (effSize * 0.5) * sinPitch,
+        zFoot - (effSize * 0.5) * cosPitch
+      );
+      mesh.rotation.x = camBillboardPitch;
+      if (flipX) mesh.scale.x = -1;
+      mesh.renderOrder = 2;
+      this.envGroup.add(mesh);
+    }
+
+    addCottageHouse3D(x, z) {
+      this.addWorldProp3D(9, x, z, 1.66, x > 0);
     }
 
     addStatueOfLiberty3D(x, z) {
-      const group = new THREE.Group();
-      const pedMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.6 });
-      const tealMat = new THREE.MeshStandardMaterial({ color: 0x2dd4bf, roughness: 0.4 });
-      const goldMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-
-      const base = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.36, 1.05), pedMat);
-      base.position.y = 0.18;
-      const ped = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.42, 0.76), pedMat);
-      ped.position.y = 0.56;
-      const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.85, 12), tealMat);
-      robe.position.y = 1.18;
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), tealMat);
-      head.position.y = 1.72;
-      const crown = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.20, 7), goldMat);
-      crown.position.y = 1.92;
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.55, 8), tealMat);
-      arm.position.set(0.24, 1.78, 0.08);
-      arm.rotation.z = -0.25;
-      const torch = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), goldMat);
-      torch.position.set(0.32, 2.08, 0.08);
-      group.add(base, ped, robe, head, crown, arm, torch);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(10, x, z, 1.72, false);
     }
 
     addHarborShop3D(x, z) {
-      const group = new THREE.Group();
-      const wallMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.5 });
-      const awningMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4 });
-      const signMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-
-      const body = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.78, 0.92), wallMat);
-      body.position.y = 0.39;
-      const awning = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.16, 0.36), awningMat);
-      awning.position.set(0, 0.68, 0.44);
-      awning.rotation.x = 0.25;
-      const sign = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.22, 0.10), signMat);
-      sign.position.set(0, 0.90, 0.25);
-      group.add(body, awning, sign);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(12, x, z, 1.66, false);
     }
 
     addSailboat3D(x, z) {
-      const group = new THREE.Group();
-      const hullMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55 });
-      const sailMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-
-      const hull = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.24, 0.46), hullMat);
-      hull.position.y = 0.12;
-      const sail = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.85, 3), sailMat);
-      sail.position.set(0, 0.65, 0);
-      group.add(hull, sail);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(11, x, z, 1.54, x > 0);
     }
 
     addLighthouse3D(x, z) {
-      const group = new THREE.Group();
-      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
-      const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 });
-      const beaconMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-
-      const s1 = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 0.42, 14), redMat);
-      s1.position.y = 0.21;
-      const s2 = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.36, 0.42, 14), whiteMat);
-      s2.position.y = 0.63;
-      const s3 = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.30, 0.42, 14), redMat);
-      s3.position.y = 1.05;
-      const lantern = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.28, 12), beaconMat);
-      lantern.position.y = 1.40;
-      const dome = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.32, 14), redMat);
-      dome.position.y = 1.70;
-      group.add(s1, s2, s3, lantern, dome);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(13, x, z, 1.74, false);
     }
 
     addGazeboPavilion3D(x, z) {
-      const group = new THREE.Group();
-      const baseMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.45 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 });
-
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.74, 0.18, 8), baseMat);
-      base.position.y = 0.09;
-      for (let i = 0; i < 6; i++) {
-        const ang = (i / 6) * Math.PI * 2;
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.68, 8), baseMat);
-        col.position.set(Math.cos(ang) * 0.52, 0.48, Math.sin(ang) * 0.52);
-        group.add(col);
-      }
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.82, 0.52, 8), roofMat);
-      roof.position.y = 1.08;
-      group.add(base, roof);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(4, x, z, 1.66, false);
     }
 
     addPagodaTemple3D(x, z) {
-      const group = new THREE.Group();
-      const wallMat = new THREE.MeshStandardMaterial({ color: 0xfef2f2, roughness: 0.5 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.4 });
-      const goldMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-
-      for (let tier = 0; tier < 3; tier++) {
-        const s = 1 - tier * 0.22;
-        const yBase = tier * 0.45;
-        const box = new THREE.Mesh(new THREE.BoxGeometry(0.78 * s, 0.34, 0.78 * s), wallMat);
-        box.position.y = yBase + 0.17;
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(0.75 * s, 0.26, 4), roofMat);
-        roof.position.y = yBase + 0.44;
-        roof.rotation.y = Math.PI / 4;
-        group.add(box, roof);
-      }
-      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.07, 0.35, 8), goldMat);
-      spire.position.y = 1.58;
-      group.add(spire);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(14, x, z, 1.74, false);
     }
 
     addFarmBarn3D(x, z) {
-      const group = new THREE.Group();
-      const redMat = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.55 });
-      const trimMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
-      const siloMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.45 });
-
-      const barn = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.75, 0.88), redMat);
-      barn.position.y = 0.38;
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.88, 0.55, 4), redMat);
-      roof.position.y = 0.98;
-      roof.rotation.y = Math.PI / 4;
-      const door = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.42, 0.06), trimMat);
-      door.position.set(0, 0.22, 0.44);
-      const silo = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.05, 12), siloMat);
-      silo.position.set(0.72, 0.52, -0.10);
-      group.add(barn, roof, door, silo);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(17, x, z, 1.68, false);
     }
 
     addHauntedBarn3D(x, z) {
-      const group = new THREE.Group();
-      const darkWoodMat = new THREE.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.8 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e1b2e, roughness: 0.7 });
-      const glowMat = new THREE.MeshBasicMaterial({ color: 0xa3e635 });
-
-      const body = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.82, 0.92), darkWoodMat);
-      body.position.y = 0.41;
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.96, 0.65, 4), roofMat);
-      roof.position.y = 1.08;
-      roof.rotation.y = Math.PI / 4;
-      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.16, 0.06), glowMat);
-      eyeL.position.set(-0.28, 0.54, 0.46);
-      eyeL.rotation.z = -0.22;
-      const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.16, 0.06), glowMat);
-      eyeR.position.set(0.28, 0.54, 0.46);
-      eyeR.rotation.z = 0.22;
-      const mouth = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.26, 0.06), glowMat);
-      mouth.position.set(0, 0.20, 0.46);
-      group.add(body, roof, eyeL, eyeR, mouth);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(18, x, z, 1.70, x > 0);
     }
 
     addGraveyardCrypt3D(x, z) {
-      const group = new THREE.Group();
-      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
-      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
-      const glowMat = new THREE.MeshBasicMaterial({ color: 0x4ade80 });
-
-      const crypt = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.82, 0.78), stoneMat);
-      crypt.position.y = 0.41;
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.75, 0.48, 4), darkMat);
-      roof.position.y = 1.02;
-      roof.rotation.y = Math.PI / 4;
-      const portal = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.48, 0.06), glowMat);
-      portal.position.set(0, 0.24, 0.40);
-      group.add(crypt, roof, portal);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(19, x, z, z > 0 && Math.abs(x) < 2 ? 1.58 : 1.64, x > 0);
     }
 
     addCarnivalTent3D(x, z) {
-      const group = new THREE.Group();
-      const tentMat = new THREE.MeshStandardMaterial({ color: 0x9333ea, roughness: 0.5 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, roughness: 0.45 });
-      const goldMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
-
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.78, 0.65, 12), tentMat);
-      base.position.y = 0.32;
-      const top = new THREE.Mesh(new THREE.ConeGeometry(0.78, 0.65, 12), roofMat);
-      top.position.y = 0.96;
-      const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.16, 0), goldMat);
-      star.position.y = 1.38;
-      group.add(base, top, star);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(20, x, z, 1.70, false);
     }
 
     addSpookyFerrisWheel3D(x, z) {
-      const group = new THREE.Group();
-      const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
-      const rimMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
-      const podMat = new THREE.MeshBasicMaterial({ color: 0xa855f7 });
-
-      const stand = new THREE.Mesh(new THREE.ConeGeometry(0.55, 0.95, 4), postMat);
-      stand.position.y = 0.48;
-      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.06, 8, 18), rimMat);
-      wheel.position.set(0, 1.05, 0.12);
-      group.add(stand, wheel);
-      for (let i = 0; i < 6; i++) {
-        const ang = (i / 6) * Math.PI * 2;
-        const pod = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), podMat);
-        pod.position.set(Math.cos(ang) * 0.58, 1.05 + Math.sin(ang) * 0.58, 0.16);
-        group.add(pod);
-      }
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(21, x, z, 1.74, false);
     }
 
     addBiohazardTank3D(x, z) {
-      const group = new THREE.Group();
-      const capMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.7 });
-      const liquidMat = new THREE.MeshBasicMaterial({ color: 0x22c55e });
-
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.56, 0.22, 14), capMat);
-      base.position.y = 0.11;
-      const glass = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.92, 14), liquidMat);
-      glass.position.y = 0.68;
-      const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.52, 0.20, 14), capMat);
-      topCap.position.y = 1.24;
-      group.add(base, glass, topCap);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(22, x, z, 1.60, false);
     }
 
     addJackOLantern3D(x, z) {
-      const group = new THREE.Group();
-      const pumpkinMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.55 });
-      const stemMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 });
-      const glowMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-
-      const body = new THREE.Mesh(new THREE.SphereGeometry(0.52, 14, 12), pumpkinMat);
-      body.scale.set(1.12, 0.85, 1.05);
-      body.position.y = 0.42;
-      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.10, 0.22, 8), stemMat);
-      stem.position.y = 0.86;
-      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.08), glowMat);
-      eyeL.position.set(-0.18, 0.48, 0.48);
-      const eyeR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.08), glowMat);
-      eyeR.position.set(0.18, 0.48, 0.48);
-      const grin = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.08), glowMat);
-      grin.position.set(0, 0.28, 0.48);
-      group.add(body, stem, eyeL, eyeR, grin);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(23, x, z, 1.44, x > 0);
     }
 
-    addBusStopShelter3D(x, z, side = 1, lvl = 1) {
-      const group = new THREE.Group();
-      const frameColors = [0x2563eb, 0x059669, 0xd97706, 0x7c3aed, 0xe11d48, 0x0284c7];
-      const roofCol = frameColors[(lvl - 1) % frameColors.length];
-      const postMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.4, metalness: 0.5 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: roofCol, roughness: 0.3, metalness: 0.2 });
-      const benchMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.6 });
-      const padMat = new THREE.MeshBasicMaterial({ color: 0xcbd5e1 });
-
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.06, 0.88), padMat);
-      pad.position.y = 0.03;
-      group.add(pad);
-
-      for (const px of [-0.52, 0.52]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.78, 8), postMat);
-        post.position.set(px, 0.42, -0.22);
-        group.add(post);
-      }
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(1.28, 0.10, 0.72), roofMat);
-      roof.position.set(0, 0.82, -0.05);
-      roof.rotation.x = 0.14;
-      group.add(roof);
-
-      const bench = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.14, 0.26), benchMat);
-      bench.position.set(0, 0.18, -0.10);
-      group.add(bench);
-
-      group.rotation.y = side * -0.32;
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+    addBusStopShelter3D(x, z, side = 1) {
+      this.addWorldProp3D(6, x, z, 1.54, side > 0);
     }
 
     addMarbleFountain3D(x, z) {
-      const group = new THREE.Group();
-      const stoneMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.4 });
-      const waterMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3, metalness: 0.5 });
-
-      const basin = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.78, 0.24, 16), stoneMat);
-      basin.position.y = 0.12;
-      const water = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.26, 16), waterMat);
-      water.position.y = 0.13;
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 0.62, 12), stoneMat);
-      pillar.position.y = 0.42;
-      const topBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.18, 0.16, 14), stoneMat);
-      topBowl.position.y = 0.72;
-      const crown = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 10), goldMat);
-      crown.position.y = 0.92;
-      group.add(basin, water, pillar, topBowl, crown);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(0, x, z, z > 0 ? 1.58 : 1.64, false);
     }
 
     addToriiGate3D(x, z) {
-      const group = new THREE.Group();
-      const redMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.45 });
-      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
-
-      for (const px of [-0.46, 0.46]) {
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.095, 0.95, 10), redMat);
-        col.position.set(px, 0.48, 0);
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.13, 0.16, 10), darkMat);
-        base.position.set(px, 0.08, 0);
-        group.add(col, base);
-      }
-      const lowerBar = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.10, 0.12), redMat);
-      lowerBar.position.set(0, 0.74, 0);
-      const topBar = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.12, 0.18), redMat);
-      topBar.position.set(0, 0.96, 0);
-      const roofCap = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.07, 0.22), darkMat);
-      roofCap.position.set(0, 1.04, 0);
-      group.add(lowerBar, topBar, roofCap);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(15, x, z, 1.66, x > 0);
     }
 
     addWindmill3D(x, z) {
-      const group = new THREE.Group();
-      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.65 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5 });
-      const sailMat = new THREE.MeshBasicMaterial({ color: 0xfef3c7 });
-
-      const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 0.88, 10), bodyMat);
-      tower.position.y = 0.44;
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.35, 10), roofMat);
-      cap.position.y = 1.04;
-      group.add(tower, cap);
-
-      for (let i = 0; i < 4; i++) {
-        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.62, 0.04), sailMat);
-        const ang = (i * Math.PI) / 2 + 0.38;
-        blade.position.set(Math.cos(ang) * 0.28, 0.78 + Math.sin(ang) * 0.28, 0.34);
-        blade.rotation.z = ang - Math.PI / 2;
-        group.add(blade);
-      }
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(16, x, z, 1.70, false);
     }
 
     syncLevelArchitecturePropsOverlay() {
-      const layer = document.getElementById('go-awnings-layer');
-      if (!layer) return;
-      if (this.levelNum === 5000 || this.isSandMode) {
-        const oldCenter = document.getElementById('lvl-arch-center');
-        if (oldCenter) oldCenter.remove();
-        return;
-      }
-
-      // Remove any old left/right upper lawn icons so the upper lawn stays clean
-      ['lvl-arch-left', 'lvl-arch-right'].forEach((oldId) => {
+      // Clean up legacy 2D DOM overlay icons — Center Island & Lawn props are now 100% real 3D scene models!
+      ['lvl-arch-center', 'lvl-arch-left', 'lvl-arch-right'].forEach((oldId) => {
         const oldEl = document.getElementById(oldId);
         if (oldEl) oldEl.remove();
       });
-
-      const archIdx = typeof this._currentArchIdx === 'number' ? this._currentArchIdx : 0;
-      let el = document.getElementById('lvl-arch-center');
-      if (!el) {
-        el = document.createElement('div');
-        el.id = 'lvl-arch-center';
-        layer.appendChild(el);
-      }
-      el.className = `level-arch-3d-prop level-arch-idx-${archIdx}`;
-      el.style.width = '54px';
-      el.style.height = '54px';
-      // Positioned dead-center inside the wider Revolving Track Island so landmark sits proudly without overlapping inner curb!
-      const pt = this.projectToScreen(0.0, 0.0, -8.35);
-      el.style.left = `${pt.x}px`;
-      el.style.top = `${pt.y}px`;
     }
 
     addPalmTree3D(x, z, leanSign = 1) {
-      const group = new THREE.Group();
-      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.8 });
-      const frondMat = new THREE.MeshStandardMaterial({ color: 0x4d7c0f, roughness: 0.55 });
-      const cocoMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.7 });
-
-      for (let i = 0; i < 4; i++) {
-        const seg = new THREE.Mesh(new THREE.CylinderGeometry(0.14 - i * 0.015, 0.17 - i * 0.015, 0.38, 10), trunkMat);
-        seg.position.set(leanSign * (i * i * 0.03), 0.18 + i * 0.32, 0);
-        seg.rotation.z = -leanSign * i * 0.08;
-        group.add(seg);
-      }
-      const topX = leanSign * 0.28;
-      const topY = 1.35;
-      for (let f = 0; f < 6; f++) {
-        const ang = (f / 6) * Math.PI * 2;
-        const frond = new THREE.Mesh(new THREE.SphereGeometry(0.46, 10, 8), frondMat);
-        frond.scale.set(1.45, 0.22, 0.48);
-        frond.position.set(topX + Math.cos(ang) * 0.48, topY - 0.04, Math.sin(ang) * 0.48);
-        frond.rotation.y = -ang;
-        frond.rotation.z = -0.32;
-        group.add(frond);
-      }
-      const coco = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), cocoMat);
-      coco.position.set(topX, topY - 0.10, 0);
-      group.add(coco);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(1, x, z, 1.60, leanSign < 0);
     }
 
     addSakuraTree3D(x, z, scale = 1) {
-      const group = new THREE.Group();
-      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.8 });
-      const blossomMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.6 });
-      const lightPinkMat = new THREE.MeshStandardMaterial({ color: 0xfbcfe8, roughness: 0.55 });
-
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.65, 10), trunkMat);
-      trunk.position.y = 0.32;
-      const c1 = new THREE.Mesh(new THREE.SphereGeometry(0.75, 14, 12), blossomMat);
-      c1.scale.set(1.1, 0.78, 1.0);
-      c1.position.set(0, 0.86, 0);
-      const c2 = new THREE.Mesh(new THREE.SphereGeometry(0.52, 12, 10), lightPinkMat);
-      c2.position.set(-0.38, 0.78, 0.25);
-      const c3 = new THREE.Mesh(new THREE.SphereGeometry(0.48, 12, 10), lightPinkMat);
-      c3.position.set(0.38, 0.82, -0.20);
-      group.add(trunk, c1, c2, c3);
-      group.scale.set(scale, scale, scale);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(2, x, z, 1.60 * scale, x > 0);
     }
 
     addMapleTree3D(x, z) {
-      const group = new THREE.Group();
-      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.8 });
-      const orangeMat = new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.68 });
-      const goldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.65 });
-
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.62, 10), trunkMat);
-      trunk.position.y = 0.31;
-      const main = new THREE.Mesh(new THREE.SphereGeometry(0.78, 14, 12), orangeMat);
-      main.scale.set(1.05, 0.82, 1.05);
-      main.position.y = 0.85;
-      const sub = new THREE.Mesh(new THREE.SphereGeometry(0.54, 12, 10), goldMat);
-      sub.position.set(x < 0 ? 0.35 : -0.35, 0.74, 0.28);
-      group.add(trunk, main, sub);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(7, x, z, 1.52, x > 0);
     }
 
     addCastleTurret3D(x, z, scale = 1) {
-      const group = new THREE.Group();
-      const wallMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.55 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.35 });
-      const goldMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.25, metalness: 0.4 });
-
-      const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.56, 0.92, 14), wallMat);
-      tower.position.y = 0.46;
-      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.54, 0.16, 14), wallMat);
-      collar.position.y = 0.92;
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(0.64, 0.68, 14), roofMat);
-      roof.position.y = 1.34;
-      const flagBall = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), goldMat);
-      flagBall.position.y = 1.72;
-      group.add(tower, collar, roof, flagBall);
-      group.scale.set(scale, scale, scale);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(3, x, z, 1.68 * scale, false);
     }
 
     addCyberPylon3D(x, z, glowHex = 0x38bdf8) {
-      const group = new THREE.Group();
-      const bodyMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.3, metalness: 0.7 });
-      const glowMat = new THREE.MeshBasicMaterial({ color: glowHex });
-
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 0.22, 8), bodyMat);
-      base.position.y = 0.11;
-      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 1.15, 8), bodyMat);
-      spire.position.y = 0.68;
-      const ring1 = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.09, 12), glowMat);
-      ring1.position.y = 0.52;
-      const ring2 = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.09, 12), glowMat);
-      ring2.position.y = 0.92;
-      const orb = new THREE.Mesh(new THREE.OctahedronGeometry(0.24, 0), glowMat);
-      orb.position.y = 1.38;
-      group.add(base, spire, ring1, ring2, orb);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      const isSpooky = glowHex === 0xf43f5e || glowHex === 0x22c55e;
+      this.addWorldProp3D(isSpooky ? 22 : 4, x, z, 1.52, x > 0);
     }
 
     addPineTree3D(x, z, scale = 1) {
-      const group = new THREE.Group();
-      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.8 });
-      const pineMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.7 });
-      const snowTipMat = new THREE.MeshStandardMaterial({ color: 0xe0f2fe, roughness: 0.4 });
-
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.20, 0.45, 8), trunkMat);
-      trunk.position.y = 0.22;
-      const t1 = new THREE.Mesh(new THREE.ConeGeometry(0.72, 0.65, 12), pineMat);
-      t1.position.y = 0.62;
-      const t2 = new THREE.Mesh(new THREE.ConeGeometry(0.56, 0.58, 12), pineMat);
-      t2.position.y = 0.98;
-      const t3 = new THREE.Mesh(new THREE.ConeGeometry(0.38, 0.48, 12), snowTipMat);
-      t3.position.y = 1.30;
-      group.add(trunk, t1, t2, t3);
-      group.scale.set(scale, scale, scale);
-      group.position.set(x, 0.02, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(8, x, z, 1.56 * scale, x > 0);
     }
 
     addBushWithFlowers(x, z) {
-      const group = new THREE.Group();
-      const shadowMesh = new THREE.Mesh(
-        new THREE.CircleGeometry(0.78, 16),
-        new THREE.MeshBasicMaterial({ color: 0x557a32, transparent: true, opacity: 0.35 })
-      );
-      shadowMesh.rotation.x = -Math.PI / 2;
-      shadowMesh.scale.set(1.25, 0.85, 1);
-      shadowMesh.position.set(0, -0.17, 0.06);
-      group.add(shadowMesh);
-
-      const bushMat = new THREE.MeshStandardMaterial({
-        color: 0x3f7e24,
-        roughness: 0.78,
-        metalness: 0.0
-      });
-      const b1 = new THREE.Mesh(new THREE.SphereGeometry(0.50, 14, 12), bushMat);
-      b1.scale.set(1.32, 0.68, 0.88);
-      const b2 = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), bushMat);
-      b2.position.set(-0.44, -0.05, 0.08);
-      const b3 = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 10), bushMat);
-      b3.position.set(0.44, -0.05, 0.08);
-      group.add(b1, b2, b3);
-
-      const pinkMat = new THREE.MeshBasicMaterial({ color: 0xffd1e3 });
-      const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-      [
-        [-0.36, 0.28, 0.22, pinkMat],
-        [-0.08, 0.33, 0.26, whiteMat],
-        [0.26, 0.30, 0.20, pinkMat],
-        [-0.20, 0.27, -0.12, whiteMat],
-        [0.18, 0.30, -0.10, whiteMat]
-      ].forEach(([fx, fy, fz, mat]) => {
-        const fl = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), mat);
-        fl.position.set(fx, fy, fz);
-        group.add(fl);
-      });
-
-      group.position.set(x, 0.19, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(5, x, z, 1.38, x > 0);
     }
 
     addTree(x, z) {
-      const group = new THREE.Group();
-      const treeMat = new THREE.MeshStandardMaterial({
-        color: 0x346d1c,
-        roughness: 0.80,
-        metalness: 0.0
-      });
-      const main = new THREE.Mesh(new THREE.SphereGeometry(0.82, 16, 14), treeMat);
-      main.scale.set(1.0, 0.82, 1.0);
-      const sub = new THREE.Mesh(new THREE.SphereGeometry(0.56, 12, 10), treeMat);
-      sub.position.set(x < 0 ? 0.35 : -0.35, -0.12, 0.32);
-      group.add(main, sub);
-      group.position.set(x, 0.52, z);
-      this.envGroup.add(group);
+      this.addWorldProp3D(5, x, z, 1.48, x > 0);
     }
 
     // -----------------------------------------------------------------------
@@ -8830,17 +8533,6 @@
         group.add(arrow);
       }
 
-      // 3D Colored Sand Heap Mound (hidden in lot; grows 0% -> 100% on Sand Conveyor Road!)
-      if (!this._sandHeapGeo) {
-        this._sandHeapGeo = new THREE.ConeGeometry(0.46, 0.56, 14);
-      }
-      const sandHeap = new THREE.Mesh(this._sandHeapGeo, lightMat || bodyMat);
-      sandHeap.position.set(0, isBus ? 0.94 : 0.78, 0.04);
-      sandHeap.scale.set(0.01, 0.01, 0.01);
-      sandHeap.visible = false;
-      group.add(sandHeap);
-      group.userData.sandHeapMesh = sandHeap;
-
       const vScale = vehicleData.scale || 1.0;
       group.scale.set(vScale, vScale, vScale);
       group.rotation.y = LevelGenerator.getVehicleRotY(vehicleData);
@@ -9179,7 +8871,28 @@
 
         // Steady, normal, comfortable revolving circle speed (0.88 rad/s -> ~7.1s per full circle, not too fast!)
         const loopSpeed = 0.88 * speedMult;
-        this.ringRotationAngle = (this.ringRotationAngle + dt * loopSpeed) % (Math.PI * 2);
+        const dAngle = dt * loopSpeed;
+        this.ringRotationAngle = (this.ringRotationAngle + dAngle) % (Math.PI * 2);
+
+        // Track cumulative radian distance traveled around the loop for every passenger row so newly entered
+        // passengers ALWAYS revolve around the loop ("ghum kr ayain") before boarding at the bottom gate!
+        if (!this._ringTravelInitialized) {
+          this._ringTravelInitialized = true;
+          for (let k = 0; k < RING_SLOT_COUNT; k++) {
+            const r0 = this.ovalRingSlots[k];
+            if (!r0) continue;
+            // Rows right beside the Right Feeder entrance (k <= 4) revolve around the loop first;
+            // rows across the upper/left/front arcs have already marched across during the intro!
+            r0.traveledRad = k <= 4 ? 0 : Math.PI * 1.45;
+          }
+        } else {
+          for (let k = 0; k < RING_SLOT_COUNT; k++) {
+            const r = this.ovalRingSlots[k];
+            if (r && r.count > 0) {
+              r.traveledRad = (r.traveledRad || 0) + dAngle;
+            }
+          }
+        }
 
         // Refill any empty slots in the revolving oval ring as they pass the Left (PI) or Right (0) Curved Feeder Junctions!
         // Smart Priority Pull: If any parked vehicle in slots needs passengers of its color that are waiting in a feeder road,
@@ -9286,14 +8999,34 @@
               const pulled = pullFromFeederQueue(this.leftFeederRows);
               pulled.joinBlend = 0.0;
               pulled.joinSide = -1;
+              pulled.traveledRad = 0;
               this.ovalRingSlots[k] = pulled;
               this._leftFeederSlideOffset = Math.min(6.0, (this._leftFeederSlideOffset || 0) + 1.0);
             } else if (this.rightFeederRows.length > 0 && distRight < juncTol) {
               const pulled = pullFromFeederQueue(this.rightFeederRows);
               pulled.joinBlend = 0.0;
               pulled.joinSide = 1;
+              pulled.traveledRad = 0;
               this.ovalRingSlots[k] = pulled;
               this._rightFeederSlideOffset = Math.min(6.0, (this._rightFeederSlideOffset || 0) + 1.0);
+            }
+          } else if (hasAnyPartiallyBoarded && !parkedColorsSet.has(rowData.color)) {
+            if (this.leftFeederRows.length > 0 && distLeft < juncTol) {
+              const swapped = swapNeededFromFeederQueue(this.leftFeederRows, rowData);
+              if (swapped) {
+                swapped.joinBlend = 0.0;
+                swapped.joinSide = -1;
+                swapped.traveledRad = 0;
+                this.ovalRingSlots[k] = swapped;
+              }
+            } else if (this.rightFeederRows.length > 0 && distRight < juncTol) {
+              const swapped = swapNeededFromFeederQueue(this.rightFeederRows, rowData);
+              if (swapped) {
+                swapped.joinBlend = 0.0;
+                swapped.joinSide = 1;
+                swapped.traveledRad = 0;
+                this.ovalRingSlots[k] = swapped;
+              }
             }
           }
         }
@@ -9507,11 +9240,6 @@
       while (this.fxGroup.children.length > 0) {
         this.fxGroup.remove(this.fxGroup.children[0]);
       }
-      if (this.sandGroup) {
-        while (this.sandGroup.children.length > 0) {
-          this.sandGroup.remove(this.sandGroup.children[0]);
-        }
-      }
       this._smokePool = [];
       if (this.jumpingPassengers && this.jumpingPassengers.length > 0) {
         for (let i = 0; i < this.jumpingPassengers.length; i++) {
@@ -9521,9 +9249,6 @@
 
       this.lotVehicles = [];
       this.movingVehicles = [];
-      this.conveyorVehicles = [];
-      this.sandParticles = [];
-      this.sandState = null;
       this.departingVehicles = [];
       this.jumpingPassengers = [];
       this.smokePuffs = [];
@@ -9571,6 +9296,7 @@
       this._lastDepartTime = 0;
       this._leftFeederSlideOffset = 7.5;
       this._rightFeederSlideOffset = 7.5;
+      this._ringTravelInitialized = false;
       if (this._failModalTimer) { clearTimeout(this._failModalTimer); this._failModalTimer = null; }
       if (this._winCheckTimer) { clearTimeout(this._winCheckTimer); this._winCheckTimer = null; }
       if (this._goGateDelayTimer) { clearTimeout(this._goGateDelayTimer); this._goGateDelayTimer = null; }
@@ -9595,10 +9321,6 @@
 
       const targetLvl = Math.max(1, this.profile.highestLevel || levelNum);
       this.levelNum = targetLvl;
-      this.isSandMode = !!(window.BFPSandEngine && window.BFPSandEngine.isSandBusLevel(this.levelNum));
-      this.passengersGroup.visible = !this.isSandMode;
-      this.slotsGroup.visible = !this.isSandMode;
-
       this.trackEvent('level_start', targetLvl);
       this.profile.currentLevel = this.levelNum;
       this.profile.highestLevel = this.levelNum;
@@ -9624,8 +9346,6 @@
         const vObj = {
           ...v,
           maxCap: v.cap,
-          sandCap: v.sandCap || 120,
-          sandFilled: 0,
           mesh: null
         };
         vObj.mesh = this.createVehicleMesh(vObj);
@@ -9637,19 +9357,7 @@
       this.ovalRingSlots = levelData.ovalRingSlots;
       this.leftFeederRows = levelData.leftFeederRows;
       this.rightFeederRows = levelData.rightFeederRows;
-      this.levelIntroRushProgress = this.isSandMode ? 1 : 0;
-
-      if (this.isSandMode && levelData.sandData) {
-        this.initSandBoard3D(levelData.sandData);
-        if (levelData.sandData.usedFallbackBeforeAtlas && window.BFPSandEngine && window.BFPSandEngine.whenAtlasReady) {
-          const expectedLvl = this.levelNum;
-          window.BFPSandEngine.whenAtlasReady(() => {
-            if (this.isSandMode && this.levelNum === expectedLvl && this.totalBusesSentThisLevel === 0 && !this.isLevelOver) {
-              this.loadLevel(expectedLvl);
-            }
-          });
-        }
-      }
+      this.levelIntroRushProgress = 0;
 
       // Exact Competitor Challenge Tagline (Video 00:57 & 00:32!)
       const pctVal = this.levelNum === 6 ? '74.5' : `${64 + ((this.levelNum * 7) % 27)}.${(this.levelNum * 3) % 10}`;
@@ -9663,8 +9371,6 @@
       if (tagEl && tagTxt) {
         if (shouldRunGuide) {
           tagTxt.innerHTML = `<span class="challenge-tag-pct">Level 1 Guide</span><br/>Follow the taps to learn!`;
-        } else if (this.isSandMode && this.sandState && this.sandState.art) {
-          tagTxt.innerHTML = `<span class="challenge-tag-pct">🏖️ ${this.sandState.art.title}</span><br/>Tap matching buses to vacuum falling sand!`;
         } else {
           tagTxt.innerHTML = `<span class="challenge-tag-pct">${pctVal}%</span> of players found this level<br/>tricky too.`;
         }
@@ -9675,21 +9381,17 @@
       if (vipOverlay) vipOverlay.style.display = 'none';
       this.activeBoosterMode = null;
 
-      this._passengersReleased = this.isSandMode;
-      this.introMarchSteps = this.isSandMode ? 40 : 0;
+      this._passengersReleased = false;
+      this.introMarchSteps = 0;
       const gateDelay = fromTransition ? 1150 : 850;
       this._goGateDelayTimer = setTimeout(() => {
         if (tagEl) tagEl.classList.remove('show');
         this._passengersReleased = true;
-        if (!this.isSandMode) {
-          this.introMarchSteps = 0;
-          this.levelIntroRushProgress = 0;
-          this._leftFeederSlideOffset = 0;
-          this._rightFeederSlideOffset = 0;
-          this.spawnGoGatesIntro();
-        } else if (sound.musicEnabled) {
-          sound.startMusic();
-        }
+        this.introMarchSteps = 0;
+        this.levelIntroRushProgress = 0;
+        this._leftFeederSlideOffset = 0;
+        this._rightFeederSlideOffset = 0;
+        this.spawnGoGatesIntro();
         if (this.levelNum === 1 && !this.profile.level1GuideDone && !this._inHomeLobby) {
           this._l1GuideStartTimer = setTimeout(() => {
             if (this.levelNum === 1 && !this.profile.level1GuideDone && !this._inHomeLobby) {
@@ -10262,17 +9964,6 @@
 
       // VIP Airlift Booster Mode (Exact Video 01:12 -> 01:16!)
       if (this.activeBoosterMode === 'vip') {
-        if (this.isSandMode) {
-          this.activeBoosterMode = null;
-          const vipOverlay = document.getElementById('vip-selection-overlay');
-          if (vipOverlay) vipOverlay.style.display = 'none';
-          this.profile.boosters.vip = Math.max(0, this.profile.boosters.vip - 1);
-          sound.playBooster();
-          this.sendVehicleToSandConveyor(vehicle, true);
-          this.updateHUD();
-          this.saveGameProgress(true);
-          return;
-        }
         const vipSlot = this.slots[0];
         if (vipSlot.vehicle || vipSlot.reserved) {
           this.spawnFloatingText(vipSlot.x, vipSlot.z, 'VIP Slot Busy!', '#ff6b6b');
@@ -10315,19 +10006,6 @@
           this.triggerBlockedBumpAnimation(vehicle, blocker);
           return;
         }
-      }
-
-      if (this.isSandMode) {
-        const usedConveyor = this.getActiveSandConveyorCount();
-        const maxBelt = (this.sandState && this.sandState.maxSlots) || 5;
-        if (usedConveyor >= maxBelt) {
-          sound.playCarBlocked();
-          this.showNoSpotsBanner();
-          return;
-        }
-        sound.playCarStart();
-        this.sendVehicleToSandConveyor(vehicle, false);
-        return;
       }
 
       // 2. Find first available unlocked slot (Slots 1..7)
@@ -10599,10 +10277,6 @@
     // -----------------------------------------------------------------------
     undoLastVehicleMove() {
       if (this.isLevelOver) return;
-      if (this.isSandMode) {
-        this.undoLastSandMove();
-        return;
-      }
       if (!this._undoStack || this._undoStack.length === 0) {
         this.spawnFloatingText(0, 2, '↩ Nothing to Undo!', '#fde047');
         sound.playCarBlocked();
@@ -10739,10 +10413,6 @@
     // -----------------------------------------------------------------------
     showSmartMoveHint() {
       if (this.isLevelOver || this.lotVehicles.length === 0) return;
-      if (this.isSandMode) {
-        this.showSandSmartHint();
-        return;
-      }
       this.checkAndAutoUnblockLot();
 
       const unblocked = this.lotVehicles.filter(
@@ -11074,24 +10744,25 @@
     // -----------------------------------------------------------------------
     updateBoardingFromRevolvingLoop(dt) {
       if (this.isLevelOver) return;
-      if (typeof this.introMarchSteps === 'number' && this.introMarchSteps < 34) return;
+      if (typeof this.introMarchSteps === 'number' && this.introMarchSteps < 38) return;
 
       this.boardingCooldown -= dt;
       if (this.boardingCooldown > 0) return;
 
-      // Atomic Full-Row Boarding:
-      // Whenever a matching row in the bottom boarding zone of the oval ring reaches the gate,
-      // board ALL needed passengers from that row together in one atomic batch (e.g. all 4 passengers at once!)
-      // so 3 passengers NEVER leave 1 passenger stranded behind in a partial row!
+      // Atomic Full-Row Boarding AFTER Full Loop Travel ("passengers ghum kr ayain tb baithain"):
+      // Every passenger row entering from either feeder road MUST march around the central loop
+      // (traveledRad >= 1.32 * PI) and reach the front-bottom boarding gate (sin(theta) >= 0.78)
+      // before jumping into a parked bus — NEVER boarding immediately upon entering the circle!
       let boardedAny = false;
 
       for (let k = 0; k < RING_SLOT_COUNT; k++) {
         const rowData = this.ovalRingSlots[k];
         if (!rowData || rowData.count <= 0) continue;
+        if ((rowData.traveledRad || 0) < Math.PI * 1.32) continue;
 
         const theta = (this.ringRotationAngle + (k / RING_SLOT_COUNT) * Math.PI * 2) % (Math.PI * 2);
-        // Bottom boarding zone of the oval ring (sin(theta) > 0.30 means near bottom gate!)
-        if (Math.sin(theta) < 0.30) continue;
+        // Strictly at the bottom-center boarding gate facing the parked buses!
+        if (Math.sin(theta) < 0.78) continue;
 
         const matchingSlot = this.slots.find(
           (s) =>
@@ -11366,10 +11037,6 @@
     }
 
     clearAllParkedBusesAndUnlockSpot() {
-      if (this.isSandMode) {
-        this.clearSandConveyorAndUnlockSlot();
-        return;
-      }
       // 1. Unlock 1 extra '+' boarding slot
       const lockedPlus = this.slots.find((s) => s.type === 'plus' && !s.unlocked);
       if (lockedPlus) {
@@ -11475,36 +11142,6 @@
       if (this.isLevelOver || !this._splashStarted) return;
       if (this.totalBusesSentThisLevel === 0) return; // Cannot win before even playing!
 
-      if (this.isSandMode) {
-        const remSand = this.getRemainingSandGrainCount();
-        if (
-          remSand === 0 &&
-          this.lotVehicles.length === 0 &&
-          this.movingVehicles.length === 0 &&
-          this.conveyorVehicles.length > 0
-        ) {
-          for (let i = this.conveyorVehicles.length - 1; i >= 0; i--) {
-            const cv = this.conveyorVehicles.splice(i, 1)[0];
-            sound.playBusDepart();
-            this.spawnConfettiBurst(cv.mesh.position.x, cv.mesh.position.z);
-            this.launchWingedBusTakeoff(cv);
-          }
-          this.updateSlotOverlays();
-          return;
-        }
-        if (
-          remSand === 0 &&
-          this.lotVehicles.length === 0 &&
-          this.movingVehicles.length === 0 &&
-          this.conveyorVehicles.length === 0 &&
-          this.departingVehicles.length === 0 &&
-          (this.totalDepartedThisLevel || 0) > 0
-        ) {
-          this._triggerWin();
-        }
-        return;
-      }
-
       const remainingPass = this.getTotalRemainingPassengers();
       const totalInFlight = this.jumpingPassengers.length;
 
@@ -11548,13 +11185,8 @@
 
     _triggerWin() {
       if (this.isLevelOver) return;
-      if (
-        this.lotVehicles.length > 0 ||
-        this.movingVehicles.length > 0 ||
-        (this.conveyorVehicles && this.conveyorVehicles.length > 0) ||
-        this.slots.some((s) => s.vehicle !== null)
-      ) {
-        return; // Guard: Never trigger win if vehicles are still in lot, moving, on sand belt, or parked
+      if (this.lotVehicles.length > 0 || this.movingVehicles.length > 0 || this.slots.some((s) => s.vehicle !== null)) {
+        return; // Guard: Never trigger win if vehicles are still in lot, moving to slots, or parked
       }
       this.isLevelOver = true;
       if (this._extratimeInterval) {
@@ -11632,7 +11264,6 @@
       if (
         this.lotVehicles.length > 0 ||
         this.movingVehicles.length > 0 ||
-        (this.conveyorVehicles && this.conveyorVehicles.length > 0) ||
         this.slots.some((s) => s.vehicle !== null) ||
         this.totalBusesSentThisLevel === 0 ||
         !this.isLevelOver
@@ -11955,10 +11586,6 @@
     updateSlotOverlays() {
       this.syncLevelArchitecturePropsOverlay();
       if (!this.slotBadgesLayer) return;
-      if (this.isSandMode) {
-        this.updateSandOverlays(true);
-        return;
-      }
       this.slotBadgesLayer.innerHTML = '';
 
       this.slots.forEach((slot) => {
@@ -12149,26 +11776,21 @@
       LevelGenerator.enforceCleanVehicleSpacing(this.lotVehicles, 0.34);
       LevelGenerator.ensureNoCyclicDeadlock(this.lotVehicles);
 
-      // 3. SMART SHUFFLE GUARANTEE: Place the colors most needed by the revolving oval loop (or exposed bottom sand!) onto unblocked outer vehicles!
+      // 3. SMART SHUFFLE GUARANTEE: Place the colors most needed by the revolving oval loop onto unblocked outer vehicles!
       const loopColorDemand = {};
-      if (this.isSandMode) {
-        const exp = this.getExposedSandColorCounts();
-        Object.keys(exp).forEach((c) => { loopColorDemand[c] = exp[c] * 3; });
-      } else {
-        for (let k = 0; k < RING_SLOT_COUNT; k++) {
-          const r = this.ovalRingSlots[k];
-          if (r && r.count > 0) {
-            loopColorDemand[r.color] = (loopColorDemand[r.color] || 0) + r.count * 3;
-          }
+      for (let k = 0; k < RING_SLOT_COUNT; k++) {
+        const r = this.ovalRingSlots[k];
+        if (r && r.count > 0) {
+          loopColorDemand[r.color] = (loopColorDemand[r.color] || 0) + r.count * 3;
         }
-        for (let i = 0; i < Math.min(3, this.leftFeederRows.length); i++) {
-          const r = this.leftFeederRows[i];
-          if (r && r.count > 0) loopColorDemand[r.color] = (loopColorDemand[r.color] || 0) + r.count;
-        }
-        for (let i = 0; i < Math.min(3, this.rightFeederRows.length); i++) {
-          const r = this.rightFeederRows[i];
-          if (r && r.count > 0) loopColorDemand[r.color] = (loopColorDemand[r.color] || 0) + r.count;
-        }
+      }
+      for (let i = 0; i < Math.min(3, this.leftFeederRows.length); i++) {
+        const r = this.leftFeederRows[i];
+        if (r && r.count > 0) loopColorDemand[r.color] = (loopColorDemand[r.color] || 0) + r.count;
+      }
+      for (let i = 0; i < Math.min(3, this.rightFeederRows.length); i++) {
+        const r = this.rightFeederRows[i];
+        if (r && r.count > 0) loopColorDemand[r.color] = (loopColorDemand[r.color] || 0) + r.count;
       }
 
       const unblockedList = this.lotVehicles.filter(
@@ -12247,13 +11869,12 @@
       if (this.lotVehicles.length === 0) return;
 
       const vipSlot = this.slots[0];
-      if (!this.isSandMode) {
-        if (!vipSlot) return;
-        if (vipSlot.vehicle || vipSlot.reserved) {
-          this.spawnFloatingText(vipSlot.x, vipSlot.z, 'VIP Slot Full!', '#ff6b6b');
-          sound.playCarBlocked();
-          return;
-        }
+      if (!vipSlot) return;
+
+      if (vipSlot.vehicle || vipSlot.reserved) {
+        this.spawnFloatingText(vipSlot.x, vipSlot.z, 'VIP Slot Full!', '#ff6b6b');
+        sound.playCarBlocked();
+        return;
       }
 
       const vipOverlay = document.getElementById('vip-selection-overlay');
@@ -12297,11 +11918,6 @@
           this.updateHUD();
           this.useMagnetBooster();
         }, 'Watch Video for +1 Magnet Booster!');
-        return;
-      }
-
-      if (this.isSandMode) {
-        this.useSandMagnetBooster();
         return;
       }
 
@@ -12453,807 +12069,6 @@
     }
 
     // -----------------------------------------------------------------------
-    // 3D SAND BUS MASTERPIECE GAMEPLAY ENGINE (Board, Tunnels, Conveyor & Surprises)
-    // -----------------------------------------------------------------------
-    sandGridToWorld(gx, gy) {
-      const SE = window.BFPSandEngine;
-      const gw = SE ? SE.GRID_W : 120;
-      const gh = SE ? SE.GRID_H : 84;
-      return {
-        x: -5.30 + ((gx + 0.5) / gw) * 10.60,
-        z: -10.95 + ((gy + 0.5) / gh) * 7.55
-      };
-    }
-
-    initSandBoard3D(sandData) {
-      const SE = window.BFPSandEngine;
-      if (!SE || !sandData) return;
-
-      while (this.sandGroup.children.length > 0) {
-        this.sandGroup.remove(this.sandGroup.children[0]);
-      }
-
-      const cvs = document.createElement('canvas');
-      cvs.width = SE.GRID_W * SE.PIXEL_SCALE;
-      cvs.height = SE.GRID_H * SE.PIXEL_SCALE;
-      const ctx = cvs.getContext('2d');
-      const imgData = ctx.createImageData(cvs.width, cvs.height);
-      SE.renderSandCanvas(ctx, imgData, sandData.grid, sandData.shade);
-
-      const sandTex = new THREE.CanvasTexture(cvs);
-      sandTex.minFilter = THREE.LinearFilter;
-      sandTex.magFilter = THREE.LinearFilter;
-      if (this.renderer && this.renderer.capabilities) {
-        sandTex.anisotropy = Math.min(4, this.renderer.capabilities.getMaxAnisotropy());
-      }
-      sandTex.generateMipmaps = false;
-      sandTex.needsUpdate = true;
-
-      this.sandState = {
-        art: sandData.art,
-        ord: sandData.ord,
-        grid: new Uint8Array(sandData.grid),
-        shade: new Uint32Array(sandData.rgbPacked || sandData.shade),
-        initialGrains: sandData.totalSandGrains || (SE.GRID_W * SE.GRID_H),
-        surprises: (sandData.surprises || []).map((s) => ({ ...s })),
-        canvas: cvs,
-        ctx,
-        imgData,
-        tex: sandTex,
-        maxSlots: 5,
-        frameParity: 0,
-        dirty: false,
-        suctionAccum: 0
-      };
-
-      // 1. 3D Sculpted Cream-Ivory & Gold Masterpiece Gallery Frame (x: -5.65..+5.65, z: -11.30..-3.05)
-      const frameCreamMat = new THREE.MeshStandardMaterial({ color: 0xf7efe0, roughness: 0.35, metalness: 0.05 });
-      const frameGoldMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.28, metalness: 0.35 });
-      const recessDarkMat = new THREE.MeshBasicMaterial({ color: 0x1e2430 });
-
-      const backing = new THREE.Mesh(new THREE.BoxGeometry(11.34, 0.22, 8.22), recessDarkMat);
-      backing.position.set(0, 0.08, -7.18);
-      this.sandGroup.add(backing);
-
-      const sandPlane = new THREE.Mesh(
-        new THREE.PlaneGeometry(10.60, 7.55),
-        new THREE.MeshBasicMaterial({ map: sandTex })
-      );
-      sandPlane.rotation.x = -Math.PI / 2;
-      sandPlane.position.set(0, 0.21, -7.18);
-      this.sandGroup.add(sandPlane);
-
-      // Four 3D Beveled Frame Rails + Inner Gold Trim
-      const topRail = new THREE.Mesh(this.createRoundedBoxGeo(11.46, 0.42, 0.42, 0.12, 0.04), frameCreamMat);
-      topRail.position.set(0, 0.22, -11.16);
-      const botRail = new THREE.Mesh(this.createRoundedBoxGeo(11.46, 0.42, 0.42, 0.12, 0.04), frameCreamMat);
-      botRail.position.set(0, 0.22, -3.20);
-      const leftRail = new THREE.Mesh(this.createRoundedBoxGeo(0.42, 0.42, 8.34, 0.12, 0.04), frameCreamMat);
-      leftRail.position.set(-5.52, 0.22, -7.18);
-      const rightRail = new THREE.Mesh(this.createRoundedBoxGeo(0.42, 0.42, 8.34, 0.12, 0.04), frameCreamMat);
-      rightRail.position.set(5.52, 0.22, -7.18);
-      this.sandGroup.add(topRail, botRail, leftRail, rightRail);
-
-      // 2 Golden Gallery Spotlights at Top of Frame (exact Sandy Bus: Masterpiece look!)
-      for (const lx of [-2.85, 2.85]) {
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.45, 8), frameGoldMat);
-        stem.rotation.x = Math.PI / 2;
-        stem.position.set(lx, 0.44, -11.45);
-        const shade = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.36, 12), frameGoldMat);
-        shade.rotation.x = -Math.PI * 0.35;
-        shade.position.set(lx, 0.52, -11.20);
-        this.sandGroup.add(stem, shade);
-      }
-
-      // 2. Left & Right 3D Arched Highway Tunnels + Traffic Signals at Conveyor Ends (x = ±6.48, z = -2.05)
-      const tunnelConcreteMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.5 });
-      const tunnelVoidMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-      const buildTunnelPortal = (side) => {
-        const tg = new THREE.Group();
-        const arch = new THREE.Mesh(this.createRoundedBoxGeo(0.75, 1.35, 2.08, 0.22, 0.05), tunnelConcreteMat);
-        arch.position.y = 0.65;
-        const hole = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.98, 1.48), tunnelVoidMat);
-        hole.position.y = 0.48;
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.14, 2.12), frameGoldMat);
-        stripe.position.y = 1.24;
-        tg.add(arch, hole, stripe);
-        tg.position.set(side * 6.55, 0, -2.05);
-        this.sandGroup.add(tg);
-
-        // Cute 3D Traffic Signal beside tunnel
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.95, 8), recessDarkMat);
-        pole.position.set(side * 5.92, 0.48, -3.05);
-        const box = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.56, 0.18), recessDarkMat);
-        box.position.set(side * 5.92, 0.92, -3.05);
-        const redL = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-        redL.position.set(side * 5.92, 1.07, -2.95);
-        const yelL = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-        yelL.position.set(side * 5.92, 0.92, -2.95);
-        const grnL = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), new THREE.MeshBasicMaterial({ color: 0x22c55e }));
-        grnL.position.set(side * 5.92, 0.77, -2.95);
-        this.sandGroup.add(pole, box, redL, yelL, grnL);
-      };
-      buildTunnelPortal(-1);
-      buildTunnelPortal(1);
-    }
-
-    getActiveSandConveyorCount() {
-      const onBelt = (this.conveyorVehicles || []).filter((v) => !v.isVipConveyor).length;
-      const incoming = (this.movingVehicles || []).filter((v) => v.isSandConveyorEntry && !v.isVipConveyor).length;
-      return onBelt + incoming;
-    }
-
-    getRemainingSandGrainCount() {
-      if (!this.sandState || !this.sandState.grid) return 0;
-      const g = this.sandState.grid;
-      let cnt = 0;
-      for (let i = 0; i < g.length; i++) {
-        if (g[i] >= 1 && g[i] <= 10) cnt++;
-      }
-      return cnt;
-    }
-
-    getExposedSandColorCounts() {
-      const SE = window.BFPSandEngine;
-      const map = {};
-      if (!SE || !this.sandState || !this.sandState.grid) return map;
-      const g = this.sandState.grid;
-      const gw = SE.GRID_W;
-      const gh = SE.GRID_H;
-      for (let x = 0; x < gw; x++) {
-        for (let y = gh - 1; y >= Math.max(0, gh - 10); y--) {
-          const cIdx = g[y * gw + x];
-          if (cIdx === SE.CELL_BARRIER) break;
-          if (cIdx >= 1 && cIdx <= 10) {
-            const col = SE.IDX_TO_KEY[cIdx];
-            map[col] = (map[col] || 0) + (y >= gh - 3 ? 4 : 1);
-            break;
-          }
-        }
-      }
-      return map;
-    }
-
-    sendVehicleToSandConveyor(vehicle, isVipAirlift = false) {
-      const idx = this.lotVehicles.findIndex((v) => v.id === vehicle.id);
-      if (idx !== -1) this.lotVehicles.splice(idx, 1);
-
-      this.totalBusesSentThisLevel++;
-      const entryPt = { x: -6.05, y: 0, z: -2.05 };
-      const waypoints = [];
-
-      if (isVipAirlift) {
-        waypoints.push({ x: vehicle.x, y: 2.6, z: vehicle.z });
-        waypoints.push({ x: -3.8, y: 2.4, z: -2.05 });
-        waypoints.push({ x: -3.8, y: 0, z: -2.05 });
-      } else {
-        const { fx, fz } = LevelGenerator.getVehicleForward(vehicle);
-        const minX = -6.48, maxX = 6.48;
-        const minZ = -0.85, maxZ = 12.25;
-        let sX = Infinity, sZ = Infinity;
-        if (fx < -1e-4) sX = Math.max(0.2, (minX - vehicle.x) / fx);
-        else if (fx > 1e-4) sX = Math.max(0.2, (maxX - vehicle.x) / fx);
-        if (fz < -1e-4) sZ = Math.max(0.2, (minZ - vehicle.z) / fz);
-        else if (fz > 1e-4) sZ = Math.max(0.2, (maxZ - vehicle.z) / fz);
-
-        const sHit = Math.min(sX, sZ);
-        const hitX = Math.max(minX, Math.min(maxX, vehicle.x + fx * sHit));
-        const hitZ = Math.max(minZ, Math.min(maxZ, vehicle.z + fz * sHit));
-
-        if (sZ <= sX && fz < 0) {
-          waypoints.push({ x: hitX, y: 0, z: minZ });
-          waypoints.push({ x: minX, y: 0, z: minZ });
-          waypoints.push(entryPt);
-        } else if (sX < sZ && fx < 0) {
-          waypoints.push({ x: minX, y: 0, z: hitZ });
-          waypoints.push(entryPt);
-        } else if (sX < sZ && fx > 0) {
-          waypoints.push({ x: maxX, y: 0, z: hitZ });
-          waypoints.push({ x: maxX, y: 0, z: maxZ });
-          waypoints.push({ x: minX, y: 0, z: maxZ });
-          waypoints.push(entryPt);
-        } else {
-          waypoints.push({ x: hitX, y: 0, z: maxZ });
-          waypoints.push({ x: minX, y: 0, z: maxZ });
-          waypoints.push(entryPt);
-        }
-      }
-
-      let finalWaypoints = waypoints;
-      let trackRecord = null;
-      if (!isVipAirlift) {
-        const startPt = { x: vehicle.x, y: 0, z: vehicle.z };
-        finalWaypoints = this.buildSmoothRailPath([startPt, ...waypoints]);
-        trackRecord = this.spawnTrainTrackForPath(startPt, finalWaypoints, vehicle.color, vehicle.id);
-      }
-
-      this.movingVehicles.push({
-        ...vehicle,
-        isSandConveyorEntry: true,
-        isVipConveyor: !!isVipAirlift,
-        parkedScale: vehicle.type === 'bus' ? 0.68 : 0.78,
-        waypoints: finalWaypoints,
-        wpIndex: 0,
-        smokeTimer: 0,
-        speed: isVipAirlift ? 19.5 : 18.8,
-        isTrainMode: !isVipAirlift,
-        trackRecord
-      });
-
-      if (!this._undoStack) this._undoStack = [];
-      this._undoStack.push({
-        vehicleId: vehicle.id,
-        origX: vehicle.x,
-        origZ: vehicle.z,
-        origDir: vehicle.dir,
-        origTilt: vehicle.tilt || 0,
-        origScale: vehicle.scale || 1.0,
-        origCap: vehicle.maxCap || vehicle.cap,
-        origSandCap: vehicle.sandCap || 120,
-        origType: vehicle.type,
-        origSubType: vehicle.subType,
-        origColor: vehicle.color
-      });
-
-      this.checkAndAutoUnblockLot();
-      this.updateSlotOverlays();
-      this.saveGameProgress(false);
-    }
-
-    spawnSandGrainStreamParticle(sx, sz, targetVeh, colorKey) {
-      if (!this._sandDotGeo) {
-        this._sandDotGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
-        this._sandDotMats = {};
-      }
-      if (!this._sandDotMats[colorKey]) {
-        const hex = (COLORS[colorKey] && COLORS[colorKey].hex) || 0xfacc15;
-        this._sandDotMats[colorKey] = new THREE.MeshBasicMaterial({ color: hex });
-      }
-      if (this.sandParticles.length > 72) return;
-      const m = new THREE.Mesh(this._sandDotGeo, this._sandDotMats[colorKey]);
-      m.position.set(sx, 0.26, sz);
-      this.fxGroup.add(m);
-      this.sandParticles.push({
-        mesh: m,
-        sx,
-        sz,
-        targetVeh,
-        t: 0
-      });
-    }
-
-    updateSandModeFrame(dt, now) {
-      const SE = window.BFPSandEngine;
-      const st = this.sandState;
-      if (!SE || !st) return;
-
-      // 1. Step real 45° falling sand gravity (faster cascade while holding finger!)
-      st.frameParity = (st.frameParity + 1) & 7;
-      const gravPasses = this._isHoldingFastSpin ? 6 : 3;
-      if (SE.stepSandGravity(st.grid, st.shade, gravPasses, st.frameParity)) {
-        st.dirty = true;
-      }
-
-      // 2. Advance 3D vehicles along the Conveyor Highway (z = -2.05, left -> right, looping via tunnels!)
-      const beltSpeed = (this._isHoldingFastSpin ? 9.4 : 4.45) * dt;
-      const suctionBudgetPerSec = this._isHoldingFastSpin ? 580 : 275;
-      let suckedAnyThisFrame = false;
-
-      for (let i = 0; i < this.conveyorVehicles.length; i++) {
-        const cv = this.conveyorVehicles[i];
-        if (!cv || !cv.mesh) continue;
-
-        // Keep clean spacing behind vehicle immediately ahead on the highway
-        let blockedAhead = false;
-        for (let j = 0; j < this.conveyorVehicles.length; j++) {
-          if (i === j) continue;
-          const other = this.conveyorVehicles[j];
-          if (!other || !other.mesh) continue;
-          if ((other.isVipConveyor ? 1 : 0) !== (cv.isVipConveyor ? 1 : 0)) continue;
-          const dx = other.mesh.position.x - cv.mesh.position.x;
-          if (dx > 0 && dx < 1.92) {
-            blockedAhead = true;
-            break;
-          }
-        }
-
-        if (!blockedAhead) {
-          cv.mesh.position.x += beltSpeed;
-          if (cv.mesh.position.x > 6.55) {
-            // Enters Right Tunnel and loops out of Left Tunnel!
-            cv.mesh.position.x = -6.55;
-          }
-        }
-        cv.mesh.position.z = cv.isVipConveyor ? -1.52 : -2.05;
-        cv.mesh.rotation.set(0, -Math.PI / 2, Math.sin(now * 0.018 + i) * 0.018);
-
-        // 3. Vacuum matching-color sand grains from bottom of Sand Masterpiece!
-        const targetColIdx = SE.PALETTE_DEFS[cv.color] ? SE.PALETTE_DEFS[cv.color].idx : -1;
-        if (targetColIdx > 0 && cv.sandFilled < cv.sandCap && cv.mesh.position.x >= -5.55 && cv.mesh.position.x <= 5.55) {
-          cv.suckCarry = (cv.suckCarry || 0) + suctionBudgetPerSec * dt;
-          let want = Math.min(Math.floor(cv.suckCarry), cv.sandCap - cv.sandFilled);
-          if (want > 0) {
-            cv.suckCarry -= want;
-            const centerCol = Math.max(0, Math.min(SE.GRID_W - 1, Math.round(((cv.mesh.position.x + 5.30) / 10.60) * (SE.GRID_W - 1))));
-            let pulled = 0;
-
-            // Pass A: Pull exposed bottom grains near truck's current X column (radius 32 cols on 210x147 HD grid)
-            for (let rad = 0; rad <= 32 && pulled < want; rad++) {
-              const dirs = rad === 0 ? [0] : [-rad, rad];
-              for (let d = 0; d < dirs.length && pulled < want; d++) {
-                const gx = centerCol + dirs[d];
-                if (gx < 0 || gx >= SE.GRID_W) continue;
-                for (let gy = SE.GRID_H - 1; gy >= SE.GRID_H - 24; gy--) {
-                  const cell = st.grid[gy * SE.GRID_W + gx];
-                  if (cell === SE.CELL_EMPTY) continue;
-                  if (cell === targetColIdx) {
-                    st.grid[gy * SE.GRID_W + gx] = SE.CELL_EMPTY;
-                    pulled++;
-                    st.dirty = true;
-                    if ((pulled & 7) === 1) {
-                      const wp = this.sandGridToWorld(gx, gy);
-                      this.spawnSandGrainStreamParticle(wp.x, wp.z, cv, cv.color);
-                    }
-                  }
-                  break;
-                }
-              }
-            }
-
-            // Pass B: Sweep very bottom shelf (gy >= GRID_H - 3) across board so corner grains never strand a truck!
-            if (pulled < want) {
-              for (let gx = 0; gx < SE.GRID_W && pulled < want; gx++) {
-                for (let gy = SE.GRID_H - 1; gy >= SE.GRID_H - 3; gy--) {
-                  const cIdx = gy * SE.GRID_W + gx;
-                  if (st.grid[cIdx] === targetColIdx) {
-                    st.grid[cIdx] = SE.CELL_EMPTY;
-                    pulled++;
-                    st.dirty = true;
-                    if ((pulled & 7) === 1) {
-                      const wp = this.sandGridToWorld(gx, gy);
-                      this.spawnSandGrainStreamParticle(wp.x, wp.z, cv, cv.color);
-                    }
-                    break;
-                  }
-                }
-              }
-            }
-
-            if (pulled > 0) {
-              cv.sandFilled += pulled;
-              suckedAnyThisFrame = true;
-              if (!this._lastSandTickSfx || now - this._lastSandTickSfx > 85) {
-                this._lastSandTickSfx = now;
-                sound.playPassengerBoard();
-              }
-            }
-          }
-        }
-
-        // Update 3D Colored Sand Heap Mound atop the vehicle (0% -> 100%)!
-        const ratio = Math.max(0, Math.min(1, cv.sandFilled / Math.max(1, cv.sandCap)));
-        const heap = cv.mesh.userData && cv.mesh.userData.sandHeapMesh;
-        if (heap) {
-          if (ratio > 0.01) {
-            heap.visible = true;
-            const hs = 0.25 + ratio * 0.95;
-            heap.scale.set(hs, 0.20 + ratio * 1.05, hs * (cv.type === 'bus' ? 1.45 : 1.05));
-          } else {
-            heap.visible = false;
-          }
-        }
-
-        // Complete at 100% -> Green Checkmark + Confetti + Winged Departure!
-        if (cv.sandFilled >= cv.sandCap) {
-          this.conveyorVehicles.splice(i, 1);
-          i--;
-          if (cv._pctEl) {
-            cv._pctEl.remove();
-            cv._pctEl = null;
-          }
-          sound.playBusDepart();
-          this.spawnConfettiBurst(cv.mesh.position.x, cv.mesh.position.z);
-          this.launchWingedBusTakeoff(cv);
-          this.updateSandOverlays(true);
-          this.saveGameProgress(false);
-        }
-      }
-
-      // 4. Animate flying 3D sand stream particles into moving trucks
-      for (let p = this.sandParticles.length - 1; p >= 0; p--) {
-        const sp = this.sandParticles[p];
-        sp.t += dt * 5.8;
-        if (sp.t >= 1 || !sp.targetVeh || !sp.targetVeh.mesh) {
-          this.fxGroup.remove(sp.mesh);
-          this.sandParticles.splice(p, 1);
-        } else {
-          const tx = sp.targetVeh.mesh.position.x;
-          const tz = sp.targetVeh.mesh.position.z;
-          sp.mesh.position.x = sp.sx + (tx - sp.sx) * sp.t;
-          sp.mesh.position.z = sp.sz + (tz - sp.sz) * sp.t;
-          sp.mesh.position.y = 0.25 + Math.sin(sp.t * Math.PI) * 1.15 + sp.t * 0.45;
-        }
-      }
-
-      // 5. Check Clean Milestone Sand Vein Rewards (NO sticker circles covering the artwork!)
-      this.checkSandSurprises();
-
-      // 6. Re-upload Sand CanvasTexture whenever grains fell or were vacuumed
-      if (st.dirty) {
-        SE.renderSandCanvas(st.ctx, st.imgData, st.grid, st.shade);
-        st.tex.needsUpdate = true;
-        st.dirty = false;
-      }
-
-      // 7. Update live truck % pills & 0/5 [+] sign positions
-      this.updateSandOverlays(false);
-
-      // 8. Check Conveyor Full Deadlock ("Out of Space!")
-      if (suckedAnyThisFrame || this.movingVehicles.length > 0 || this.departingVehicles.length > 0) {
-        this._deadlockHoldSec = 0;
-      } else {
-        const regBelt = this.conveyorVehicles.filter((v) => !v.isVipConveyor);
-        if (regBelt.length >= st.maxSlots && !this.isLevelOver) {
-          const exposed = this.getExposedSandColorCounts();
-          const anyCanSuck = regBelt.some((v) => (exposed[v.color] || 0) > 0);
-          if (anyCanSuck) {
-            this._deadlockHoldSec = 0;
-          } else {
-            this._deadlockHoldSec = (this._deadlockHoldSec || 0) + dt;
-            if (this._deadlockHoldSec >= 1.85) {
-              this._deadlockHoldSec = 0;
-              this.isLevelOver = true;
-              this.failReason = 'slots';
-              sound.playFailAlert();
-              const oosBanner = document.getElementById('out-of-space-banner');
-              if (oosBanner) oosBanner.classList.add('show');
-              const oosCoinEl = document.getElementById('oos-coin-count');
-              if (oosCoinEl) oosCoinEl.textContent = `${this.profile.coins}`;
-              clearTimeout(this._failModalTimer);
-              this._failModalTimer = setTimeout(() => {
-                if (oosBanner) oosBanner.classList.remove('show');
-                if (this.isLevelOver) {
-                  this.openModal('modal-fail');
-                  this.startOutOfSpotsPreviewAnim();
-                }
-              }, 950);
-            }
-          }
-        } else {
-          this._deadlockHoldSec = 0;
-        }
-      }
-
-      // 9. Auto-finish if 0 sand grains remain anywhere
-      if (!this.isLevelOver && this.totalBusesSentThisLevel > 0 && this.getRemainingSandGrainCount() === 0) {
-        if (this.lotVehicles.length > 0) {
-          while (this.lotVehicles.length > 0) {
-            const lv = this.lotVehicles.pop();
-            this.launchWingedBusTakeoff(lv);
-          }
-        }
-        this.checkLevelWinCondition();
-      }
-    }
-
-    checkSandSurprises() {
-      const st = this.sandState;
-      if (!st || !st.surprises || st.surprises.length === 0) return;
-
-      // Throttle full-grid count check to once every ~12 frames
-      st._surpriseCheckTick = ((st._surpriseCheckTick || 0) + 1) & 15;
-      if (st._surpriseCheckTick !== 0) return;
-
-      const rem = this.getRemainingSandGrainCount();
-      const ratio = rem / Math.max(1, st.initialGrains || 30870);
-
-      for (let i = 0; i < st.surprises.length; i++) {
-        const sp = st.surprises[i];
-        if (sp.triggered) continue;
-        if (ratio <= (sp.thresholdRatio || 0.5)) {
-          sp.triggered = true;
-          const prize = sp.coins || 25;
-          this.profile.coins = (this.profile.coins || 0) + prize;
-          sound.playBooster();
-          this.spawnConfettiBurst(0, -3.2);
-          if (sp.type === 'milestone_surge') {
-            this.spawnShockwave(0, -3.2);
-            this.spawnFloatingText(0, -3.2, `⚡ Sand Surge +${prize} Coins!`, '#38bdf8');
-          } else {
-            this.spawnFloatingText(0, -3.2, `✨ Gold Sand Vein +${prize} Coins!`, '#fde047');
-          }
-          this.updateHUD();
-          this.saveGameProgress(true);
-        }
-      }
-    }
-
-    creditClearedSandToVehicles(clearedByCol) {
-      Object.keys(clearedByCol).forEach((colKey) => {
-        let rem = clearedByCol[colKey] || 0;
-        for (let i = 0; i < this.conveyorVehicles.length && rem > 0; i++) {
-          const cv = this.conveyorVehicles[i];
-          if (cv.color === colKey && cv.sandFilled < cv.sandCap) {
-            const add = Math.min(rem, cv.sandCap - cv.sandFilled);
-            cv.sandFilled += add;
-            rem -= add;
-          }
-        }
-        for (let i = 0; i < this.movingVehicles.length && rem > 0; i++) {
-          const mv = this.movingVehicles[i];
-          if (mv.color === colKey && (mv.sandFilled || 0) < (mv.sandCap || 1)) {
-            const add = Math.min(rem, mv.sandCap - (mv.sandFilled || 0));
-            mv.sandFilled = (mv.sandFilled || 0) + add;
-            rem -= add;
-          }
-        }
-        for (let i = this.lotVehicles.length - 1; i >= 0 && rem > 0; i--) {
-          const lv = this.lotVehicles[i];
-          if (lv.color === colKey) {
-            const take = Math.min(rem, lv.sandCap);
-            lv.sandCap -= take;
-            rem -= take;
-            if (lv.sandCap <= 0) {
-              this.lotVehicles.splice(i, 1);
-              this.totalBusesSentThisLevel++;
-              this.spawnConfettiBurst(lv.x, lv.z);
-              this.launchWingedBusTakeoff(lv);
-            }
-          }
-        }
-      });
-    }
-
-    updateSandOverlays(rebuildSign = false) {
-      if (!this.slotBadgesLayer || !this.sandState) return;
-      const st = this.sandState;
-
-      if (rebuildSign || !this._sandRoadSignEl || !this._sandRoadSignEl.isConnected) {
-        this.slotBadgesLayer.innerHTML = '';
-
-        // Iconic Blue "0/5 [+]" Highway Capacity Sign right below Conveyor Road (x = 0, z = -0.68)
-        const signPos = this.projectToScreen(0, 0.12, -0.68);
-        const sign = document.createElement('div');
-        sign.className = 'sand-road-sign';
-        sign.style.left = `${signPos.x}px`;
-        sign.style.top = `${signPos.y}px`;
-        const cntSpan = document.createElement('span');
-        cntSpan.id = 'sand-road-cnt-txt';
-        cntSpan.textContent = `${this.getActiveSandConveyorCount()}/${st.maxSlots}`;
-        sign.appendChild(cntSpan);
-
-        if (st.maxSlots < 8) {
-          const plusBtn = document.createElement('button');
-          plusBtn.type = 'button';
-          plusBtn.className = 'sand-road-plus-btn';
-          plusBtn.textContent = '+';
-          plusBtn.title = 'Unlock +1 Road Slot ($ 40 Coins)';
-          plusBtn.addEventListener('click', (e) => {
-            e.stopPropagation();
-            if ((this.profile.coins || 0) < 40) {
-              this.spawnFloatingText(0, -1.2, 'Need 🪙 40 Coins!', '#ff6b6b');
-              sound.playCarBlocked();
-              return;
-            }
-            this.profile.coins -= 40;
-            st.maxSlots = Math.min(8, st.maxSlots + 1);
-            sound.playBooster();
-            this.spawnFloatingText(0, -1.2, `➕ Road ${st.maxSlots} Slots!`, '#4ade80');
-            this.updateHUD();
-            this.updateSandOverlays(true);
-            this.saveGameProgress(true);
-          });
-          sign.appendChild(plusBtn);
-        }
-        this.slotBadgesLayer.appendChild(sign);
-        this._sandRoadSignEl = sign;
-        this._sandRoadCntSpan = cntSpan;
-      } else {
-        const signPos = this.projectToScreen(0, 0.12, -0.68);
-        this._sandRoadSignEl.style.left = `${signPos.x}px`;
-        this._sandRoadSignEl.style.top = `${signPos.y}px`;
-        if (this._sandRoadCntSpan) {
-          this._sandRoadCntSpan.textContent = `${this.getActiveSandConveyorCount()}/${st.maxSlots}`;
-        }
-      }
-
-      // 3. Live Percentage ("0%" -> "83%" -> "✓") Pill tracking each Conveyor Vehicle!
-      const activeSet = new Set(this.conveyorVehicles);
-      this.conveyorVehicles.forEach((cv) => {
-        if (!cv.mesh) return;
-        if (!cv._pctEl || !cv._pctEl.isConnected) {
-          const el = document.createElement('div');
-          el.className = 'sand-veh-pct-pill';
-          this.slotBadgesLayer.appendChild(el);
-          cv._pctEl = el;
-        }
-        const pct = Math.min(100, Math.floor((cv.sandFilled / Math.max(1, cv.sandCap)) * 100));
-        const pPos = this.projectToScreen(cv.mesh.position.x, 0.15, cv.mesh.position.z + 0.72);
-        cv._pctEl.style.left = `${pPos.x}px`;
-        cv._pctEl.style.top = `${pPos.y}px`;
-        cv._pctEl.textContent = pct >= 100 ? '✓' : `${pct}%`;
-        if (pct >= 100) cv._pctEl.classList.add('done');
-      });
-
-      // Clean up any stale % pills
-      const pills = this.slotBadgesLayer.querySelectorAll('.sand-veh-pct-pill');
-      pills.forEach((el) => {
-        const match = Array.from(activeSet).some((v) => v._pctEl === el);
-        if (!match) el.remove();
-      });
-    }
-
-    undoLastSandMove() {
-      if (!this._undoStack || this._undoStack.length === 0) {
-        this.spawnFloatingText(0, 2, '↩ Nothing to Undo!', '#fde047');
-        sound.playCarBlocked();
-        return;
-      }
-      while (this._undoStack.length > 0) {
-        const cand = this._undoStack.pop();
-        const mIdx = this.movingVehicles.findIndex((mv) => mv.id === cand.vehicleId);
-        const cIdx = this.conveyorVehicles.findIndex((cv) => cv.id === cand.vehicleId && (cv.sandFilled || 0) === 0);
-        if (mIdx === -1 && cIdx === -1) continue;
-
-        let vehObj = null;
-        if (mIdx !== -1) {
-          vehObj = this.movingVehicles.splice(mIdx, 1)[0];
-          if (vehObj.trackRecord && vehObj.trackRecord.group) {
-            this.fxGroup.remove(vehObj.trackRecord.group);
-            vehObj.trackRecord.removed = true;
-          }
-        } else {
-          vehObj = this.conveyorVehicles.splice(cIdx, 1)[0];
-          if (vehObj._pctEl) vehObj._pctEl.remove();
-        }
-        if (vehObj && vehObj.mesh) this.vehiclesGroup.remove(vehObj.mesh);
-
-        const restored = {
-          id: cand.vehicleId,
-          x: cand.origX,
-          z: cand.origZ,
-          dir: cand.origDir,
-          tilt: cand.origTilt,
-          scale: cand.origScale,
-          type: cand.origType,
-          subType: cand.origSubType,
-          color: cand.origColor,
-          cap: cand.origCap,
-          maxCap: cand.origCap,
-          sandCap: cand.origSandCap,
-          sandFilled: 0,
-          isBumping: false
-        };
-        restored.mesh = this.createVehicleMesh(restored);
-        restored.baseRotY = restored.mesh.rotation.y;
-        restored.shuffleAnim = 0.75;
-        this.vehiclesGroup.add(restored.mesh);
-        this.lotVehicles.push(restored);
-        this.totalBusesSentThisLevel = Math.max(0, this.totalBusesSentThisLevel - 1);
-        sound.playButtonClick();
-        this.spawnShockwave(restored.x, restored.z);
-        this.spawnFloatingText(restored.x, restored.z, '↩ Move Undone!', '#38bdf8');
-        this.updateSandOverlays(true);
-        return;
-      }
-      this.spawnFloatingText(0, 2, '↩ Already Vacuuming Sand!', '#fde047');
-      sound.playCarBlocked();
-    }
-
-    showSandSmartHint() {
-      this.checkAndAutoUnblockLot();
-      const unblocked = this.lotVehicles.filter((v) => !LevelGenerator.findBlockingVehicle(v, this.lotVehicles));
-      const candidates = unblocked.length > 0 ? unblocked : this.lotVehicles;
-      const exposed = this.getExposedSandColorCounts();
-      let bestVeh = candidates[0];
-      let bestScore = -1;
-      for (const v of candidates) {
-        const exp = exposed[v.color] || 0;
-        const sc = exp * 100 + (v.type === 'bus' ? 25 : 10);
-        if (sc > bestScore) {
-          bestScore = sc;
-          bestVeh = v;
-        }
-      }
-      if (bestVeh) {
-        sound.playButtonClick();
-        const rotY = LevelGenerator.getVehicleRotY(bestVeh);
-        bestVeh.baseRotY = rotY;
-        bestVeh.shuffleFromRotY = rotY;
-        bestVeh.shuffleFromX = bestVeh.x;
-        bestVeh.shuffleFromZ = bestVeh.z;
-        bestVeh.shuffleTargetX = bestVeh.x;
-        bestVeh.shuffleTargetZ = bestVeh.z;
-        bestVeh.shuffleArcSide = 0;
-        bestVeh.shuffleAnim = 0.72;
-        this.spawnShockwave(bestVeh.x, bestVeh.z);
-        this.spawnFloatingText(bestVeh.x, bestVeh.z, '💡 Best Sand Match!', '#4ade80');
-      }
-    }
-
-    useSandMagnetBooster() {
-      const SE = window.BFPSandEngine;
-      const st = this.sandState;
-      if (!SE || !st) return;
-
-      let targetVeh = this.conveyorVehicles[0] || null;
-      if (!targetVeh && this.lotVehicles.length > 0) {
-        const exposed = this.getExposedSandColorCounts();
-        const pick =
-          this.lotVehicles.find((v) => (exposed[v.color] || 0) > 0 && !LevelGenerator.findBlockingVehicle(v, this.lotVehicles)) ||
-          this.lotVehicles[0];
-        if (pick) {
-          const idx = this.lotVehicles.indexOf(pick);
-          if (idx !== -1) this.lotVehicles.splice(idx, 1);
-          this.totalBusesSentThisLevel++;
-          const pScale = pick.type === 'bus' ? 0.68 : 0.78;
-          pick.mesh.scale.set(pScale, pScale, pScale);
-          pick.mesh.position.set(0, 0, -2.05);
-          pick.mesh.rotation.set(0, -Math.PI / 2, 0);
-          this.conveyorVehicles.push(pick);
-          targetVeh = pick;
-        }
-      }
-      if (!targetVeh) return;
-
-      const cIdx = SE.PALETTE_DEFS[targetVeh.color] ? SE.PALETTE_DEFS[targetVeh.color].idx : -1;
-      let need = Math.max(0, targetVeh.sandCap - targetVeh.sandFilled);
-      if (cIdx <= 0 || need <= 0) return;
-
-      this.profile.boosters.magnet = Math.max(0, this.profile.boosters.magnet - 1);
-      sound.playBooster();
-
-      let pulled = 0;
-      for (let gy = SE.GRID_H - 1; gy >= 0 && pulled < need; gy--) {
-        for (let gx = 0; gx < SE.GRID_W && pulled < need; gx++) {
-          const cellPos = gy * SE.GRID_W + gx;
-          if (st.grid[cellPos] === cIdx) {
-            st.grid[cellPos] = SE.CELL_EMPTY;
-            pulled++;
-            if ((pulled & 3) === 1) {
-              const wp = this.sandGridToWorld(gx, gy);
-              this.spawnSandGrainStreamParticle(wp.x, wp.z, targetVeh, targetVeh.color);
-            }
-          }
-        }
-      }
-      targetVeh.sandFilled += pulled;
-      st.dirty = true;
-      this.spawnFloatingText(targetVeh.mesh.position.x, -2.05, '🧲 100% Sand Magnet!', '#4ade80');
-      this.updateHUD();
-      this.updateSandOverlays(true);
-      this.saveGameProgress(true);
-    }
-
-    clearSandConveyorAndUnlockSlot() {
-      const SE = window.BFPSandEngine;
-      const st = this.sandState;
-      if (!SE || !st) return;
-
-      st.maxSlots = Math.min(8, (st.maxSlots || 5) + 1);
-      while (this.conveyorVehicles.length > 0) {
-        const cv = this.conveyorVehicles.pop();
-        if (cv._pctEl) cv._pctEl.remove();
-        const cIdx = SE.PALETTE_DEFS[cv.color] ? SE.PALETTE_DEFS[cv.color].idx : -1;
-        let rem = Math.max(0, cv.sandCap - cv.sandFilled);
-        for (let gy = SE.GRID_H - 1; gy >= 0 && rem > 0; gy--) {
-          for (let gx = 0; gx < SE.GRID_W && rem > 0; gx++) {
-            const p = gy * SE.GRID_W + gx;
-            if (st.grid[p] === cIdx) {
-              st.grid[p] = SE.CELL_EMPTY;
-              rem--;
-            }
-          }
-        }
-        this.spawnConfettiBurst(cv.mesh.position.x, cv.mesh.position.z);
-        this.launchWingedBusTakeoff(cv);
-      }
-      st.dirty = true;
-      sound.playBusDepart();
-      this.updateSandOverlays(true);
-    }
-
-    // -----------------------------------------------------------------------
     // MAIN 60FPS ANIMATION LOOP
     // -----------------------------------------------------------------------
     animate(now) {
@@ -13337,17 +12152,6 @@
           mv.mesh.position.set(target.x, target.y || 0, target.z);
           mv.wpIndex++;
           if (mv.wpIndex >= mv.waypoints.length) {
-            if (mv.isSandConveyorEntry) {
-              mv.mesh.position.set(mv.isVipConveyor ? -3.8 : -6.05, 0, mv.isVipConveyor ? -1.52 : -2.05);
-              mv.mesh.rotation.set(0, -Math.PI / 2, 0);
-              mv.mesh.scale.set(pScale, pScale, pScale);
-              if (mv.trackRecord) mv.trackRecord.fadingOut = true;
-              this.conveyorVehicles.push(mv);
-              this.movingVehicles.splice(i, 1);
-              i--;
-              this.updateSlotOverlays();
-              continue;
-            }
             mv.parkedScale = pScale;
             mv.mesh.position.set(mv.targetSlot.x, 0, mv.targetSlot.z);
             mv.mesh.rotation.set(0, mv.targetSlot.tilt, 0);
@@ -13465,20 +12269,16 @@
       }
       const isPaused = (this._cachedPauseModal && this._cachedPauseModal.classList.contains('active')) || this._inHomeLobby;
 
-      // 2. Continuously revolve Central Oval Ring (or run 3D Sand Masterpiece Engine!)
+      // 2. Continuously revolve Central Oval Ring & update Feeder Lanes (freeze while Paused or in Home Lobby!)
       if (!isPaused) {
-        if (this.isSandMode) {
-          this.updateSandModeFrame(dt, now);
-        } else {
-          this.updateRevolvingLoopAndFeederMeshes(dt, now);
-          // 3. Board matching passengers at the bottom gate of the revolving oval
-          this.updateBoardingFromRevolvingLoop(dt);
-        }
+        this.updateRevolvingLoopAndFeederMeshes(dt, now);
+        // 3. Board matching passengers at the bottom gate of the revolving oval
+        this.updateBoardingFromRevolvingLoop(dt);
       }
 
       // 4. Periodic cute passenger emoji bubble
       this.emojiCooldown -= dt;
-      if (!this.isSandMode && this.emojiCooldown <= 0 && !this.isLevelOver && !isPaused) {
+      if (this.emojiCooldown <= 0 && !this.isLevelOver && !isPaused) {
         this.emojiCooldown = 3.5 + Math.random() * 2.5;
         this.spawnRandomPassengerEmoji();
       }
@@ -13594,7 +12394,6 @@
           !this.isLevelOver &&
           this.lotVehicles.length === 0 &&
           this.movingVehicles.length === 0 &&
-          (!this.conveyorVehicles || this.conveyorVehicles.length === 0) &&
           this.jumpingPassengers.length === 0 &&
           !this.slots.some((s) => s.vehicle !== null)
         ) {

@@ -299,7 +299,7 @@
   <div class="workspace">
     <div class="stage-col">
       <div class="phone-frame">
-        <iframe id="live-3d-frame" src="/?play=1&preview=1&v=122" title="Real 3D Live Level Map Preview"></iframe>
+        <iframe id="live-3d-frame" src="/?play=1&preview=1&v=123" title="Real 3D Live Level Map Preview"></iframe>
       </div>
       <div class="stage-hint">⚡ Live Real 3D Engine • Keyboard <b>← / →</b> se bhi next/prev level dekh sakte hain (Progress safe rahega!)</div>
     </div>
@@ -330,7 +330,6 @@
     </div>
   </div>
 
-  <script src="sand_mode.js?v=122"></script>
   <script>
     (function () {
       const PAGE_SIZE = 50;
@@ -398,24 +397,20 @@
 
       function updateStats(lvl, vehicles, passengers, era, arch) {
         const isBoss5000 = lvl === 5000;
-        const isSand = !!(window.BFPSandEngine && window.BFPSandEngine.isSandBusLevel(lvl));
-        const sandSpec = isSand ? window.BFPSandEngine.getArtworkSpecForLevel(lvl) : null;
         const wEra = era || getWorldEra(lvl);
         const aId = typeof arch === 'number' ? arch : getArchForLevel(lvl);
         document.getElementById('stats-lvl').textContent = `Level ${lvl}`;
         document.getElementById('stats-sub').textContent = isBoss5000
           ? 'Final Boss • Volcanic Dragon Fortress'
-          : isSand
-            ? `🏖️ Sand Masterpiece • ${sandSpec.art.title} (${sandSpec.art.category})`
-            : `${WORLD_NAMES[wEra] || 'World 1'} — ${ARCH_NAMES[aId] || '3D Formation'}`;
+          : `${WORLD_NAMES[wEra] || 'World 1'} — ${ARCH_NAMES[aId] || '3D Formation'}`;
         if (typeof vehicles === 'number') {
           document.getElementById('stat-veh').textContent = `🚌 ${vehicles} Vehicles`;
         }
         document.getElementById('stat-pax').textContent = isBoss5000
           ? '🔥 Boss Challenge'
-          : isSand
-            ? `🎨 ${sandSpec.art.title}`
-            : '🚌 Bus Rush Mode';
+          : lvl <= 2
+            ? '⚡ Warm-Up Puzzle'
+            : '🧠 Technical 3D Puzzle';
         document.getElementById('stat-era').textContent = isBoss5000 ? '🐉 Boss Lv 5000' : `🌍 World ${wEra}`;
       }
 
@@ -431,11 +426,8 @@
           btn.type = 'button';
           btn.className = 'lvl-tile' + (lvl === currentLevel ? ' active' : '');
           btn.dataset.lvl = String(lvl);
-          const isSand = !!(window.BFPSandEngine && window.BFPSandEngine.isSandBusLevel(lvl));
           const arch = getArchForLevel(lvl);
-          const tagLabel = isSand
-            ? `🏖️ ${window.BFPSandEngine.getArtworkSpecForLevel(lvl).art.title}`
-            : (ARCH_NAMES[arch] || '3D Map');
+          const tagLabel = ARCH_NAMES[arch] || '3D Map';
           btn.innerHTML = `<span class="lt-num">Lv ${lvl}</span><span class="lt-tag">${tagLabel}</span>`;
           btn.addEventListener('click', () => goToLevel(lvl));
           grid.appendChild(btn);
