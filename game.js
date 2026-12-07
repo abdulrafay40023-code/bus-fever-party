@@ -3354,10 +3354,9 @@
         if (portalTitle) portalTitle.textContent = 'Bus Rush Party';
         const loadingSplash = document.getElementById('splash-loading');
         if (loadingSplash) {
-          loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=128')";
+          loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=129')";
         }
-        // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops, active sessions & offline mode!)
-        const CLIENT_BUILD_TAG = 'bus-rush-party-v128';
+        const CLIENT_BUILD_TAG = 'bus-rush-party-v129';
         this.installTelemetryAndCrashHooks();
         this.syncLocalizedShopPrices();
         this._isServerOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
@@ -3375,33 +3374,6 @@
             })
             .catch(() => {});
         }
-        let hasActiveSessionTab = false;
-        try {
-          hasActiveSessionTab = !!sessionStorage.getItem('BFP_ACTIVE_SESSION_V126');
-        } catch (e) {}
-        const checkServerBuild = (allowColdReload = false) => {
-          if (!allowColdReload) return;
-          if (hasActiveSessionTab || this._splashDone || (!this._inHomeLobby && this.lotVehicles && this.lotVehicles.length > 0)) return;
-          if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-          if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
-          fetch('/sw.js?t=' + Date.now(), { cache: 'no-store' })
-            .then((r) => (r && r.ok ? r.text() : ''))
-            .then((txt) => {
-              if (this._splashDone || (!this._inHomeLobby && this.lotVehicles && this.lotVehicles.length > 0)) return;
-              const m = txt && txt.match(/bus-rush-party-v\d+/);
-              const u = new URL(location.href);
-              const htmlVer = (typeof window !== 'undefined' && window.BFP_HTML_VERSION) || CLIENT_BUILD_TAG;
-              if (m && m[0] && (m[0] !== CLIENT_BUILD_TAG || htmlVer !== m[0]) && u.searchParams.get('_v') !== m[0]) {
-                if (!u.searchParams.has('appv') && !u.searchParams.has('play')) {
-                  u.searchParams.set('play', '1');
-                }
-                u.searchParams.set('_v', m[0]);
-                location.replace(u.toString());
-              }
-            })
-            .catch(() => {});
-        };
-        checkServerBuild(true);
         window.addEventListener('online', () => {
           this._isServerOffline = false;
           this._lastDeviceServerSyncMs = 0;
@@ -3456,20 +3428,33 @@
         // ALWAYS display Opening Studio Splash ("TEALS") + 60-FPS Loading Screen (0% -> 100%) on mobile & app startup!
         this.runOpeningSplashSequence();
 
-        // Warm up 3D slots, passenger mesh pools, and cached environment texture asynchronously after the opening studio fade!
-        setTimeout(() => {
-          if (this._inHomeLobby || !this.slots || this.slots.length === 0) {
+        // Stagger heavy 3D mesh pool & environment warmup AFTER the 3.0s loading animation finishes so startup is 100% stutter-free!
+        const scheduleIdle = (fn, delayMs) => {
+          setTimeout(() => {
+            if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+              window.requestIdleCallback(fn, { timeout: 500 });
+            } else {
+              fn();
+            }
+          }, delayMs);
+        };
+        scheduleIdle(() => {
+          if (!this.slots || this.slots.length === 0) {
             this.initSlots();
+          }
+        }, 3750);
+        scheduleIdle(() => {
+          if (!this._passengerPoolReady && (!this.ringPawnMeshes || this.ringPawnMeshes.length === 0)) {
             this.buildPassengerMeshPools();
           }
-        }, 650);
-        setTimeout(() => {
+        }, 4150);
+        scheduleIdle(() => {
           const startLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
-          if (this._builtEnvLevelNum !== startLvl || !this.envGroup || this.envGroup.children.length === 0) {
+          if (this._inHomeLobby && (this._builtEnvLevelNum !== startLvl || !this.envGroup || this.envGroup.children.length === 0)) {
             this.buildEnvironment3D(startLvl);
           }
           this.drawLuckySpinWheel();
-        }, 1150);
+        }, 4550);
       }
 
       this.lastFrameTime = performance.now();
@@ -3657,22 +3642,60 @@
         }
       };
 
-      // Step 1: Show Royal Purple TEALS splash briefly, then fade to 60-FPS Live 3D Animated Loading Screen (3.5s duration!)
+      // Step 1: Show Royal Purple TEALS splash briefly, then fade to 60-FPS Live 3D Animated Loading Screen (3.0s duration, guaranteed never to stall on first open!)
+      let splashFinished = false;
+      let loadingInterval = null;
+      const finishOpeningSplash = () => {
+        if (splashFinished) return;
+        splashFinished = true;
+        if (loadingInterval) {
+          clearInterval(loadingInterval);
+          loadingInterval = null;
+        }
+        if (studioEl) {
+          studioEl.classList.add('hidden');
+          studioEl.style.display = 'none';
+        }
+        if (fillEl) fillEl.style.width = '100%';
+        if (pctEl) pctEl.textContent = '100%';
+        if (removeUnmuteHooks) removeUnmuteHooks();
+        if (loadAudio) {
+          try {
+            loadAudio.pause();
+            loadAudio.muted = true;
+          } catch (e) {}
+        }
+        this._splashDone = true;
+        if (!this.tryRestoreActiveSessionSnapshot()) {
+          this.openHomeScreen();
+        }
+        setTimeout(() => {
+          if (loadingEl) loadingEl.classList.add('hidden');
+          setTimeout(() => {
+            loadingAnimActive = false;
+            if (loadingEl) loadingEl.style.display = 'none';
+          }, 360);
+        }, 40);
+      };
+
+      // Hard watchdog: even if Android TWA first-launch OriginVerifier throttles rAF, ALWAYS finish cleanly!
+      setTimeout(finishOpeningSplash, 4200);
+
       setTimeout(() => {
         if (studioEl) studioEl.classList.add('hidden');
         setTimeout(() => {
           if (studioEl) studioEl.style.display = 'none';
-        }, 350);
+        }, 320);
 
         startLoadingAudio();
 
-        // Step 2: Smoothly animate Loading Progress Bar 0% -> 100% over 3.5 seconds ("load jo hora ha woh 3 4 sec tk ho ok")
-        const durationMs = 3500;
-        const startT = performance.now();
+        const durationMs = 2900;
+        const startWallMs = Date.now();
         if (fillEl) fillEl.style.transition = 'none';
 
-        const tickLoading = (now) => {
-          const elapsed = Math.max(0, now - startT);
+        const stepLoadingProgress = () => {
+          if (splashFinished) return;
+          const elapsed = Math.max(0, Date.now() - startWallMs);
           const rawP = Math.min(1, elapsed / durationMs);
           const eased = rawP < 0.5
             ? 2 * rawP * rawP
@@ -3682,35 +3705,19 @@
           if (pctEl) pctEl.textContent = `${pct}%`;
 
           const homeBgReady = !!(homeAssets && homeAssets.bgImg && homeAssets.bgImg.complete && homeAssets.bgImg.naturalWidth > 0);
-          if (rawP < 1 || (!homeBgReady && elapsed < durationMs + 1200)) {
-            requestAnimationFrame(tickLoading);
-          } else {
-            // Step 3: Keep 60-FPS loading animation running WITHOUT stopping while fading smoothly into Home Lobby!
-            setTimeout(() => {
-              if (removeUnmuteHooks) removeUnmuteHooks();
-              if (loadAudio) {
-                try {
-                  loadAudio.pause();
-                  loadAudio.muted = true;
-                } catch (e) {}
-              }
-              // Open & paint Home Screen (or active mid-level) FIRST while #splash-loading is still opaque on top, then smoothly fade out #splash-loading!
-              this._splashDone = true;
-              if (!this.tryRestoreActiveSessionSnapshot()) {
-                this.openHomeScreen();
-              }
-              requestAnimationFrame(() => {
-                if (loadingEl) loadingEl.classList.add('hidden');
-                setTimeout(() => {
-                  loadingAnimActive = false;
-                  if (loadingEl) loadingEl.style.display = 'none';
-                }, 400);
-              });
-            }, 90);
+          if (rawP >= 1 && (homeBgReady || elapsed >= durationMs + 600)) {
+            finishOpeningSplash();
           }
         };
-        requestAnimationFrame(tickLoading);
-      }, 450);
+
+        loadingInterval = setInterval(stepLoadingProgress, 33);
+        const rafLoadingLoop = () => {
+          if (splashFinished) return;
+          stepLoadingProgress();
+          requestAnimationFrame(rafLoadingLoop);
+        };
+        requestAnimationFrame(rafLoadingLoop);
+      }, 380);
     }
 
     // -----------------------------------------------------------------------
@@ -4113,6 +4120,7 @@
     }
 
     openAuthLoginModal(fromProfile = false) {
+      this.stopLevel1Guide();
       this.syncAuthProviderBadgeUI();
       const authInp = document.getElementById('auth-guest-name-input');
       const curName = this.getEffectivePlayerName();
@@ -5519,6 +5527,22 @@
       const CH = 2048;
       const HOME_BUF_W = 720;
       const HOME_BUF_H = 1280;
+      if (canvas.width !== HOME_BUF_W || canvas.height !== HOME_BUF_H) {
+        canvas.width = HOME_BUF_W;
+        canvas.height = HOME_BUF_H;
+      }
+      const ctx = canvas.getContext('2d', { alpha: false }) || canvas.getContext('2d');
+      const cachedSkyG = ctx.createLinearGradient(0, 0, 0, 336);
+      cachedSkyG.addColorStop(0.0, '#1a8cff');
+      cachedSkyG.addColorStop(0.55, '#47adff');
+      cachedSkyG.addColorStop(1.0, '#8cd3ff');
+      const cachedTrophyGlow = ctx.createRadialGradient(0, 0, 10, 0, 0, 135);
+      cachedTrophyGlow.addColorStop(0.0, 'rgba(255, 248, 175, 0.95)');
+      cachedTrophyGlow.addColorStop(0.5, 'rgba(253, 224, 71, 0.45)');
+      cachedTrophyGlow.addColorStop(1.0, 'rgba(253, 224, 71, 0.0)');
+      const cachedRayG = ctx.createLinearGradient(0, 0, 128, 0);
+      cachedRayG.addColorStop(0.0, 'rgba(255, 255, 210, 0.72)');
+      cachedRayG.addColorStop(1.0, 'rgba(255, 255, 210, 0.0)');
 
       const tickHomeCanvas = (now) => {
         const homeEl = document.getElementById('home-lobby-screen');
@@ -5532,12 +5556,6 @@
           return;
         }
 
-        if (canvas.width !== HOME_BUF_W || canvas.height !== HOME_BUF_H) {
-          canvas.width = HOME_BUF_W;
-          canvas.height = HOME_BUF_H;
-        }
-
-        const ctx = canvas.getContext('2d');
         ctx.setTransform(HOME_BUF_W / CW, 0, 0, HOME_BUF_H / CH, 0, 0);
 
         const t = (now - startT) * 0.001;
@@ -5588,11 +5606,7 @@
           ctx.rect(0, 0, CW, 336);
           ctx.clip();
 
-          const skyG = ctx.createLinearGradient(0, 0, 0, 336);
-          skyG.addColorStop(0.0, '#1a8cff');
-          skyG.addColorStop(0.55, '#47adff');
-          skyG.addColorStop(1.0, '#8cd3ff');
-          ctx.fillStyle = skyG;
+          ctx.fillStyle = cachedSkyG;
           ctx.fillRect(0, 0, CW, 336);
 
           // Drifting 3D Fluffy White Clouds at multiple parallax speeds
@@ -5613,23 +5627,16 @@
           // Rotating Golden Sunburst Rays behind the Giant Golden Trophy Cup (cx=454, cy=210)
           ctx.save();
           ctx.translate(454, 210);
-          const trophyGlow = ctx.createRadialGradient(0, 0, 10, 0, 0, 135);
-          trophyGlow.addColorStop(0.0, 'rgba(255, 248, 175, 0.95)');
-          trophyGlow.addColorStop(0.5, 'rgba(253, 224, 71, 0.45)');
-          trophyGlow.addColorStop(1.0, 'rgba(253, 224, 71, 0.0)');
-          ctx.fillStyle = trophyGlow;
+          ctx.fillStyle = cachedTrophyGlow;
           ctx.beginPath();
           ctx.arc(0, 0, 135, 0, Math.PI * 2);
           ctx.fill();
 
           ctx.rotate(t * 0.55);
+          ctx.fillStyle = cachedRayG;
           for (let r = 0; r < 12; r++) {
             ctx.save();
             ctx.rotate((r * Math.PI * 2) / 12);
-            const rayG = ctx.createLinearGradient(0, 0, 128, 0);
-            rayG.addColorStop(0.0, 'rgba(255, 255, 210, 0.72)');
-            rayG.addColorStop(1.0, 'rgba(255, 255, 210, 0.0)');
-            ctx.fillStyle = rayG;
             ctx.beginPath();
             ctx.moveTo(0, -4);
             ctx.lineTo(128, -14);
@@ -6994,7 +7001,8 @@
       });
       this.viewWidth = width;
       this.viewHeight = height;
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      const isMobileGpu = /Android|iPhone|iPad|iPod/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileGpu ? 1.5 : 2));
       this.renderer.setSize(width, height);
       this.renderer.shadowMap.enabled = false;
       this.renderer.toneMapping = THREE.NoToneMapping;
@@ -11273,13 +11281,14 @@
         this._isMapPreviewMode ||
         !this._inHomeLobby ||
         !this.profile ||
+        !this.profile.authCompletedV90 ||
         this.profile.homeGuideDone ||
         (this.profile.currentLevel || 1) !== 1
       ) {
         return;
       }
       const authModal = document.getElementById('modal-auth-login');
-      if (authModal && authModal.classList.contains('open')) return;
+      if (authModal && (authModal.classList.contains('active') || authModal.classList.contains('open'))) return;
       this.startHomeGuide();
     }
 
@@ -14003,8 +14012,10 @@
         this.lastFrameTime = now;
         return;
       }
-      const dt = Math.min((now - this.lastFrameTime) / 1000, 0.065);
+      const rawDt = Math.min(Math.max(0.001, (now - this.lastFrameTime) / 1000), 0.05);
       this.lastFrameTime = now;
+      this._smoothDt = this._smoothDt ? (this._smoothDt * 0.72 + rawDt * 0.28) : rawDt;
+      const dt = this._smoothDt;
 
       // Smoothly pan 3D camera forward during Next-Level transition (Competitor Video frame_050)
       if (this.cameraPanOffsetZ && Math.abs(this.cameraPanOffsetZ) > 0.01) {
@@ -15883,7 +15894,33 @@
       window.addEventListener('pagehide', () => this.saveGameProgress(false, true));
       window.addEventListener('beforeunload', () => this.saveGameProgress(false, true));
 
-      // Strict Level 1 Interactive Guided Tutorial Controls
+      // Strict Level 1 Interactive Guided Tutorial Controls (+ Skip button & smooth Home Guide advance!)
+      const l1Skip = document.getElementById('btn-l1g-skip');
+      if (l1Skip) {
+        l1Skip.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          if (this._homeGuideActive) {
+            this.profile.homeGuideDone = true;
+          } else {
+            this.profile.level1GuideDone = true;
+          }
+          this.stopLevel1Guide();
+          this.saveGameProgress(false, true);
+          try { sound.playButtonClick(); } catch (err) {}
+        });
+      }
+      const l1Tip = document.getElementById('l1g-tooltip');
+      if (l1Tip) {
+        l1Tip.addEventListener('click', (e) => {
+          if (e.target && e.target.id === 'btn-l1g-skip') return;
+          if (this._homeGuideActive) {
+            e.preventDefault();
+            e.stopPropagation();
+            this.onLevel1GuideTargetTap();
+          }
+        });
+      }
       const l1Hit = document.getElementById('l1g-hit-btn');
       if (l1Hit) {
         l1Hit.addEventListener('click', (e) => {

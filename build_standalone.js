@@ -103,7 +103,7 @@ home3dPngs.forEach((fn) => {
 });
 html = html.replace(/<link rel="stylesheet" href="styles\.css(?:\?v=\d+)?"\s*\/?>/, `<style>\n${css}\n</style>`);
 html = html.replace(
-  /<script src="three\.min\.js"><\/script>[\s\S]*?<script src="game\.js(?:\?v=\d+)?"><\/script>/,
+  /<script[^>]*src="three\.min\.js"><\/script>[\s\S]*?<script[^>]*src="game\.js(?:\?v=\d+)?"><\/script>/,
   `<script>window.BFP_STANDALONE = true;</script>\n<script>\n${threeJs}\n</script>\n<script>\n${gameJs}\n</script>`
 );
 

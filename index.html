@@ -13,14 +13,15 @@
   <link rel="apple-touch-icon" href="icon_192.png" />
   <link rel="manifest" href="manifest.json" />
   <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000000; overflow: hidden; position: fixed; inset: 0; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #000000; overflow: hidden; position: fixed; inset: 0; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    button, a, canvas { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     #app-wrapper { position: fixed; top: 0; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px); width: 100%; height: auto; background: #132238; overflow: hidden; }
   </style>
   <script>
-    window.BFP_HTML_VERSION = 'bus-rush-party-v128';
+    window.BFP_HTML_VERSION = 'bus-rush-party-v129';
   </script>
-  <link rel="preload" as="image" href="loading_bg.jpg?v=128" fetchpriority="high" />
-  <link rel="stylesheet" href="styles.css?v=128" />
+  <link rel="preload" as="image" href="loading_bg.jpg?v=129" fetchpriority="high" />
+  <link rel="stylesheet" href="styles.css?v=129" />
 </head>
 <body>
   <div id="app-wrapper">
@@ -55,10 +56,10 @@
             <span>PLAY IN BROWSER</span>
           </button>
 
-          <button type="button" class="btn-oneclick-dl" id="btn-oneclick-download" style="background:linear-gradient(180deg,#3b82f6,#1d4ed8); border-color:#bfdbfe; box-shadow:0 4px 0 #1e40af; padding:11px 14px; font-size:14px;">
+          <a href="/Bus-Rush-Party.apk?v=129" download="Bus Rush Party.apk" class="btn-oneclick-dl" id="btn-oneclick-download" style="display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; box-sizing:border-box; background:linear-gradient(180deg,#3b82f6,#1d4ed8); border-color:#bfdbfe; box-shadow:0 4px 0 #1e40af; padding:11px 14px; font-size:14px;">
             <span id="dl-btn-icon">📲</span>
             <span id="dl-btn-text">DOWNLOAD APP</span>
-          </button>
+          </a>
           <div style="margin-top:10px; font-size:11px; color:#94a3b8; font-weight:700;">
             <a href="privacy.html" style="color:#93c5fd; text-decoration:none;">Privacy Policy</a> · <a href="delete-account.html" style="color:#fca5a5; text-decoration:none;">Delete Account</a> · © Teals
           </div>
@@ -83,7 +84,7 @@
             <span id="force-upd-icon">⚡</span>
             <span id="force-upd-text">UPDATE NOW</span>
           </button>
-          <a id="btn-open-chrome-apk" href="intent://bus-fever-party-3d.vercel.app/Bus-Rush-Party.apk?v=128#Intent;scheme=https;package=com.android.chrome;action=android.intent.action.VIEW;S.browser_fallback_url=https%3A%2F%2Fbus-fever-party-3d.vercel.app%2FBus-Rush-Party.apk%3Fv%3D128;end" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; width:100%; box-sizing:border-box; background:linear-gradient(180deg,#3b82f6,#1d4ed8); color:#ffffff; border:1.5px solid #93c5fd; border-radius:14px; padding:11px 14px; font-size:13.5px; font-weight:800; box-shadow:0 4px 0 #1e40af;">
+          <a id="btn-open-chrome-apk" href="intent://bus-fever-party-3d.vercel.app/Bus-Rush-Party.apk?v=129#Intent;scheme=https;package=com.android.chrome;action=android.intent.action.VIEW;S.browser_fallback_url=https%3A%2F%2Fbus-fever-party-3d.vercel.app%2FBus-Rush-Party.apk%3Fv%3D129;end" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; width:100%; box-sizing:border-box; background:linear-gradient(180deg,#3b82f6,#1d4ed8); color:#ffffff; border:1.5px solid #93c5fd; border-radius:14px; padding:11px 14px; font-size:13.5px; font-weight:800; box-shadow:0 4px 0 #1e40af;">
             <span>📲</span>
             <span>OR DOWNLOAD NEW APK IN CHROME</span>
           </a>
@@ -97,8 +98,19 @@
       <script>
         (function () {
           if ('serviceWorker' in navigator && /^https?:/i.test(window.location.protocol)) {
+            try {
+              if (window.caches && typeof caches.keys === 'function') {
+                caches.keys().then(function (keys) {
+                  keys.forEach(function (k) {
+                    if (k.indexOf('bus-rush-party-') === 0 && k !== 'bus-rush-party-v129') {
+                      caches.delete(k).catch(function () {});
+                    }
+                  });
+                }).catch(function () {});
+              }
+            } catch (e) {}
             window.addEventListener('load', function () {
-              navigator.serviceWorker.register('sw.js?v=128', { scope: '/' }).then(function (reg) {
+              navigator.serviceWorker.register('sw.js?v=129', { scope: '/' }).then(function (reg) {
                 if (navigator.onLine !== false && reg && typeof reg.update === 'function') {
                   reg.update().catch(function () {});
                 }
@@ -215,7 +227,7 @@
                     if (window.caches && typeof caches.keys === 'function') {
                       caches.keys().then(function (keys) {
                         keys.forEach(function (k) {
-                          if (k !== 'bus-rush-party-v128') caches.delete(k).catch(function () {});
+                          if (k !== 'bus-rush-party-v129') caches.delete(k).catch(function () {});
                         });
                       }).catch(function () {});
                     }
@@ -224,8 +236,8 @@
                         regs.forEach(function (r) { if (r && r.update) r.update().catch(function () {}); });
                       }).catch(function () {});
                     }
-                    fetch('game.js?v=128', { cache: 'reload' }).catch(function () {});
-                    fetch('styles.css?v=128', { cache: 'reload' }).catch(function () {});
+                    fetch('game.js?v=129', { cache: 'reload' }).catch(function () {});
+                    fetch('styles.css?v=129', { cache: 'reload' }).catch(function () {});
                   } catch (e) {}
 
                   var startMs = Date.now();
@@ -244,7 +256,7 @@
                         sessionStorage.setItem('BFP_APK_SESSION_V2', '127');
                       } catch (e) {}
                       setTimeout(function () {
-                        window.location.replace('/?appv=2&_v=bus-rush-party-v128');
+                        window.location.replace('/?appv=2&_v=bus-rush-party-v129');
                       }, 180);
                     }
                   };
@@ -285,27 +297,26 @@
           var hasDownloadedOnce = false;
 
           if (dlBtn) {
-            dlBtn.addEventListener('click', function (ev) {
-              ev.preventDefault();
-              var isMobile = /Android|iPhone|iPad|iPod/i.test(ua);
+            var isMobileClient = /Android|iPhone|iPad|iPod/i.test(ua);
+            dlBtn.href = isMobileClient ? '/Bus-Rush-Party.apk?v=129' : '/Bus-Fever-Party.exe?v=129';
+            dlBtn.setAttribute('download', isMobileClient ? 'Bus Rush Party.apk' : 'Bus Rush Party.exe');
+
+            // Native <a> anchor starts download immediately on 1st tap at 0ms (no preventDefault, zero multi-tap needed!)
+            dlBtn.addEventListener('click', function () {
               if (!hasDownloadedOnce) {
                 hasDownloadedOnce = true;
-                trackApkDownload(isMobile);
+                trackApkDownload(isMobileClient);
               }
               if (dlIcon) dlIcon.textContent = '⬇️';
-              if (dlText) dlText.textContent = 'DOWNLOADING APK...';
-
-              var targetFile = isMobile ? '/Bus-Rush-Party.apk?v=128' : '/Bus-Fever-Party.exe?v=128';
-              window.location.href = targetFile;
-
+              if (dlText) dlText.textContent = 'DOWNLOADING...';
               setTimeout(function () {
                 if (dlIcon) dlIcon.textContent = '✅';
-                if (dlText) dlText.textContent = 'TAP AGAIN IF NOT STARTED';
-              }, 2500);
+                if (dlText) dlText.textContent = 'DOWNLOAD STARTED';
+              }, 1600);
             });
           }
           if (urlParams.get('dl') === '1' && dlBtn) {
-            setTimeout(function () { dlBtn.click(); }, 300);
+            setTimeout(function () { window.location.href = dlBtn.href; }, 150);
           }
         })();
       </script>
@@ -326,7 +337,7 @@
       <!-- =================================================================
            SPLASH 2: BUS FEVER PARTY 60-FPS LIVE 3D ANIMATED LOADING SCREEN
            ================================================================= -->
-      <div id="splash-loading" style="background-image:url('loading_bg.jpg?v=128');">
+      <div id="splash-loading" style="background-image:url('loading_bg.jpg?v=129');">
         <!-- Full-Screen 1152x2048 Retina 60-FPS Live 3D Loading Scene Canvas (+ GLB 3D Models) -->
         <canvas id="loading-live-canvas" class="loading-live-canvas" width="1152" height="2048"></canvas>
 
@@ -777,8 +788,11 @@
         </div>
         <button type="button" id="l1g-hit-btn" aria-label="Tap guided target"></button>
         <div id="l1g-hand" aria-hidden="true">👆</div>
-        <div id="l1g-tooltip">
-          <div class="l1g-step-badge" id="l1g-step-badge">STEP 1/7</div>
+        <div id="l1g-tooltip" style="pointer-events:auto;">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:2px;">
+            <div class="l1g-step-badge" id="l1g-step-badge">STEP 1/7</div>
+            <button type="button" id="btn-l1g-skip" style="background:rgba(255,255,255,0.16); color:#fde047; border:1px solid rgba(253,224,71,0.55); border-radius:999px; padding:2px 8px; font-size:10.5px; font-weight:900; cursor:pointer;">Skip ✕</button>
+          </div>
           <div class="l1g-title" id="l1g-title">Tap This Bus!</div>
           <div class="l1g-desc" id="l1g-desc">Matches passenger color &amp; drives to a slot.</div>
         </div>
@@ -1336,7 +1350,7 @@
       <!-- =================================================================
            MODAL 9: IN-GAME WELCOME GUIDE, GUEST PLAY & USERNAME/PASSWORD LOGIN
            ================================================================= -->
-      <div class="modal-backdrop" id="modal-auth-login" style="z-index:260;">
+      <div class="modal-backdrop" id="modal-auth-login" style="z-index:1200;">
         <div style="width:92%; max-width:375px; max-height:92vh; overflow-y:auto; background:linear-gradient(180deg,#1e293b 0%,#0f172a 100%); border:3px solid #60a5fa; border-radius:26px; padding:18px 16px 16px; box-shadow:0 20px 50px rgba(0,0,0,0.75), inset 0 2px 0 rgba(255,255,255,0.2); color:#fff; position:relative; text-align:center; font-family:'Segoe UI',system-ui,sans-serif;">
 
           <img src="icon_192.png" alt="Bus Rush Party" style="width:56px; height:56px; border-radius:14px; border:2.5px solid #fde047; box-shadow:0 6px 16px rgba(0,0,0,0.45); margin-bottom:5px;" />
@@ -1424,10 +1438,10 @@
   </div>
 
   <!-- Preload Pixar-3D Isometric World Props Atlas -->
-  <img id="bfp-world-props-img" src="world_props_3d_atlas.png?v=128" alt="" style="display:none;" />
-  <!-- Local Bundled Three.js -->
-  <script src="three.min.js"></script>
+  <img id="bfp-world-props-img" src="world_props_3d_atlas.png?v=129" loading="lazy" decoding="async" alt="" style="display:none;" />
+  <!-- Local Bundled Three.js (deferred so Portal 1-tap download responds in 0ms!) -->
+  <script defer src="three.min.js"></script>
   <!-- Main Bus Rush Party 3D Engine -->
-  <script src="game.js?v=128"></script>
+  <script defer src="game.js?v=129"></script>
 </body>
 </html>
