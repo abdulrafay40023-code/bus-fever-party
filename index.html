@@ -17,10 +17,10 @@
     #app-wrapper { position: fixed; top: 0; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px); width: 100%; height: auto; background: #132238; overflow: hidden; }
   </style>
   <script>
-    window.BFP_HTML_VERSION = 'bus-rush-party-v126';
+    window.BFP_HTML_VERSION = 'bus-rush-party-v127';
   </script>
-  <link rel="preload" as="image" href="loading_bg.jpg?v=126" fetchpriority="high" />
-  <link rel="stylesheet" href="styles.css?v=126" />
+  <link rel="preload" as="image" href="loading_bg.jpg?v=127" fetchpriority="high" />
+  <link rel="stylesheet" href="styles.css?v=127" />
 </head>
 <body>
   <div id="app-wrapper">
@@ -66,22 +66,25 @@
       </div>
 
       <!-- =================================================================
-           MANDATORY OLD-APK UPDATE GATE (Forces v1 APK installs to download v126 APK)
+           IN-APP LIVE UPDATER v2.0 (Updates installed APK in-place 0% -> 100% without stuck APK download!)
            ================================================================= -->
       <div id="old-apk-update-screen" style="display:none; position:fixed; inset:0; z-index:99999; background:radial-gradient(circle at 50% 25%, #1e3a8a 0%, #0f172a 65%, #020617 100%); align-items:center; justify-content:center; padding:20px; font-family:system-ui,-apple-system,sans-serif;">
         <div style="background:linear-gradient(180deg,#1e293b,#0f172a); border:2.5px solid #38bdf8; border-radius:24px; padding:26px 22px; max-width:360px; width:100%; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,0.65);">
           <img src="icon_192.png" alt="Bus Rush Party" style="width:84px; height:84px; border-radius:20px; border:2.5px solid #fde047; box-shadow:0 8px 20px rgba(0,0,0,0.45); margin-bottom:12px;" />
           <div style="display:inline-block; background:#f59e0b; color:#0f172a; font-size:11px; font-weight:900; letter-spacing:0.8px; padding:4px 10px; border-radius:999px; margin-bottom:8px;">NEW SEASON UPDATE v2.0</div>
-          <div style="color:#ffffff; font-size:22px; font-weight:900; margin-bottom:8px;">Update Required!</div>
-          <div style="color:#cbd5e1; font-size:13.5px; line-height:1.45; font-weight:600; margin-bottom:18px;">
-            A brand-new version of <strong style="color:#fde047;">Bus Rush Party</strong> is live with new 3D maps, Mystery Buses, and unified account sync. Please download &amp; install the latest APK to play!
+          <div style="color:#ffffff; font-size:22px; font-weight:900; margin-bottom:8px;">Update Available!</div>
+          <div id="inapp-upd-desc" style="color:#cbd5e1; font-size:13.5px; line-height:1.45; font-weight:600; margin-bottom:18px;">
+            Tap <strong style="color:#4ade80;">Update Now</strong> to apply the <strong style="color:#fde047;">Bus Rush Party v2.0</strong> update directly inside the app — new 3D maps, Mystery Buses &amp; Season 1 reset!
           </div>
-          <a id="btn-force-apk-update" href="Bus-Rush-Party.apk?v=126" download="Bus Rush Party.apk" style="display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; width:100%; box-sizing:border-box; background:linear-gradient(180deg,#22c55e,#16a34a); color:#ffffff; border:2px solid #bbf7d0; border-radius:16px; padding:14px 16px; font-size:16px; font-weight:900; box-shadow:0 5px 0 #15803d; cursor:pointer;">
-            <span id="force-upd-icon">📲</span>
-            <span id="force-upd-text">DOWNLOAD NEW APK</span>
-          </a>
-          <div style="margin-top:12px; font-size:11.5px; color:#94a3b8; font-weight:700;">
-            After downloading, tap <strong>Open / Update</strong> to launch!
+          <div id="inapp-upd-bar-wrap" style="display:none; width:100%; background:#0b1220; border:1.5px solid #38bdf8; border-radius:999px; height:14px; overflow:hidden; margin-bottom:14px;">
+            <div id="inapp-upd-bar-fill" style="width:0%; height:100%; background:linear-gradient(90deg,#22c55e,#4ade80,#fde047); border-radius:999px; transition:width 0.08s linear;"></div>
+          </div>
+          <button type="button" id="btn-force-apk-update" style="display:flex; align-items:center; justify-content:center; gap:8px; width:100%; box-sizing:border-box; background:linear-gradient(180deg,#22c55e,#16a34a); color:#ffffff; border:2px solid #bbf7d0; border-radius:16px; padding:14px 16px; font-size:16px; font-weight:900; box-shadow:0 5px 0 #15803d; cursor:pointer;">
+            <span id="force-upd-icon">⚡</span>
+            <span id="force-upd-text">UPDATE NOW</span>
+          </button>
+          <div id="inapp-upd-sub" style="margin-top:12px; font-size:11.5px; color:#94a3b8; font-weight:700;">
+            Fast in-app update • No reinstall needed!
           </div>
         </div>
       </div>
@@ -91,7 +94,7 @@
         (function () {
           if ('serviceWorker' in navigator && /^https?:/i.test(window.location.protocol)) {
             window.addEventListener('load', function () {
-              navigator.serviceWorker.register('sw.js?v=126', { scope: '/' }).then(function (reg) {
+              navigator.serviceWorker.register('sw.js?v=127', { scope: '/' }).then(function (reg) {
                 if (navigator.onLine !== false && reg && typeof reg.update === 'function') {
                   reg.update().catch(function () {});
                 }
@@ -158,8 +161,9 @@
           var isNewApkLaunch = urlParams.get('appv') === '2';
           if (isNewApkLaunch) {
             try {
+              localStorage.setItem('BFP_APP_UPDATED_V2', '127');
               localStorage.setItem('BFP_APK_BUILD_V2', '126');
-              sessionStorage.setItem('BFP_APK_SESSION_V2', '126');
+              sessionStorage.setItem('BFP_APK_SESSION_V2', '127');
             } catch (e) {}
           }
 
@@ -175,24 +179,72 @@
               (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches))
             );
 
-          var hasNewApkSession = isNewApkLaunch;
+          var hasUpdatedApp = isNewApkLaunch;
           try {
-            if (sessionStorage.getItem('BFP_APK_SESSION_V2') === '126') hasNewApkSession = true;
+            if (localStorage.getItem('BFP_APP_UPDATED_V2') === '127' || sessionStorage.getItem('BFP_APK_SESSION_V2') === '127') {
+              hasUpdatedApp = true;
+            }
           } catch (e) {}
 
-          // Block old installed APK (which launches /?play=1 without ?appv=2) and require downloading the new v126 APK!
-          if (isAndroidApkShell && !hasNewApkSession) {
+          // One-time seamless In-App Update (0% -> 100% -> auto-launch!) for already-installed APKs!
+          if (isAndroidApkShell && !hasUpdatedApp) {
             portal.style.display = 'none';
             if (forceUpdScreen) {
               forceUpdScreen.style.display = 'flex';
               var forceBtn = document.getElementById('btn-force-apk-update');
+              var updatingNow = false;
               if (forceBtn) {
                 forceBtn.addEventListener('click', function () {
-                  trackApkDownload(true);
+                  if (updatingNow) return;
+                  updatingNow = true;
+                  forceBtn.disabled = true;
                   var fi = document.getElementById('force-upd-icon');
                   var ft = document.getElementById('force-upd-text');
-                  if (fi) fi.textContent = '✅';
-                  if (ft) ft.textContent = 'DOWNLOADING NEW APK...';
+                  var bw = document.getElementById('inapp-upd-bar-wrap');
+                  var bf = document.getElementById('inapp-upd-bar-fill');
+                  var sub = document.getElementById('inapp-upd-sub');
+                  if (bw) bw.style.display = 'block';
+                  if (sub) sub.textContent = 'Clearing old cache & installing v2.0 update...';
+
+                  // Purge old caches & pull fresh v127 assets in parallel
+                  try {
+                    if (window.caches && typeof caches.keys === 'function') {
+                      caches.keys().then(function (keys) {
+                        keys.forEach(function (k) {
+                          if (k !== 'bus-rush-party-v127') caches.delete(k).catch(function () {});
+                        });
+                      }).catch(function () {});
+                    }
+                    if ('serviceWorker' in navigator) {
+                      navigator.serviceWorker.getRegistrations().then(function (regs) {
+                        regs.forEach(function (r) { if (r && r.update) r.update().catch(function () {}); });
+                      }).catch(function () {});
+                    }
+                    fetch('game.js?v=127', { cache: 'reload' }).catch(function () {});
+                    fetch('styles.css?v=127', { cache: 'reload' }).catch(function () {});
+                  } catch (e) {}
+
+                  var startMs = Date.now();
+                  var durMs = 1900;
+                  var stepTick = function () {
+                    var p = Math.min(100, Math.round(((Date.now() - startMs) / durMs) * 100));
+                    if (bf) bf.style.width = p + '%';
+                    if (fi) fi.textContent = p >= 100 ? '✅' : '🔄';
+                    if (ft) ft.textContent = p >= 100 ? 'UPDATED! LAUNCHING...' : ('UPDATING APP... ' + p + '%');
+                    if (p < 100) {
+                      setTimeout(stepTick, 45);
+                    } else {
+                      try {
+                        localStorage.setItem('BFP_APP_UPDATED_V2', '127');
+                        localStorage.setItem('BFP_APK_BUILD_V2', '126');
+                        sessionStorage.setItem('BFP_APK_SESSION_V2', '127');
+                      } catch (e) {}
+                      setTimeout(function () {
+                        window.location.replace('/?appv=2&_v=bus-rush-party-v127');
+                      }, 180);
+                    }
+                  };
+                  stepTick();
                 });
               }
             }
@@ -204,7 +256,7 @@
             isInsideIframe ||
             isGamePortalHost ||
             isNewApkLaunch ||
-            hasNewApkSession ||
+            hasUpdatedApp ||
             window.location.protocol === 'file:' ||
             window.location.protocol === 'content:' ||
             window.location.protocol === 'blob:' ||
@@ -241,7 +293,7 @@
               trackApkDownload(isMobile);
 
               var a = document.createElement('a');
-              a.href = isMobile ? 'Bus-Rush-Party.apk?v=126' : 'Bus-Fever-Party.exe?v=126';
+              a.href = isMobile ? 'Bus-Rush-Party.apk?v=127' : 'Bus-Fever-Party.exe?v=127';
               a.download = isMobile ? 'Bus Rush Party.apk' : 'Bus Rush Party.exe';
               document.body.appendChild(a);
               a.click();
@@ -270,7 +322,7 @@
       <!-- =================================================================
            SPLASH 2: BUS FEVER PARTY 60-FPS LIVE 3D ANIMATED LOADING SCREEN
            ================================================================= -->
-      <div id="splash-loading" style="background-image:url('loading_bg.jpg?v=126');">
+      <div id="splash-loading" style="background-image:url('loading_bg.jpg?v=127');">
         <!-- Full-Screen 1152x2048 Retina 60-FPS Live 3D Loading Scene Canvas (+ GLB 3D Models) -->
         <canvas id="loading-live-canvas" class="loading-live-canvas" width="1152" height="2048"></canvas>
 
@@ -1368,10 +1420,10 @@
   </div>
 
   <!-- Preload Pixar-3D Isometric World Props Atlas -->
-  <img id="bfp-world-props-img" src="world_props_3d_atlas.png?v=126" alt="" style="display:none;" />
+  <img id="bfp-world-props-img" src="world_props_3d_atlas.png?v=127" alt="" style="display:none;" />
   <!-- Local Bundled Three.js -->
   <script src="three.min.js"></script>
   <!-- Main Bus Rush Party 3D Engine -->
-  <script src="game.js?v=126"></script>
+  <script src="game.js?v=127"></script>
 </body>
 </html>

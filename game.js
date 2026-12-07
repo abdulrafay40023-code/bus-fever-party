@@ -3354,10 +3354,10 @@
         if (portalTitle) portalTitle.textContent = 'Bus Rush Party';
         const loadingSplash = document.getElementById('splash-loading');
         if (loadingSplash) {
-          loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=126')";
+          loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=127')";
         }
         // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops, active sessions & offline mode!)
-        const CLIENT_BUILD_TAG = 'bus-rush-party-v126';
+        const CLIENT_BUILD_TAG = 'bus-rush-party-v127';
         this.installTelemetryAndCrashHooks();
         this.syncLocalizedShopPrices();
         this._isServerOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
@@ -4149,7 +4149,7 @@
       if (!/Android/i.test(ua)) return false;
       try {
         if (typeof window !== 'undefined' && window.location && new URLSearchParams(window.location.search).get('appv') === '2') return true;
-        if (localStorage.getItem('BFP_APK_BUILD_V2') === '126') return true;
+        if (localStorage.getItem('BFP_APP_UPDATED_V2') === '127' || localStorage.getItem('BFP_APK_BUILD_V2') === '126') return true;
       } catch (e) {}
       return (
         /; wv\)/i.test(ua) ||

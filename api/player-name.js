@@ -6,16 +6,16 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const TMP_DB_PATH = path.join(process.env.TMPDIR || process.env.TEMP || '/tmp', 'bfp_cloud_registry_v5.json');
+const TMP_DB_PATH = path.join(process.env.TMPDIR || process.env.TEMP || '/tmp', 'bfp_cloud_registry_v6.json');
 
-const HASH_DEVICES = 'bfp:v5:devices';
-const HASH_ACCOUNTS = 'bfp:v5:accounts';
-const HASH_DOWNLOADS = 'bfp:v5:downloads';
-const HASH_ANALYTICS = 'bfp:v5:analytics';
-const HASH_DELETED = 'bfp:v5:deleted';
-const LIST_CRASHES = 'bfp:v5:crashes';
+const HASH_DEVICES = 'bfp:v6:devices';
+const HASH_ACCOUNTS = 'bfp:v6:accounts';
+const HASH_DOWNLOADS = 'bfp:v6:downloads';
+const HASH_ANALYTICS = 'bfp:v6:analytics';
+const HASH_DELETED = 'bfp:v6:deleted';
+const LIST_CRASHES = 'bfp:v6:crashes';
 
-const state = global._bfpCloudRegistryStateV5 || (global._bfpCloudRegistryStateV5 = {
+const state = global._bfpCloudRegistryStateV6 || (global._bfpCloudRegistryStateV6 = {
   devices: new Map(),
   accounts: new Map(),
   downloads: new Map(),
