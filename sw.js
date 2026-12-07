@@ -1,69 +1,25 @@
-﻿const CACHE_NAME = 'bus-rush-party-v127';
+﻿const CACHE_NAME = 'bus-rush-party-v128';
 
-const OFFLINE_ASSETS = [
+const CORE_SHELL_ASSETS = [
   '/',
   '/?play=1',
   '/?appv=2',
   '/index.html',
-  '/privacy.html',
-  '/delete-account.html',
-  '/maps.html',
   '/styles.css',
   '/three.min.js',
   '/game.js',
   '/manifest.json',
   '/icon_192.png',
-  '/icon_512.png',
-  '/bus_fever_hd.ico',
-  '/loading_bg.jpg',
-  '/loading_audio.mp3',
-  '/home_new_bg_hd.jpg',
-  '/home_city_bg.jpg',
-  '/home_skyline_fg_hd.png',
-  '/home_spots_atlas_hd.jpg',
-  '/home_girl_hd.png',
-  '/home_spin_wheel_hd.png',
-  '/home_spin_overlay_hd.png',
-  '/home_play_btn_hd.png',
-  '/home_bottom_bar.png',
-  '/home_bottom_bar_ranks.png',
-  '/home_bottom_bar_shop.png',
-  '/home_avatar_3d.png',
-  '/home_coin_pill_3d.png',
-  '/home_gear_3d.png',
-  '/win_girl_clean_3d.png',
-  '/win_banner_text_3d.png',
-  '/win_coins_3d.png',
-  '/win_scene_3d.glb',
-  '/great_job_banner.png',
-  '/ranks_atlas_hd.png',
-  '/rank_bronze.png',
-  '/rank_silver.png',
-  '/rank_gold.png',
-  '/rank_platinum.png',
-  '/rank_diamond.png',
-  '/rank_crown.png',
-  '/rank_ace.png',
-  '/avatars_100_atlas.jpg',
-  '/level_arch_atlas_hd.png',
-  '/level_architecture_3d.glb',
-  '/boss5000_portals_ridge.jpg',
-  '/boss5000_ruby_citadel.png',
-  '/boss5000_dragon_left.png',
-  '/boss5000_lava_pit.png',
-  '/boss5000_torch.png',
-  '/boss5000_header_dragon.png',
-  '/world_props_3d_atlas.png',
-  '/.well-known/assetlinks.json'
+  '/loading_bg.jpg'
 ];
 
-function fetchWithTimeout(request, timeoutMs) {
+function fetchFreshUrl(urlStr, timeoutMs) {
   if (typeof AbortController === 'undefined') {
-    return fetch(request);
+    return fetch(urlStr, { cache: 'no-store' });
   }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  return fetch(request, { signal: ctrl.signal }).finally(() => clearTimeout(timer));
+  return fetch(urlStr, { cache: 'no-store', signal: ctrl.signal }).finally(() => clearTimeout(timer));
 }
 
 self.addEventListener('install', (event) => {
@@ -71,7 +27,7 @@ self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then(async (cache) => {
       await Promise.allSettled(
-        OFFLINE_ASSETS.map(async (assetUrl) => {
+        CORE_SHELL_ASSETS.map(async (assetUrl) => {
           try {
             const res = await fetch(assetUrl, { cache: 'no-cache' });
             if (res && res.status === 200) {
@@ -101,21 +57,23 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.startsWith('/api/')) return;
   if (/\.apk$|\.exe$/i.test(url.pathname)) return;
 
-  // 1. HTML Navigation requests (Online Network-First -> Instant Offline Cache Fallback!)
+  // 1. HTML Navigation requests (Online Network-First using URL string so SW never throws navigate+init TypeError!)
   if (event.request.mode === 'navigate') {
     event.respondWith(
       (async () => {
         try {
-          const fresh = await fetchWithTimeout(event.request, 3500);
+          const fresh = await fetchFreshUrl(event.request.url, 4000);
           if (fresh && fresh.status === 200) {
             const cache = await caches.open(CACHE_NAME);
             cache.put('/index.html', fresh.clone()).catch(() => {});
             cache.put('/?play=1', fresh.clone()).catch(() => {});
+            cache.put('/?appv=2', fresh.clone()).catch(() => {});
             return fresh;
           }
         } catch (e) {}
         const cache = await caches.open(CACHE_NAME);
         return (
+          (await cache.match('/?appv=2', { ignoreSearch: true })) ||
           (await cache.match('/?play=1', { ignoreSearch: true })) ||
           (await cache.match('/index.html', { ignoreSearch: true })) ||
           (await cache.match('/', { ignoreSearch: true })) ||
@@ -128,7 +86,6 @@ self.addEventListener('fetch', (event) => {
 
   // 2. Core Code & Styles (game.js, styles.css, index.html, manifest.json):
   //    Online -> ALWAYS fetch latest live code first & update offline cache!
-  //    Offline -> Serve cached version ignoring ?v= query strings!
   if (
     url.pathname === '/game.js' ||
     url.pathname === '/styles.css' ||
@@ -139,7 +96,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         try {
-          const fresh = await fetchWithTimeout(event.request, 3500);
+          const fresh = await fetchFreshUrl(event.request.url, 4000);
           if (fresh && fresh.status === 200) {
             const cache = await caches.open(CACHE_NAME);
             cache.put(url.pathname, fresh.clone()).catch(() => {});

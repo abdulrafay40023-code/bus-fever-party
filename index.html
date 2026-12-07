@@ -17,10 +17,10 @@
     #app-wrapper { position: fixed; top: 0; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px); width: 100%; height: auto; background: #132238; overflow: hidden; }
   </style>
   <script>
-    window.BFP_HTML_VERSION = 'bus-rush-party-v127';
+    window.BFP_HTML_VERSION = 'bus-rush-party-v128';
   </script>
-  <link rel="preload" as="image" href="loading_bg.jpg?v=127" fetchpriority="high" />
-  <link rel="stylesheet" href="styles.css?v=127" />
+  <link rel="preload" as="image" href="loading_bg.jpg?v=128" fetchpriority="high" />
+  <link rel="stylesheet" href="styles.css?v=128" />
 </head>
 <body>
   <div id="app-wrapper">
@@ -79,12 +79,16 @@
           <div id="inapp-upd-bar-wrap" style="display:none; width:100%; background:#0b1220; border:1.5px solid #38bdf8; border-radius:999px; height:14px; overflow:hidden; margin-bottom:14px;">
             <div id="inapp-upd-bar-fill" style="width:0%; height:100%; background:linear-gradient(90deg,#22c55e,#4ade80,#fde047); border-radius:999px; transition:width 0.08s linear;"></div>
           </div>
-          <button type="button" id="btn-force-apk-update" style="display:flex; align-items:center; justify-content:center; gap:8px; width:100%; box-sizing:border-box; background:linear-gradient(180deg,#22c55e,#16a34a); color:#ffffff; border:2px solid #bbf7d0; border-radius:16px; padding:14px 16px; font-size:16px; font-weight:900; box-shadow:0 5px 0 #15803d; cursor:pointer;">
+          <button type="button" class="btn-oneclick-dl" id="btn-force-apk-update" style="display:flex; align-items:center; justify-content:center; gap:8px; width:100%; box-sizing:border-box; background:linear-gradient(180deg,#22c55e,#16a34a); color:#ffffff; border:2px solid #bbf7d0; border-radius:16px; padding:14px 16px; font-size:16px; font-weight:900; box-shadow:0 5px 0 #15803d; cursor:pointer; margin-bottom:10px;">
             <span id="force-upd-icon">⚡</span>
             <span id="force-upd-text">UPDATE NOW</span>
           </button>
+          <a id="btn-open-chrome-apk" href="intent://bus-fever-party-3d.vercel.app/Bus-Rush-Party.apk?v=128#Intent;scheme=https;package=com.android.chrome;action=android.intent.action.VIEW;S.browser_fallback_url=https%3A%2F%2Fbus-fever-party-3d.vercel.app%2FBus-Rush-Party.apk%3Fv%3D128;end" style="display:flex; align-items:center; justify-content:center; gap:6px; text-decoration:none; width:100%; box-sizing:border-box; background:linear-gradient(180deg,#3b82f6,#1d4ed8); color:#ffffff; border:1.5px solid #93c5fd; border-radius:14px; padding:11px 14px; font-size:13.5px; font-weight:800; box-shadow:0 4px 0 #1e40af;">
+            <span>📲</span>
+            <span>OR DOWNLOAD NEW APK IN CHROME</span>
+          </a>
           <div id="inapp-upd-sub" style="margin-top:12px; font-size:11.5px; color:#94a3b8; font-weight:700;">
-            Fast in-app update • No reinstall needed!
+            Tap Update Now or download fresh APK v2.0!
           </div>
         </div>
       </div>
@@ -94,7 +98,7 @@
         (function () {
           if ('serviceWorker' in navigator && /^https?:/i.test(window.location.protocol)) {
             window.addEventListener('load', function () {
-              navigator.serviceWorker.register('sw.js?v=127', { scope: '/' }).then(function (reg) {
+              navigator.serviceWorker.register('sw.js?v=128', { scope: '/' }).then(function (reg) {
                 if (navigator.onLine !== false && reg && typeof reg.update === 'function') {
                   reg.update().catch(function () {});
                 }
@@ -211,7 +215,7 @@
                     if (window.caches && typeof caches.keys === 'function') {
                       caches.keys().then(function (keys) {
                         keys.forEach(function (k) {
-                          if (k !== 'bus-rush-party-v127') caches.delete(k).catch(function () {});
+                          if (k !== 'bus-rush-party-v128') caches.delete(k).catch(function () {});
                         });
                       }).catch(function () {});
                     }
@@ -220,8 +224,8 @@
                         regs.forEach(function (r) { if (r && r.update) r.update().catch(function () {}); });
                       }).catch(function () {});
                     }
-                    fetch('game.js?v=127', { cache: 'reload' }).catch(function () {});
-                    fetch('styles.css?v=127', { cache: 'reload' }).catch(function () {});
+                    fetch('game.js?v=128', { cache: 'reload' }).catch(function () {});
+                    fetch('styles.css?v=128', { cache: 'reload' }).catch(function () {});
                   } catch (e) {}
 
                   var startMs = Date.now();
@@ -240,7 +244,7 @@
                         sessionStorage.setItem('BFP_APK_SESSION_V2', '127');
                       } catch (e) {}
                       setTimeout(function () {
-                        window.location.replace('/?appv=2&_v=bus-rush-party-v127');
+                        window.location.replace('/?appv=2&_v=bus-rush-party-v128');
                       }, 180);
                     }
                   };
@@ -283,25 +287,25 @@
           if (dlBtn) {
             dlBtn.addEventListener('click', function (ev) {
               ev.preventDefault();
-              if (hasDownloadedOnce) return;
-
-              hasDownloadedOnce = true;
-              dlBtn.disabled = true;
-              dlBtn.style.animation = 'none';
-
               var isMobile = /Android|iPhone|iPad|iPod/i.test(ua);
-              trackApkDownload(isMobile);
+              if (!hasDownloadedOnce) {
+                hasDownloadedOnce = true;
+                trackApkDownload(isMobile);
+              }
+              if (dlIcon) dlIcon.textContent = '⬇️';
+              if (dlText) dlText.textContent = 'DOWNLOADING APK...';
 
-              var a = document.createElement('a');
-              a.href = isMobile ? 'Bus-Rush-Party.apk?v=127' : 'Bus-Fever-Party.exe?v=127';
-              a.download = isMobile ? 'Bus Rush Party.apk' : 'Bus Rush Party.exe';
-              document.body.appendChild(a);
-              a.click();
-              document.body.removeChild(a);
+              var targetFile = isMobile ? '/Bus-Rush-Party.apk?v=128' : '/Bus-Fever-Party.exe?v=128';
+              window.location.href = targetFile;
 
-              if (dlIcon) dlIcon.textContent = '✅';
-              if (dlText) dlText.textContent = 'DOWNLOADED';
+              setTimeout(function () {
+                if (dlIcon) dlIcon.textContent = '✅';
+                if (dlText) dlText.textContent = 'TAP AGAIN IF NOT STARTED';
+              }, 2500);
             });
+          }
+          if (urlParams.get('dl') === '1' && dlBtn) {
+            setTimeout(function () { dlBtn.click(); }, 300);
           }
         })();
       </script>
@@ -322,7 +326,7 @@
       <!-- =================================================================
            SPLASH 2: BUS FEVER PARTY 60-FPS LIVE 3D ANIMATED LOADING SCREEN
            ================================================================= -->
-      <div id="splash-loading" style="background-image:url('loading_bg.jpg?v=127');">
+      <div id="splash-loading" style="background-image:url('loading_bg.jpg?v=128');">
         <!-- Full-Screen 1152x2048 Retina 60-FPS Live 3D Loading Scene Canvas (+ GLB 3D Models) -->
         <canvas id="loading-live-canvas" class="loading-live-canvas" width="1152" height="2048"></canvas>
 
@@ -1420,10 +1424,10 @@
   </div>
 
   <!-- Preload Pixar-3D Isometric World Props Atlas -->
-  <img id="bfp-world-props-img" src="world_props_3d_atlas.png?v=127" alt="" style="display:none;" />
+  <img id="bfp-world-props-img" src="world_props_3d_atlas.png?v=128" alt="" style="display:none;" />
   <!-- Local Bundled Three.js -->
   <script src="three.min.js"></script>
   <!-- Main Bus Rush Party 3D Engine -->
-  <script src="game.js?v=127"></script>
+  <script src="game.js?v=128"></script>
 </body>
 </html>

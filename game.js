@@ -3354,10 +3354,10 @@
         if (portalTitle) portalTitle.textContent = 'Bus Rush Party';
         const loadingSplash = document.getElementById('splash-loading');
         if (loadingSplash) {
-          loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=127')";
+          loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=128')";
         }
         // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops, active sessions & offline mode!)
-        const CLIENT_BUILD_TAG = 'bus-rush-party-v127';
+        const CLIENT_BUILD_TAG = 'bus-rush-party-v128';
         this.installTelemetryAndCrashHooks();
         this.syncLocalizedShopPrices();
         this._isServerOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
