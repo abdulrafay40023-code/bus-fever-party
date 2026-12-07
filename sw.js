@@ -1,8 +1,9 @@
-﻿const CACHE_NAME = 'bus-rush-party-v125';
+﻿const CACHE_NAME = 'bus-rush-party-v126';
 
 const OFFLINE_ASSETS = [
   '/',
   '/?play=1',
+  '/?appv=2',
   '/index.html',
   '/privacy.html',
   '/delete-account.html',

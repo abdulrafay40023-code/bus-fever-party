@@ -6,17 +6,16 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const TMP_DB_PATH = path.join(process.env.TMPDIR || process.env.TEMP || '/tmp', 'bfp_cloud_registry_v4.json');
+const TMP_DB_PATH = path.join(process.env.TMPDIR || process.env.TEMP || '/tmp', 'bfp_cloud_registry_v5.json');
 
-const HASH_DEVICES = 'bfp:v4:devices';
-const HASH_ACCOUNTS = 'bfp:v4:accounts';
-const HASH_DOWNLOADS = 'bfp:v4:downloads';
-const HASH_ANALYTICS = 'bfp:v4:analytics';
-const HASH_DELETED = 'bfp:v4:deleted';
-const LIST_CRASHES = 'bfp:v4:crashes';
-const LEGACY_KV_DB_KEY = 'bfp:leaderboard:accounts:v2';
+const HASH_DEVICES = 'bfp:v5:devices';
+const HASH_ACCOUNTS = 'bfp:v5:accounts';
+const HASH_DOWNLOADS = 'bfp:v5:downloads';
+const HASH_ANALYTICS = 'bfp:v5:analytics';
+const HASH_DELETED = 'bfp:v5:deleted';
+const LIST_CRASHES = 'bfp:v5:crashes';
 
-const state = global._bfpCloudRegistryStateV4 || (global._bfpCloudRegistryStateV4 = {
+const state = global._bfpCloudRegistryStateV5 || (global._bfpCloudRegistryStateV5 = {
   devices: new Map(),
   accounts: new Map(),
   downloads: new Map(),
@@ -31,88 +30,8 @@ const state = global._bfpCloudRegistryStateV4 || (global._bfpCloudRegistryStateV
 const FAKE_NAMES = new Set(['Ayesha K.', 'Hamza_Pro', 'ZainRacer', 'Sara_Bus', 'Bilal_99', 'MinaPlays']);
 const OBSOLETE_KEYS = new Set(['legacy_android__rafay', 'dev__udev_web_healthcheck01']);
 
-const PERMANENT_VERIFIED_PLAYERS = [
-  {
-    deviceKey: 'dev__udev_android_mx28qyrz_jaark6pfpz',
-    name: 'Rafay',
-    nameUpdatedAt: 1796144544703,
-    authProvider: 'guest',
-    authCompleted: true,
-    platform: 'Android',
-    deviceModel: 'Motorola (moto g 5G (2022) (Android 13.0.0))',
-    screenSig: '412x915',
-    isAndroidApp: true,
-    avatarId: 'girl_redcap',
-    lvl: 1,
-    pass: 0,
-    coins: 500,
-    boosters: { vip: 1, shuffle: 2, magnet: 2 },
-    claimedRanks: { bronze: true },
-    claimedMilestones: {},
-    firstSeenAt: 1795981376965,
-    updatedAt: 1796144544703
-  },
-  {
-    deviceKey: 'dev__udev_android_mx2a83yz_nb2wlnbxbh',
-    name: 'Murtu',
-    nameUpdatedAt: 1795983984903,
-    authProvider: 'guest',
-    authCompleted: true,
-    platform: 'Android',
-    deviceModel: 'Vivo (V2310 (Android 15.0.0))',
-    screenSig: '385x860',
-    isAndroidApp: true,
-    avatarId: 'aviator_girl',
-    lvl: 1,
-    pass: 0,
-    coins: 500,
-    boosters: { vip: 1, shuffle: 2, magnet: 2 },
-    claimedRanks: { bronze: true },
-    claimedMilestones: {},
-    firstSeenAt: 1795983534674,
-    updatedAt: 1795983984903
-  },
-  {
-    deviceKey: 'dev__udev_android_mx2abglr_glrcvfmxmy',
-    name: 'Huzaifa',
-    nameUpdatedAt: 1795985730170,
-    authProvider: 'guest',
-    authCompleted: true,
-    platform: 'Android',
-    deviceModel: 'Samsung (SM-S908N (Android 16.0.0))',
-    screenSig: '412x883',
-    isAndroidApp: true,
-    avatarId: 'aviator_girl',
-    lvl: 1,
-    pass: 0,
-    coins: 500,
-    boosters: { vip: 1, shuffle: 2, magnet: 2 },
-    claimedRanks: { bronze: true },
-    claimedMilestones: {},
-    firstSeenAt: 1795983705764,
-    updatedAt: 1795985730170
-  },
-  {
-    deviceKey: 'dev__udev_android_mx2iuj74_oumqlxh9ip',
-    name: 'Murtuza',
-    nameUpdatedAt: 1795998790885,
-    authProvider: 'guest',
-    authCompleted: true,
-    platform: 'Android',
-    deviceModel: 'Samsung (SM-S908E (Android 12.0.0))',
-    screenSig: '384x824',
-    isAndroidApp: true,
-    avatarId: 'aviator_girl',
-    lvl: 1,
-    pass: 0,
-    coins: 500,
-    boosters: { vip: 1, shuffle: 2, magnet: 2 },
-    claimedRanks: { bronze: true },
-    claimedMilestones: {},
-    firstSeenAt: 1795998018462,
-    updatedAt: 1795998790885
-  }
-];
+// Fresh Season Reset: Zero hardcoded legacy players — 100% live capture from scratch!
+const PERMANENT_VERIFIED_PLAYERS = [];
 
 function sanitizeText(raw, maxLen = 20) {
   if (!raw) return '';
@@ -207,14 +126,22 @@ function formatFriendlyAndroidBrand(rawModel) {
 function extractDeviceModel(ua, bodyModel, chModel = '', chPlatVer = '') {
   const cleanChModel = sanitizeText(String(chModel || '').replace(/^"+|"+$/g, ''), 48);
   const cleanVer = sanitizeText(String(chPlatVer || '').replace(/^"+|"+$/g, ''), 16);
-  const cleanBodyModel = sanitizeText(bodyModel || '', 48);
+  let cleanBodyModel = sanitizeText(bodyModel || '', 48);
+  let bodyExtractedVer = '';
+  const bodyVerMatch = cleanBodyModel.match(/\(Android\s+([0-9.]+)\)/i);
+  if (bodyVerMatch) {
+    bodyExtractedVer = bodyVerMatch[1];
+    cleanBodyModel = cleanBodyModel.replace(/\s*\(Android\s+[0-9.]+\)\s*/ig, '').trim();
+  }
   const bestRawModel = (cleanBodyModel && cleanBodyModel !== 'K' && cleanBodyModel.toLowerCase() !== 'unknown')
     ? cleanBodyModel
     : ((cleanChModel && cleanChModel !== 'K') ? cleanChModel : '');
+  const uaVerMatch = String(ua || '').match(/Android\s+([0-9.]+)/i);
+  const majorVer = (cleanVer || bodyExtractedVer || (uaVerMatch ? uaVerMatch[1] : '')).split('.')[0];
   if (bestRawModel) {
     const branded = formatFriendlyAndroidBrand(bestRawModel);
-    if (cleanVer && !/Android/i.test(branded)) {
-      return `${branded} (Android ${cleanVer})`.slice(0, 52);
+    if (majorVer && !/Android/i.test(branded)) {
+      return `${branded} (Android ${majorVer})`.slice(0, 52);
     }
     return branded.slice(0, 52);
   }
@@ -222,7 +149,7 @@ function extractDeviceModel(ua, bodyModel, chModel = '', chPlatVer = '') {
   if (/Android/i.test(s)) {
     const m = s.match(/Android\s+([0-9.]+);\s*([^)]+)\)/i);
     if (m) {
-      const ver = m[1];
+      const ver = String(m[1] || '').split('.')[0] || m[1];
       let mod = m[2].replace(/Build\/.*$/i, '').replace(/;\s*wv$/i, '').replace(/^[a-z]{2}-[a-z]{2};\s*/i, '').trim();
       if (mod && mod !== 'K' && mod.toLowerCase() !== 'mobile') {
         return `${formatFriendlyAndroidBrand(mod)} (Android ${ver})`.slice(0, 52);
@@ -236,6 +163,98 @@ function extractDeviceModel(ua, bodyModel, chModel = '', chPlatVer = '') {
   if (/Windows NT 10/i.test(s)) return 'Windows PC';
   if (/Macintosh/i.test(s)) return 'Apple Mac';
   return 'Web Player';
+}
+
+function buildPhysicalPhoneHwSig(ip, osFamily, deviceModel, screenSig) {
+  const normModel = String(deviceModel || '')
+    .toLowerCase()
+    .replace(/\.0+/g, '')
+    .replace(/[^a-z0-9]/g, '');
+  const isGeneric = !normModel ||
+    ['webplayer', 'windowspc', 'applemac', 'androidphone'].includes(normModel) ||
+    /^android\d*$/.test(normModel);
+  if (!ip || ip === 'unknown' || isGeneric) return '';
+  const needsScreen = normModel === 'appleiphone' || normModel === 'appleipad';
+  const sigPart = needsScreen ? (screenSig || '') : '';
+  if (needsScreen && !sigPart) return '';
+  return `hw__${sha256Hex(`${ip}|${osFamily}|${normModel}|${sigPart}`).slice(0, 20)}`;
+}
+
+function scoreDeviceRecord(dev) {
+  if (!dev) return -1;
+  let s = 0;
+  if (dev.accountUsername) s += 1000000;
+  s += (Number(dev.lvl) || 1) * 1000;
+  if (dev.name && !isPlaceholderName(dev.name)) s += 500;
+  if (dev.authCompleted) s += 100;
+  return s;
+}
+
+async function unifyAndCleanSamePhoneRecords(primaryKey, hwSig, requestedUname) {
+  const candidates = new Map();
+  if (requestedUname && state.accounts.has(requestedUname)) {
+    const acc = state.accounts.get(requestedUname);
+    if (acc && acc.lastDeviceKey && state.devices.has(acc.lastDeviceKey) && !state.deleted.has(acc.lastDeviceKey)) {
+      const d = state.devices.get(acc.lastDeviceKey);
+      candidates.set(d.deviceKey, d);
+    }
+  }
+  if (primaryKey && state.devices.has(primaryKey) && !state.deleted.has(primaryKey)) {
+    candidates.set(primaryKey, state.devices.get(primaryKey));
+  }
+  if (hwSig || requestedUname) {
+    for (const [k, dev] of state.devices.entries()) {
+      if (!dev || state.deleted.has(k) || OBSOLETE_KEYS.has(k)) continue;
+      if ((hwSig && dev.hwSig && dev.hwSig === hwSig) || (requestedUname && dev.accountUsername === requestedUname)) {
+        candidates.set(k, dev);
+      }
+    }
+  }
+  if (candidates.size === 0) return null;
+  const list = Array.from(candidates.values());
+  list.sort((a, b) => {
+    const diff = scoreDeviceRecord(b) - scoreDeviceRecord(a);
+    if (diff !== 0) return diff;
+    return (a.firstSeenAt || 0) - (b.firstSeenAt || 0);
+  });
+  const winner = { ...list[0] };
+  const extrasToDelete = [];
+  for (let i = 1; i < list.length; i++) {
+    const other = list[i];
+    winner.lvl = Math.max(Number(winner.lvl) || 1, Number(other.lvl) || 1);
+    winner.pass = Math.max(Number(winner.pass) || 0, Number(other.pass) || 0);
+    winner.coins = Math.max(Number(winner.coins) || 0, Number(other.coins) || 0);
+    winner.boosters = maxBoosters(winner.boosters, other.boosters);
+    winner.claimedRanks = { bronze: true, ...(other.claimedRanks || {}), ...(winner.claimedRanks || {}) };
+    winner.claimedMilestones = { ...(other.claimedMilestones || {}), ...(winner.claimedMilestones || {}) };
+    winner.usedApp = !!(winner.usedApp || other.usedApp || other.isAndroidApp);
+    winner.usedWeb = !!(winner.usedWeb || other.usedWeb);
+    if ((!winner.name || isPlaceholderName(winner.name)) && other.name && !isPlaceholderName(other.name)) {
+      winner.name = other.name;
+      winner.nameUpdatedAt = other.nameUpdatedAt || Date.now();
+    }
+    if (!winner.accountUsername && other.accountUsername) {
+      winner.accountUsername = other.accountUsername;
+      winner.authProvider = 'account';
+    }
+    if (!winner.hwSig && other.hwSig) winner.hwSig = other.hwSig;
+    winner.firstSeenAt = Math.min(winner.firstSeenAt || Date.now(), other.firstSeenAt || Date.now());
+    if (other.deviceKey && other.deviceKey !== winner.deviceKey) {
+      extrasToDelete.push(other.deviceKey);
+    }
+  }
+  if (extrasToDelete.length > 0) {
+    const delCmds = [];
+    for (const dk of extrasToDelete) {
+      state.devices.delete(dk);
+      delCmds.push(['HDEL', HASH_DEVICES, dk]);
+    }
+    state.devices.set(winner.deviceKey, winner);
+    delCmds.push(['HSET', HASH_DEVICES, winner.deviceKey, JSON.stringify(winner)]);
+    await redisPipeline(delCmds);
+    saveLocalTmpSnapshot();
+  }
+  return winner;
 }
 
 function getClientIp(req) {
@@ -409,24 +428,6 @@ async function loadStateFromCloud(force = false) {
           state.crashes = crashRes.map((s) => {
             try { return typeof s === 'string' ? JSON.parse(s) : s; } catch (e) { return null; }
           }).filter(Boolean);
-        }
-
-        // One-time migration from legacy single-JSON v2 key if v4 devices hash is empty
-        if (state.devices.size === 0) {
-          const legacyRaw = await redisCommand(['GET', LEGACY_KV_DB_KEY]);
-          if (legacyRaw) {
-            try {
-              const legacy = JSON.parse(legacyRaw);
-              if (legacy && legacy.devices) {
-                for (const [k, v] of Object.entries(legacy.devices)) {
-                  if (!OBSOLETE_KEYS.has(k) && !state.deleted.has(k) && !FAKE_NAMES.has(v?.name)) {
-                    state.devices.set(k, v);
-                    await redisCommand(['HSET', HASH_DEVICES, k, JSON.stringify(v)]);
-                  }
-                }
-              }
-            } catch (e) {}
-          }
         }
       }
     } catch (e) {}
@@ -612,7 +613,9 @@ module.exports = async (req, res) => {
   const isAndroid = osFamily === 'Android' || body.platform === 'android' || body.isAndroidApp === true;
   const deviceModel = extractDeviceModel(ua, body.deviceModel, chModel, chPlatVer);
   const screenSig = body && body.screenSig ? String(body.screenSig).replace(/[^0-9x]/g, '').slice(0, 16) : '';
-  const primaryKey = getPrimaryDeviceKey(req, body);
+  const hwSig = buildPhysicalPhoneHwSig(ip, osFamily, deviceModel, screenSig);
+  const isAppSurface = !!(body && body.isAndroidApp);
+  let primaryKey = getPrimaryDeviceKey(req, body);
 
   if (req.method === 'POST') {
     const allowed = await checkRateLimit(ip);
@@ -638,9 +641,16 @@ module.exports = async (req, res) => {
       return res.status(403).json({ ok: false, error: adminCheck.reason });
     }
 
+    const seenAdminKeys = new Set();
     const androidPlayers = Array.from(state.devices.values())
       .filter((d) => d && !OBSOLETE_KEYS.has(d.deviceKey) && !state.deleted.has(d.deviceKey))
-      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+      .filter((d) => {
+        const dedupKey = d.accountUsername ? `u:${d.accountUsername}` : (d.hwSig ? `h:${d.hwSig}` : `d:${d.deviceKey}`);
+        if (seenAdminKeys.has(dedupKey)) return false;
+        seenAdminKeys.add(dedupKey);
+        return true;
+      });
     const registeredAccounts = Array.from(state.accounts.values()).map(stripSensitiveAccount)
       .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
     const downloadEntries = Array.from(state.downloads.values())
@@ -654,7 +664,12 @@ module.exports = async (req, res) => {
         try { return new Date(ms).toLocaleString('en-PK', { timeZone: 'Asia/Karachi', hour12: true }); }
         catch (e) { return new Date(ms).toISOString(); }
       };
-      const devRows = androidPlayers.map((p, i) => `<tr><td>${i + 1}</td><td><strong>${esc(p.name)}</strong></td><td>${esc(p.accountUsername ? '@' + p.accountUsername : 'Guest')}</td><td>${esc(p.deviceModel || p.platform)}</td><td>Lv.${Number(p.lvl) || 1}</td><td>${esc(fmtTime(p.updatedAt))}</td></tr>`).join('') || '<tr><td colspan="6">No devices</td></tr>';
+      const fmtSurface = (p) => {
+        if (p.usedApp && p.usedWeb) return ' [App+Web]';
+        if (p.usedApp || p.isAndroidApp) return ' [App]';
+        return ' [Web]';
+      };
+      const devRows = androidPlayers.map((p, i) => `<tr><td>${i + 1}</td><td><strong>${esc(p.name)}</strong></td><td>${esc(p.accountUsername ? '@' + p.accountUsername : 'Guest')}</td><td>${esc((p.deviceModel || p.platform || 'Device') + fmtSurface(p))}</td><td>Lv.${Number(p.lvl) || 1}</td><td>${esc(fmtTime(p.updatedAt))}</td></tr>`).join('') || '<tr><td colspan="6">No devices</td></tr>';
       const anaRows = Object.entries(analyticsObj).map(([k, v]) => `<tr><td>${esc(k)}</td><td><strong>${v}</strong></td></tr>`).join('') || '<tr><td colspan="2">No telemetry yet</td></tr>';
       const crashRows = state.crashes.map((c) => `<tr><td>${esc(fmtTime(c.ts))}</td><td>${esc(c.msg)}</td><td>${esc(c.ua)}</td></tr>`).join('') || '<tr><td colspan="3">Zero crashes recorded</td></tr>';
 
@@ -674,6 +689,16 @@ module.exports = async (req, res) => {
       androidDevices: androidPlayers
     });
   }
+
+  const pickBestModel = (incoming, prev) => {
+    const a = String(incoming || '').trim();
+    const b = String(prev || '').trim();
+    const isGenericA = !a || /^(Android(\s+\d+)?|Android Phone|Web Player|Device)$/i.test(a);
+    const isGenericB = !b || /^(Android(\s+\d+)?|Android Phone|Web Player|Device)$/i.test(b);
+    if (!isGenericA) return a;
+    if (!isGenericB) return b;
+    return a || b || 'Device';
+  };
 
   // 2. TELEMETRY & CRASH LOGGING (Free First-Party Analytics)
   if (req.method === 'POST' && action === 'telemetry') {
@@ -698,9 +723,10 @@ module.exports = async (req, res) => {
 
   // 3. APK / EXE DOWNLOAD TRACKER
   if (req.method === 'POST' && action === 'apk_download') {
-    const prevDl = state.downloads.get(primaryKey) || null;
-    await saveDownloadRecord(primaryKey, {
-      deviceKey: primaryKey,
+    const dlKey = hwSig || primaryKey;
+    const prevDl = state.downloads.get(dlKey) || null;
+    await saveDownloadRecord(dlKey, {
+      deviceKey: dlKey,
       deviceModel,
       osFamily,
       fileType: sanitizeText(body.fileType || (isAndroid ? 'apk' : 'exe'), 12),
@@ -735,11 +761,15 @@ module.exports = async (req, res) => {
       return res.status(409).json({ ok: false, error: 'Username already taken! Sign In with your password or choose another.' });
     }
 
+    const existingDev = await unifyAndCleanSamePhoneRecords(primaryKey, hwSig, username);
+    if (existingDev && existingDev.deviceKey && existingDev.deviceKey !== primaryKey) {
+      primaryKey = existingDev.deviceKey;
+    }
+
     state.deleted.delete(`acc:${username}`);
     state.deleted.delete(primaryKey);
     await redisCommand(['HDEL', HASH_DELETED, `acc:${username}`]);
 
-    const existingDev = state.devices.get(primaryKey) || null;
     const clamped = clampSyncedProgress(
       Math.max(Number(body.lvl) || 1, existingDev?.lvl || 1),
       Math.max(Number(body.coins) || 500, existingDev?.coins || 500),
@@ -756,9 +786,9 @@ module.exports = async (req, res) => {
       pinHash: pin ? hashSecret(pin) : '',
       authTokenHash: sha256Hex(token),
       avatarId: sanitizeText(body.avatarId || existingDev?.avatarId || 'aviator_girl', 32),
-      lvl: clamped.lvl,
-      pass: Math.max(0, Number(body.pass) || existingDev?.pass || 0),
-      coins: clamped.coins,
+      lvl: Math.max(clamped.lvl, existingDev?.lvl || 1),
+      pass: Math.max(0, Number(body.pass) || 0, Number(existingDev?.pass) || 0),
+      coins: Math.max(clamped.coins, existingDev?.coins || 0),
       boosters: maxBoosters(body.boosters, existingDev?.boosters),
       claimedRanks: { bronze: true, ...(existingDev?.claimedRanks || {}), ...(body.claimedRanks || {}) },
       claimedMilestones: { ...(existingDev?.claimedMilestones || {}), ...(body.claimedMilestones || {}) },
@@ -771,15 +801,18 @@ module.exports = async (req, res) => {
     const devRec = {
       ...(existingDev || {}),
       deviceKey: primaryKey,
+      hwSig: hwSig || existingDev?.hwSig || '',
       name: displayName,
       nameUpdatedAt: nowTs,
       authProvider: 'account',
       accountUsername: username,
       authCompleted: true,
       platform: isAndroid ? 'Android' : osFamily,
-      deviceModel,
-      screenSig,
-      isAndroidApp: isAndroid || !!existingDev?.isAndroidApp,
+      deviceModel: pickBestModel(deviceModel, existingDev?.deviceModel),
+      screenSig: screenSig || existingDev?.screenSig || '',
+      isAndroidApp: isAppSurface || !!existingDev?.isAndroidApp,
+      usedApp: !!(isAppSurface || existingDev?.usedApp),
+      usedWeb: !!(!isAppSurface || existingDev?.usedWeb),
       avatarId: accRec.avatarId,
       lvl: accRec.lvl,
       pass: accRec.pass,
@@ -793,12 +826,13 @@ module.exports = async (req, res) => {
     await saveDeviceRecord(primaryKey, devRec);
     await incrementAnalytic('account_register', 1);
 
+    const canonicalDeviceId = primaryKey.replace(/^dev__/, '');
     return res.status(200).json({
       ok: true,
       authToken: token,
       account: stripSensitiveAccount(accRec),
       name: displayName,
-      myDevice: { ...devRec, username, hasAccount: true, hasPin: !!pin },
+      myDevice: { ...devRec, canonicalDeviceId, username, hasAccount: true, hasPin: !!pin },
       devices: buildPublicLeaderboard(primaryKey, username)
     });
   }
@@ -812,45 +846,67 @@ module.exports = async (req, res) => {
       return res.status(401).json({ ok: false, error: 'Invalid username or password!' });
     }
 
+    const origPrimaryKey = primaryKey;
+    const existingDev = (await unifyAndCleanSamePhoneRecords(primaryKey, hwSig, username)) || {};
+    if (existingDev && existingDev.deviceKey && existingDev.deviceKey !== primaryKey) {
+      primaryKey = existingDev.deviceKey;
+      if (origPrimaryKey && origPrimaryKey !== primaryKey && state.devices.has(origPrimaryKey)) {
+        state.devices.delete(origPrimaryKey);
+        await redisCommand(['HDEL', HASH_DEVICES, origPrimaryKey]);
+      }
+    }
+
+    const mergedLoginLvl = Math.max(Number(acc.lvl) || 1, Number(existingDev.lvl) || 1);
+    const mergedLoginPass = Math.max(0, Number(acc.pass) || 0, Number(existingDev.pass) || 0);
+    const mergedLoginCoins = Math.max(typeof acc.coins === 'number' ? acc.coins : 500, Number(existingDev.coins) || 0);
+    const mergedLoginBoosters = maxBoosters(acc.boosters, existingDev.boosters);
+
     const token = generateAuthToken();
     acc.authTokenHash = sha256Hex(token);
+    acc.lvl = mergedLoginLvl;
+    acc.pass = mergedLoginPass;
+    acc.coins = mergedLoginCoins;
+    acc.boosters = mergedLoginBoosters;
     acc.lastDeviceKey = primaryKey;
     acc.updatedAt = Date.now();
     await saveAccountRecord(username, acc);
 
-    const existingDev = state.devices.get(primaryKey) || {};
     const devRec = {
       ...existingDev,
       deviceKey: primaryKey,
+      hwSig: hwSig || existingDev.hwSig || '',
       name: acc.displayName || username,
       nameUpdatedAt: acc.updatedAt,
       authProvider: 'account',
       accountUsername: username,
       authCompleted: true,
       platform: isAndroid ? 'Android' : osFamily,
-      deviceModel,
-      screenSig,
-      isAndroidApp: isAndroid || !!existingDev.isAndroidApp,
+      deviceModel: pickBestModel(deviceModel, existingDev.deviceModel),
+      screenSig: screenSig || existingDev.screenSig || '',
+      isAndroidApp: isAppSurface || !!existingDev.isAndroidApp,
+      usedApp: !!(isAppSurface || existingDev.usedApp),
+      usedWeb: !!(!isAppSurface || existingDev.usedWeb),
       avatarId: acc.avatarId || 'aviator_girl',
-      lvl: acc.lvl || 1,
-      pass: Math.max(0, Number(acc.pass) || 0),
-      coins: typeof acc.coins === 'number' ? acc.coins : 500,
-      boosters: normalizeBoosters(acc.boosters),
-      claimedRanks: acc.claimedRanks || { bronze: true },
-      claimedMilestones: acc.claimedMilestones || {},
+      lvl: mergedLoginLvl,
+      pass: mergedLoginPass,
+      coins: mergedLoginCoins,
+      boosters: mergedLoginBoosters,
+      claimedRanks: { bronze: true, ...(existingDev.claimedRanks || {}), ...(acc.claimedRanks || {}) },
+      claimedMilestones: { ...(existingDev.claimedMilestones || {}), ...(acc.claimedMilestones || {}) },
       firstSeenAt: existingDev.firstSeenAt || acc.createdAt || acc.updatedAt,
       updatedAt: acc.updatedAt
     };
     await saveDeviceRecord(primaryKey, devRec);
     await incrementAnalytic('account_login', 1);
 
+    const canonicalDeviceId = primaryKey.replace(/^dev__/, '');
     return res.status(200).json({
       ok: true,
       restoredFromCloud: true,
       authToken: token,
       account: stripSensitiveAccount(acc),
       name: devRec.name,
-      myDevice: { ...devRec, username, hasAccount: true, hasPin: !!acc.pinHash },
+      myDevice: { ...devRec, canonicalDeviceId, username, hasAccount: true, hasPin: !!acc.pinHash },
       devices: buildPublicLeaderboard(primaryKey, username)
     });
   }
@@ -915,7 +971,7 @@ module.exports = async (req, res) => {
       ok: true,
       authToken: token,
       account: stripSensitiveAccount(acc),
-      myDevice: { ...acc, deviceKey: primaryKey, name: acc.displayName, username, hasAccount: true }
+      myDevice: { ...acc, deviceKey: primaryKey, canonicalDeviceId: primaryKey.replace(/^dev__/, ''), name: acc.displayName, username, hasAccount: true }
     });
   }
 
@@ -962,7 +1018,13 @@ module.exports = async (req, res) => {
   }
 
   // 9. STANDARD GUEST / AUTHENTICATED PROGRESS SYNC (POST)
-  let existingDev = state.devices.get(primaryKey) || null;
+  const origPrimaryKey = primaryKey;
+  const requestedUname = sanitizeUsername(body.username || (req.query && req.query.username) || '');
+  let existingDev = await unifyAndCleanSamePhoneRecords(primaryKey, hwSig, requestedUname);
+  if (existingDev && existingDev.deviceKey && existingDev.deviceKey !== primaryKey) {
+    primaryKey = existingDev.deviceKey;
+  }
+
   if (req.method === 'POST') {
     if (state.deleted.has(primaryKey)) {
       state.deleted.delete(primaryKey);
@@ -971,9 +1033,7 @@ module.exports = async (req, res) => {
 
     const rawName = sanitizeText(body.name, 16);
     const isPlaceholder = isPlaceholderName(rawName);
-    const incomingTs = Number(body.nameUpdatedAt) || Date.now();
     const hdrToken = req.headers['x-auth-token'] || body.authToken || '';
-    const requestedUname = sanitizeUsername(body.username);
     const isLogoutToGuest = body.isGuestSwitch === true;
 
     // Do not create anonymous placeholder records in Redis before the player finishes onboarding / enters a name
@@ -992,39 +1052,69 @@ module.exports = async (req, res) => {
         return res.status(401).json({ ok: false, error: 'Session expired. Please sign in with your password again.' });
       }
       linkedAcc = candidateAcc;
+    } else if (
+      !isLogoutToGuest &&
+      !requestedUname &&
+      existingDev &&
+      existingDev.accountUsername &&
+      state.accounts.has(existingDev.accountUsername) &&
+      !state.deleted.has(`acc:${existingDev.accountUsername}`) &&
+      ((hwSig && existingDev.hwSig === hwSig) || origPrimaryKey === existingDev.deviceKey)
+    ) {
+      // Same physical phone opened the other surface (Browser <-> App): share the phone's existing linked account progress seamlessly!
+      linkedAcc = state.accounts.get(existingDev.accountUsername);
     }
 
+    const incomingLvlNum = Math.max(1, Number(body.lvl) || 1);
     const baseLvl = Math.max(existingDev?.lvl || 0, linkedAcc?.lvl || 0);
     const baseCoins = Math.max(existingDev?.coins || 0, linkedAcc?.coins || 0);
     const checked = clampSyncedProgress(body.lvl, body.coins, baseLvl, baseCoins);
     if (checked.flaggedCheat) await incrementAnalytic('anticheat_clamped', 1);
 
     const nowTs = Date.now();
+    const forceName = !!body.forceNameUpdate && !isPlaceholder;
     let resolvedName = rawName;
-    if (isPlaceholder) {
-      resolvedName = (linkedAcc && linkedAcc.displayName) || (existingDev && !isPlaceholderName(existingDev.name) ? existingDev.name : 'player_60913');
+    if (isPlaceholder || (!forceName && existingDev && !isPlaceholderName(existingDev.name) && incomingLvlNum < (existingDev.lvl || 1))) {
+      resolvedName = (linkedAcc && linkedAcc.displayName) || (existingDev && !isPlaceholderName(existingDev.name) ? existingDev.name : (isPlaceholder ? 'player_60913' : rawName));
     }
 
-    const mergedLvl = Math.max(checked.lvl, linkedAcc ? linkedAcc.lvl : 1);
-    const mergedPass = Math.max(0, Number(body.pass) || 0, linkedAcc ? (Number(linkedAcc.pass) || 0) : 0);
-    const mergedCoins = Math.max(checked.coins, (linkedAcc && mergedLvl === linkedAcc.lvl && (linkedAcc.lvl || 1) > (Number(body.lvl) || 1)) ? linkedAcc.coins : 0);
-    const mergedBoosters = normalizeBoosters(body.boosters, linkedAcc?.boosters || existingDev?.boosters);
+    const mergedLvl = Math.max(checked.lvl, existingDev?.lvl || 1, linkedAcc ? (linkedAcc.lvl || 1) : 1);
+    const mergedPass = Math.max(0, Number(body.pass) || 0, Number(existingDev?.pass) || 0, linkedAcc ? (Number(linkedAcc.pass) || 0) : 0);
+    const clientIsBehindCloud = mergedLvl > incomingLvlNum || (existingDev && existingDev.deviceKey !== origPrimaryKey && incomingLvlNum <= 1);
+    const mergedCoins = clientIsBehindCloud
+      ? Math.max(checked.coins, existingDev?.coins || 0, linkedAcc ? (linkedAcc.coins || 0) : 0)
+      : checked.coins;
+    const mergedBoosters = clientIsBehindCloud
+      ? maxBoosters(body.boosters, existingDev?.boosters, linkedAcc?.boosters)
+      : normalizeBoosters(body.boosters, linkedAcc?.boosters || existingDev?.boosters);
     const mergedRanks = { bronze: true, ...(existingDev?.claimedRanks || {}), ...(linkedAcc?.claimedRanks || {}), ...(body.claimedRanks || {}) };
     const mergedMilestones = { ...(existingDev?.claimedMilestones || {}), ...(linkedAcc?.claimedMilestones || {}), ...(body.claimedMilestones || {}) };
+
+    const activeUsername = isLogoutToGuest ? '' : (linkedAcc ? linkedAcc.username : (existingDev?.accountUsername || ''));
 
     const devRec = {
       ...(existingDev || {}),
       deviceKey: primaryKey,
+      hwSig: hwSig || existingDev?.hwSig || '',
       name: resolvedName,
       nameUpdatedAt: isPlaceholder ? (existingDev?.nameUpdatedAt || 0) : nowTs,
-      authProvider: linkedAcc ? 'account' : 'guest',
-      accountUsername: linkedAcc ? linkedAcc.username : '',
-      authCompleted: !!body.authCompleted || !isPlaceholder || !!linkedAcc,
+      authProvider: activeUsername ? 'account' : 'guest',
+      accountUsername: activeUsername,
+      authCompleted: !!body.authCompleted || !isPlaceholder || !!activeUsername || !!existingDev?.authCompleted,
       platform: isAndroid ? 'Android' : osFamily,
-      deviceModel: deviceModel || existingDev?.deviceModel || '',
+      deviceModel: pickBestModel(deviceModel, existingDev?.deviceModel),
       screenSig: screenSig || existingDev?.screenSig || '',
-      isAndroidApp: isAndroid || !!existingDev?.isAndroidApp,
-      avatarId: sanitizeText(body.avatarId || linkedAcc?.avatarId || existingDev?.avatarId || 'aviator_girl', 32),
+      isAndroidApp: isAppSurface || !!existingDev?.isAndroidApp,
+      usedApp: !!(isAppSurface || existingDev?.usedApp),
+      usedWeb: !!(!isAppSurface || existingDev?.usedWeb),
+      avatarId: sanitizeText(
+        (clientIsBehindCloud && (linkedAcc?.avatarId || existingDev?.avatarId)) ||
+        body.avatarId ||
+        linkedAcc?.avatarId ||
+        existingDev?.avatarId ||
+        'aviator_girl',
+        32
+      ),
       lvl: mergedLvl,
       pass: mergedPass,
       coins: mergedCoins,
@@ -1050,21 +1140,36 @@ module.exports = async (req, res) => {
       await saveAccountRecord(linkedAcc.username, linkedAcc);
     }
 
+    const canonicalDeviceId = primaryKey.replace(/^dev__/, '');
+    const restoredFromCloud = !!(
+      clientIsBehindCloud ||
+      (isPlaceholder && !isPlaceholderName(devRec.name)) ||
+      (existingDev && existingDev.deviceKey !== origPrimaryKey)
+    );
+
     return res.status(200).json({
       ok: true,
-      restoredFromCloud: !!(linkedAcc && mergedLvl > (Number(body.lvl) || 1)),
+      restoredFromCloud,
       name: devRec.name,
-      myDevice: { ...devRec, hasAccount: !!linkedAcc, hasPin: !!(linkedAcc && linkedAcc.pinHash) },
-      devices: buildPublicLeaderboard(primaryKey, linkedAcc ? linkedAcc.username : '')
+      myDevice: {
+        ...devRec,
+        canonicalDeviceId,
+        username: activeUsername,
+        hasAccount: !!activeUsername,
+        hasPin: !!(linkedAcc && linkedAcc.pinHash)
+      },
+      devices: buildPublicLeaderboard(primaryKey, activeUsername)
     });
   }
 
   // 10. PUBLIC GET (Leaderboard & My Device — Zero Sensitive Data Exposed)
-  let myRec = existingDev;
+  const canonicalGetId = primaryKey.replace(/^dev__/, '');
+  let myRec = existingDev ? { ...existingDev, canonicalDeviceId: canonicalGetId } : null;
   if (existingDev && existingDev.accountUsername && state.accounts.has(existingDev.accountUsername)) {
     const a = state.accounts.get(existingDev.accountUsername);
     myRec = {
       ...existingDev,
+      canonicalDeviceId: canonicalGetId,
       name: a.displayName || existingDev.name,
       username: a.username,
       hasAccount: true,

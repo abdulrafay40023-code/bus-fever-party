@@ -17,9 +17,10 @@
     #app-wrapper { position: fixed; top: 0; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px); width: 100%; height: auto; background: #132238; overflow: hidden; }
   </style>
   <script>
-    window.BFP_HTML_VERSION = 'bus-rush-party-v125';
+    window.BFP_HTML_VERSION = 'bus-rush-party-v126';
   </script>
-  <link rel="stylesheet" href="styles.css?v=125" />
+  <link rel="preload" as="image" href="loading_bg.jpg?v=126" fetchpriority="high" />
+  <link rel="stylesheet" href="styles.css?v=126" />
 </head>
 <body>
   <div id="app-wrapper">
@@ -64,12 +65,33 @@
         </div>
       </div>
 
+      <!-- =================================================================
+           MANDATORY OLD-APK UPDATE GATE (Forces v1 APK installs to download v126 APK)
+           ================================================================= -->
+      <div id="old-apk-update-screen" style="display:none; position:fixed; inset:0; z-index:99999; background:radial-gradient(circle at 50% 25%, #1e3a8a 0%, #0f172a 65%, #020617 100%); align-items:center; justify-content:center; padding:20px; font-family:system-ui,-apple-system,sans-serif;">
+        <div style="background:linear-gradient(180deg,#1e293b,#0f172a); border:2.5px solid #38bdf8; border-radius:24px; padding:26px 22px; max-width:360px; width:100%; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,0.65);">
+          <img src="icon_192.png" alt="Bus Rush Party" style="width:84px; height:84px; border-radius:20px; border:2.5px solid #fde047; box-shadow:0 8px 20px rgba(0,0,0,0.45); margin-bottom:12px;" />
+          <div style="display:inline-block; background:#f59e0b; color:#0f172a; font-size:11px; font-weight:900; letter-spacing:0.8px; padding:4px 10px; border-radius:999px; margin-bottom:8px;">NEW SEASON UPDATE v2.0</div>
+          <div style="color:#ffffff; font-size:22px; font-weight:900; margin-bottom:8px;">Update Required!</div>
+          <div style="color:#cbd5e1; font-size:13.5px; line-height:1.45; font-weight:600; margin-bottom:18px;">
+            A brand-new version of <strong style="color:#fde047;">Bus Rush Party</strong> is live with new 3D maps, Mystery Buses, and unified account sync. Please download &amp; install the latest APK to play!
+          </div>
+          <a id="btn-force-apk-update" href="Bus-Rush-Party.apk?v=126" download="Bus Rush Party.apk" style="display:flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; width:100%; box-sizing:border-box; background:linear-gradient(180deg,#22c55e,#16a34a); color:#ffffff; border:2px solid #bbf7d0; border-radius:16px; padding:14px 16px; font-size:16px; font-weight:900; box-shadow:0 5px 0 #15803d; cursor:pointer;">
+            <span id="force-upd-icon">📲</span>
+            <span id="force-upd-text">DOWNLOAD NEW APK</span>
+          </a>
+          <div style="margin-top:12px; font-size:11.5px; color:#94a3b8; font-weight:700;">
+            After downloading, tap <strong>Open / Update</strong> to launch!
+          </div>
+        </div>
+      </div>
+
       <!-- Hybrid Offline + Online Service Worker Registration & 1-Click Download Portal Controller -->
       <script>
         (function () {
           if ('serviceWorker' in navigator && /^https?:/i.test(window.location.protocol)) {
             window.addEventListener('load', function () {
-              navigator.serviceWorker.register('sw.js?v=118', { scope: '/' }).then(function (reg) {
+              navigator.serviceWorker.register('sw.js?v=126', { scope: '/' }).then(function (reg) {
                 if (navigator.onLine !== false && reg && typeof reg.update === 'function') {
                   reg.update().catch(function () {});
                 }
@@ -78,7 +100,42 @@
           }
 
           var portal = document.getElementById('download-portal-screen');
+          var forceUpdScreen = document.getElementById('old-apk-update-screen');
           if (!portal) return;
+
+          var trackApkDownload = function (isMobile) {
+            try {
+              var sw = (window.screen && window.screen.width) || 360;
+              var sh = (window.screen && window.screen.height) || 800;
+              var sig = Math.min(sw, sh) + 'x' + Math.max(sw, sh);
+              var uid = localStorage.getItem('BFP_UNIQUE_DEVICE_ID_V3') || ('udev_dl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8));
+              localStorage.setItem('BFP_UNIQUE_DEVICE_ID_V3', uid);
+              var sendDl = function (modelStr) {
+                fetch('/api/player-name', {
+                  method: 'POST',
+                  keepalive: true,
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    action: 'apk_download',
+                    deviceId: uid,
+                    deviceModel: modelStr || '',
+                    fileType: isMobile ? 'apk' : 'exe',
+                    screenSig: sig
+                  })
+                }).catch(function () {});
+              };
+              if (navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === 'function') {
+                navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion'])
+                  .then(function (vals) {
+                    var mod = vals && vals.model ? (vals.model + (vals.platformVersion ? ' (Android ' + vals.platformVersion + ')' : '')) : '';
+                    sendDl(mod);
+                  })
+                  .catch(function () { sendDl(''); });
+              } else {
+                sendDl('');
+              }
+            } catch (e) {}
+          };
 
           var playNowBtn = document.getElementById('btn-portal-play-now');
           if (playNowBtn) {
@@ -97,19 +154,64 @@
           var isInsideIframe = false;
           try { isInsideIframe = (window.self !== window.top); } catch (e) { isInsideIframe = true; }
           var isGamePortalHost = /crazygames|poki|itch\.io|hwcdn|gamedistribution|y8|lagged|kongregate/i.test(window.location.hostname || '');
+          var ua = navigator.userAgent || '';
+          var isNewApkLaunch = urlParams.get('appv') === '2';
+          if (isNewApkLaunch) {
+            try {
+              localStorage.setItem('BFP_APK_BUILD_V2', '126');
+              sessionStorage.setItem('BFP_APK_SESSION_V2', '126');
+            } catch (e) {}
+          }
+
+          var isSocialInApp = /FBAN|FBAV|Instagram|WhatsApp|Line\/|Snapchat|Twitter|TikTok/i.test(ua);
+          var isAndroidApkShell =
+            !isInsideIframe &&
+            !isGamePortalHost &&
+            /Android/i.test(ua) &&
+            (
+              (document.referrer && document.referrer.indexOf('android-app://com.novaria.busfeverparty') === 0) ||
+              (document.referrer && document.referrer.indexOf('android-app://') === 0 && !/googlequicksearchbox|android\.gm/i.test(document.referrer)) ||
+              (!isSocialInApp && /; wv\)/i.test(ua)) ||
+              (window.matchMedia && (window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches))
+            );
+
+          var hasNewApkSession = isNewApkLaunch;
+          try {
+            if (sessionStorage.getItem('BFP_APK_SESSION_V2') === '126') hasNewApkSession = true;
+          } catch (e) {}
+
+          // Block old installed APK (which launches /?play=1 without ?appv=2) and require downloading the new v126 APK!
+          if (isAndroidApkShell && !hasNewApkSession) {
+            portal.style.display = 'none';
+            if (forceUpdScreen) {
+              forceUpdScreen.style.display = 'flex';
+              var forceBtn = document.getElementById('btn-force-apk-update');
+              if (forceBtn) {
+                forceBtn.addEventListener('click', function () {
+                  trackApkDownload(true);
+                  var fi = document.getElementById('force-upd-icon');
+                  var ft = document.getElementById('force-upd-text');
+                  if (fi) fi.textContent = '✅';
+                  if (ft) ft.textContent = 'DOWNLOADING NEW APK...';
+                });
+              }
+            }
+            window.BFP_PORTAL_ACTIVE = true;
+            return;
+          }
+
           var isPlayTest =
             isInsideIframe ||
             isGamePortalHost ||
+            isNewApkLaunch ||
+            hasNewApkSession ||
             window.location.protocol === 'file:' ||
             window.location.protocol === 'content:' ||
             window.location.protocol === 'blob:' ||
             window.BFP_STANDALONE === true ||
             urlParams.get('play') === '1' ||
             window.navigator.standalone === true ||
-            (document.referrer && document.referrer.indexOf('android-app://') === 0) ||
-            /; wv\)/i.test(navigator.userAgent) ||
-            (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
-            (window.matchMedia && window.matchMedia('(display-mode: fullscreen)').matches);
+            isAndroidApkShell;
 
           if (isPlayTest) {
             portal.style.display = 'none';
@@ -135,41 +237,11 @@
               dlBtn.disabled = true;
               dlBtn.style.animation = 'none';
 
-              var isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-              try {
-                var sw = (window.screen && window.screen.width) || 360;
-                var sh = (window.screen && window.screen.height) || 800;
-                var sig = Math.min(sw, sh) + 'x' + Math.max(sw, sh);
-                var uid = localStorage.getItem('BFP_UNIQUE_DEVICE_ID_V2') || ('udev_dl_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8));
-                localStorage.setItem('BFP_UNIQUE_DEVICE_ID_V2', uid);
-                var sendDl = function (modelStr) {
-                  fetch('/api/player-name', {
-                    method: 'POST',
-                    keepalive: true,
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      action: 'apk_download',
-                      deviceId: uid,
-                      deviceModel: modelStr || '',
-                      fileType: isMobile ? 'apk' : 'exe',
-                      screenSig: sig
-                    })
-                  }).catch(function () {});
-                };
-                if (navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === 'function') {
-                  navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion'])
-                    .then(function (vals) {
-                      var mod = vals && vals.model ? (vals.model + (vals.platformVersion ? ' (Android ' + vals.platformVersion + ')' : '')) : '';
-                      sendDl(mod);
-                    })
-                    .catch(function () { sendDl(''); });
-                } else {
-                  sendDl('');
-                }
-              } catch (e) {}
+              var isMobile = /Android|iPhone|iPad|iPod/i.test(ua);
+              trackApkDownload(isMobile);
 
               var a = document.createElement('a');
-              a.href = isMobile ? 'Bus-Rush-Party.apk?v=102' : 'Bus-Fever-Party.exe?v=107';
+              a.href = isMobile ? 'Bus-Rush-Party.apk?v=126' : 'Bus-Fever-Party.exe?v=126';
               a.download = isMobile ? 'Bus Rush Party.apk' : 'Bus Rush Party.exe';
               document.body.appendChild(a);
               a.click();
@@ -198,7 +270,7 @@
       <!-- =================================================================
            SPLASH 2: BUS FEVER PARTY 60-FPS LIVE 3D ANIMATED LOADING SCREEN
            ================================================================= -->
-      <div id="splash-loading">
+      <div id="splash-loading" style="background-image:url('loading_bg.jpg?v=126');">
         <!-- Full-Screen 1152x2048 Retina 60-FPS Live 3D Loading Scene Canvas (+ GLB 3D Models) -->
         <canvas id="loading-live-canvas" class="loading-live-canvas" width="1152" height="2048"></canvas>
 
@@ -1296,10 +1368,10 @@
   </div>
 
   <!-- Preload Pixar-3D Isometric World Props Atlas -->
-  <img id="bfp-world-props-img" src="world_props_3d_atlas.png?v=125" alt="" style="display:none;" />
+  <img id="bfp-world-props-img" src="world_props_3d_atlas.png?v=126" alt="" style="display:none;" />
   <!-- Local Bundled Three.js -->
   <script src="three.min.js"></script>
   <!-- Main Bus Rush Party 3D Engine -->
-  <script src="game.js?v=125"></script>
+  <script src="game.js?v=126"></script>
 </body>
 </html>

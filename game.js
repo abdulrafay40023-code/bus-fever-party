@@ -12,7 +12,7 @@
 (function () {
   'use strict';
 
-  const SAVE_KEY = 'BUS_FEVER_PARTY_SAVE_V4';
+  const SAVE_KEY = 'BUS_FEVER_PARTY_SAVE_V5_S1';
   const RING_SLOT_COUNT = 32; // 32 tightly-packed radial rows of 4 passengers revolving around the central loop
   const ROW_PASSENGERS = 4;   // 4 plump 3D pawns side-by-side per row
 
@@ -3354,10 +3354,10 @@
         if (portalTitle) portalTitle.textContent = 'Bus Rush Party';
         const loadingSplash = document.getElementById('splash-loading');
         if (loadingSplash) {
-          loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=83')";
+          loadingSplash.style.backgroundImage = "url('loading_bg.jpg?v=126')";
         }
         // Auto-upgrade live webview if an older HTML shell was served from Android disk cache (strictly guarded against reload loops, active sessions & offline mode!)
-        const CLIENT_BUILD_TAG = 'bus-rush-party-v120';
+        const CLIENT_BUILD_TAG = 'bus-rush-party-v126';
         this.installTelemetryAndCrashHooks();
         this.syncLocalizedShopPrices();
         this._isServerOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
@@ -3367,7 +3367,8 @@
             .then((vals) => {
               if (vals && vals.model) {
                 this._detectedDeviceModel = `${vals.model}${vals.platformVersion ? ` (Android ${vals.platformVersion})` : ''}`.slice(0, 44);
-                if (navigator.onLine !== false) {
+                if (navigator.onLine !== false && !this._isMapPreviewMode) {
+                  this._lastDeviceServerSyncMs = 0;
                   this.syncDevicePlayerRegistry(true, false);
                 }
               }
@@ -3376,7 +3377,7 @@
         }
         let hasActiveSessionTab = false;
         try {
-          hasActiveSessionTab = !!sessionStorage.getItem('BFP_ACTIVE_SESSION_V107');
+          hasActiveSessionTab = !!sessionStorage.getItem('BFP_ACTIVE_SESSION_V126');
         } catch (e) {}
         const checkServerBuild = (allowColdReload = false) => {
           if (!allowColdReload) return;
@@ -3389,9 +3390,11 @@
               if (this._splashDone || (!this._inHomeLobby && this.lotVehicles && this.lotVehicles.length > 0)) return;
               const m = txt && txt.match(/bus-rush-party-v\d+/);
               const u = new URL(location.href);
-              const htmlVer = (typeof window !== 'undefined' && window.BFP_HTML_VERSION) || '';
+              const htmlVer = (typeof window !== 'undefined' && window.BFP_HTML_VERSION) || CLIENT_BUILD_TAG;
               if (m && m[0] && (m[0] !== CLIENT_BUILD_TAG || htmlVer !== m[0]) && u.searchParams.get('_v') !== m[0]) {
-                u.searchParams.set('play', '1');
+                if (!u.searchParams.has('appv') && !u.searchParams.has('play')) {
+                  u.searchParams.set('play', '1');
+                }
                 u.searchParams.set('_v', m[0]);
                 location.replace(u.toString());
               }
@@ -3450,26 +3453,23 @@
         this.initThreeScene();
         this.bindUIEvents();
 
-        const restoredActiveSession = this.tryRestoreActiveSessionSnapshot();
-        if (!restoredActiveSession) {
-          // Run Opening Studio Splash ("TEALS") + 60-FPS Loading Screen (0% -> 100%) immediately with ZERO startup stall!
-          this.runOpeningSplashSequence();
+        // ALWAYS display Opening Studio Splash ("TEALS") + 60-FPS Loading Screen (0% -> 100%) on mobile & app startup!
+        this.runOpeningSplashSequence();
 
-          // Warm up 3D slots, passenger mesh pools, and cached environment texture asynchronously after the opening studio fade!
-          setTimeout(() => {
-            if (this._inHomeLobby || !this.slots || this.slots.length === 0) {
-              this.initSlots();
-              this.buildPassengerMeshPools();
-            }
-          }, 650);
-          setTimeout(() => {
-            const startLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
-            if (this._builtEnvLevelNum !== startLvl || !this.envGroup || this.envGroup.children.length === 0) {
-              this.buildEnvironment3D(startLvl);
-            }
-            this.drawLuckySpinWheel();
-          }, 1150);
-        }
+        // Warm up 3D slots, passenger mesh pools, and cached environment texture asynchronously after the opening studio fade!
+        setTimeout(() => {
+          if (this._inHomeLobby || !this.slots || this.slots.length === 0) {
+            this.initSlots();
+            this.buildPassengerMeshPools();
+          }
+        }, 650);
+        setTimeout(() => {
+          const startLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
+          if (this._builtEnvLevelNum !== startLvl || !this.envGroup || this.envGroup.children.length === 0) {
+            this.buildEnvironment3D(startLvl);
+          }
+          this.drawLuckySpinWheel();
+        }, 1150);
       }
 
       this.lastFrameTime = performance.now();
@@ -3694,9 +3694,11 @@
                   loadAudio.muted = true;
                 } catch (e) {}
               }
-              // Open & paint Home Screen FIRST while #splash-loading is still opaque on top, then smoothly fade out #splash-loading!
+              // Open & paint Home Screen (or active mid-level) FIRST while #splash-loading is still opaque on top, then smoothly fade out #splash-loading!
               this._splashDone = true;
-              this.openHomeScreen();
+              if (!this.tryRestoreActiveSessionSnapshot()) {
+                this.openHomeScreen();
+              }
               requestAnimationFrame(() => {
                 if (loadingEl) loadingEl.classList.add('hidden');
                 setTimeout(() => {
@@ -3715,6 +3717,43 @@
     // SAVE & LOAD SYSTEM
     // -----------------------------------------------------------------------
     loadSaveData() {
+      // One-time v126 Season 1 Global Reset ("sbka level 1 hee krdo sb new sirey sy hoga"):
+      try {
+        if (localStorage.getItem('BFP_SEASON_WIPE_V126') !== '1') {
+          [
+            'BUS_FEVER_PARTY_SAVE_V4',
+            'BUS_FEVER_PARTY_SAVE_V5_S1',
+            'BFP_GUEST_MIRROR_V2',
+            'BFP_GUEST_MIRROR_V5',
+            'BFP_GMAIL_MIRRORS_V2',
+            'BFP_PLAYER_NAME',
+            'BFP_NAME_UPDATED_AT',
+            'BFP_ACCOUNT_USERNAME',
+            'BFP_ACCOUNT_TOKEN',
+            'BFP_AUTH_LOGGED_IN',
+            'BFP_AUTH_LOGGED_OUT',
+            'BFP_DEVICE_REGISTRY_V1',
+            'BFP_UNIQUE_DEVICE_ID_V2',
+            'BFP_UNIQUE_DEVICE_ID_V3',
+            'BFP_PENDING_CLOUD_SYNC'
+          ].forEach((k) => {
+            try { localStorage.removeItem(k); } catch (e) {}
+          });
+          try {
+            sessionStorage.removeItem('BFP_ACTIVE_SESSION_V106');
+            sessionStorage.removeItem('BFP_ACTIVE_SESSION_V107');
+            sessionStorage.removeItem('BFP_ACTIVE_SESSION_V126');
+          } catch (e) {}
+          try {
+            if (typeof document !== 'undefined') {
+              document.cookie = 'bfp_uid_v2=; path=/; max-age=0; SameSite=Lax';
+              document.cookie = 'bfp_uid_v3=; path=/; max-age=0; SameSite=Lax';
+            }
+          } catch (e) {}
+          localStorage.setItem('BFP_SEASON_WIPE_V126', '1');
+        }
+      } catch (e) {}
+
       try {
         const raw = localStorage.getItem(SAVE_KEY);
         if (raw) {
@@ -3758,7 +3797,7 @@
 
         // Restore from local Guest/Gmail mirror backup if primary key was ever reset, while letting brand-new installs start cleanly at Level 1!
         try {
-          const rawGuestBackup = localStorage.getItem('BFP_GUEST_MIRROR_V2');
+          const rawGuestBackup = localStorage.getItem('BFP_GUEST_MIRROR_V5');
           if (rawGuestBackup) {
             const gb = JSON.parse(rawGuestBackup);
             if (gb && typeof gb === 'object') {
@@ -3829,7 +3868,7 @@
           this.profile.activeMidLevelState = null;
           try {
             localStorage.removeItem('BFP_AUTH_LOGGED_IN');
-            localStorage.removeItem('BFP_GUEST_MIRROR_V2');
+            localStorage.removeItem('BFP_GUEST_MIRROR_V5');
             localStorage.removeItem('BFP_GMAIL_MIRRORS_V2');
             sessionStorage.removeItem('BFP_ACTIVE_SESSION_V106');
             sessionStorage.removeItem('BFP_ACTIVE_SESSION_V107');
@@ -3863,7 +3902,7 @@
         // 1. Always mirror full progress onto this Android/device's Guest slot ("guest pr bhi rahega gmail pr bhi hoga")
         let prevGuest = {};
         try {
-          prevGuest = JSON.parse(localStorage.getItem('BFP_GUEST_MIRROR_V2') || '{}') || {};
+          prevGuest = JSON.parse(localStorage.getItem('BFP_GUEST_MIRROR_V5') || '{}') || {};
         } catch (e) { prevGuest = {}; }
 
         const mergedLvl = Math.max(1, this.profile.currentLevel || 1, prevGuest.currentLevel || 1);
@@ -3885,7 +3924,7 @@
           authEmail: extraEmail || this.profile.authEmail || prevGuest.authEmail || '',
           updatedAt: Date.now()
         };
-        localStorage.setItem('BFP_GUEST_MIRROR_V2', JSON.stringify(snap));
+        localStorage.setItem('BFP_GUEST_MIRROR_V5', JSON.stringify(snap));
 
         // 2. Also mirror onto the linked Gmail slot if an email is associated
         const targetEmail = String(extraEmail || this.profile.authEmail || prevGuest.authEmail || '').trim().toLowerCase();
@@ -3913,7 +3952,7 @@
     mergeLocalAccountMirrorsIntoProfile(targetEmail = '') {
       if (!this.profile) return;
       try {
-        const guestSnap = JSON.parse(localStorage.getItem('BFP_GUEST_MIRROR_V2') || '{}') || {};
+        const guestSnap = JSON.parse(localStorage.getItem('BFP_GUEST_MIRROR_V5') || '{}') || {};
         let gmailSnap = {};
         const cleanEmail = String(targetEmail || this.profile.authEmail || '').trim().toLowerCase();
         if (cleanEmail && cleanEmail.includes('@')) {
@@ -3972,20 +4011,20 @@
         ? 'android'
         : (/iPhone|iPad|iPod/i.test(ua) ? 'ios' : (/Windows/i.test(ua) ? 'win' : 'web'));
       try {
-        let existingUid = (localStorage.getItem('BFP_UNIQUE_DEVICE_ID_V2') || '').trim();
+        let existingUid = (localStorage.getItem('BFP_UNIQUE_DEVICE_ID_V3') || '').trim();
         if (!existingUid && typeof document !== 'undefined' && document.cookie) {
-          const m = document.cookie.match(/(?:^|;\s*)bfp_uid_v2=([^;]+)/);
+          const m = document.cookie.match(/(?:^|;\s*)bfp_uid_v3=([^;]+)/);
           if (m && m[1]) existingUid = decodeURIComponent(m[1]).trim();
         }
-        if (existingUid && existingUid.length >= 10) {
-          localStorage.setItem('BFP_UNIQUE_DEVICE_ID_V2', existingUid);
+        if (existingUid && existingUid.length >= 8) {
+          localStorage.setItem('BFP_UNIQUE_DEVICE_ID_V3', existingUid);
           return existingUid;
         }
         const randPart = Math.random().toString(36).slice(2, 8) + Math.random().toString(36).slice(2, 6);
         const newUid = `udev_${osTag}_${Date.now().toString(36)}_${randPart}`;
-        localStorage.setItem('BFP_UNIQUE_DEVICE_ID_V2', newUid);
+        localStorage.setItem('BFP_UNIQUE_DEVICE_ID_V3', newUid);
         if (typeof document !== 'undefined') {
-          document.cookie = `bfp_uid_v2=${encodeURIComponent(newUid)}; path=/; max-age=315360000; SameSite=Lax`;
+          document.cookie = `bfp_uid_v3=${encodeURIComponent(newUid)}; path=/; max-age=315360000; SameSite=Lax`;
         }
         return newUid;
       } catch (e) {
@@ -4105,6 +4144,37 @@
       return 'https://bus-fever-party-3d.vercel.app/api/player-name';
     }
 
+    isRunningInsideAndroidApp() {
+      const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
+      if (!/Android/i.test(ua)) return false;
+      try {
+        if (typeof window !== 'undefined' && window.location && new URLSearchParams(window.location.search).get('appv') === '2') return true;
+        if (localStorage.getItem('BFP_APK_BUILD_V2') === '126') return true;
+      } catch (e) {}
+      return (
+        /; wv\)/i.test(ua) ||
+        (typeof document !== 'undefined' && document.referrer && document.referrer.indexOf('android-app://') === 0) ||
+        (typeof window !== 'undefined' && window.matchMedia && (
+          window.matchMedia('(display-mode: standalone)').matches ||
+          window.matchMedia('(display-mode: fullscreen)').matches
+        ))
+      );
+    }
+
+    adoptCanonicalDeviceId(canonicalId) {
+      const cid = String(canonicalId || '').trim();
+      if (!cid || cid.length < 8) return;
+      try {
+        const cur = (localStorage.getItem('BFP_UNIQUE_DEVICE_ID_V3') || '').trim();
+        if (cur !== cid) {
+          localStorage.setItem('BFP_UNIQUE_DEVICE_ID_V3', cid);
+          if (typeof document !== 'undefined') {
+            document.cookie = `bfp_uid_v3=${encodeURIComponent(cid)}; path=/; max-age=315360000; SameSite=Lax`;
+          }
+        }
+      } catch (e) {}
+    }
+
     async callAccountApi(payload) {
       const myDevId = this.getOrCreateDeviceId();
       const token = (this.profile && this.profile.authToken) || (() => { try { return localStorage.getItem('BFP_ACCOUNT_TOKEN') || ''; } catch (e) { return ''; } })();
@@ -4118,6 +4188,7 @@
           deviceId: myDevId,
           authToken: token,
           deviceModel: this._detectedDeviceModel || '',
+          isAndroidApp: this.isRunningInsideAndroidApp(),
           screenSig: this.getDeviceScreenSig(),
           ...payload
         })
@@ -4128,6 +4199,9 @@
 
     applyAuthenticatedAccountData(data, fallbackDisplayName = '') {
       if (!data) return;
+      if (data.myDevice && data.myDevice.canonicalDeviceId) {
+        this.adoptCanonicalDeviceId(data.myDevice.canonicalDeviceId);
+      }
       const uname = (data.account && data.account.username) || (data.myDevice && data.myDevice.username) || '';
       if (data.authToken) {
         this.profile.authToken = data.authToken;
@@ -4298,14 +4372,7 @@
       const myTs = (this.profile && this.profile.nameUpdatedAt) || Date.now();
       const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
       const isAndroid = /Android/i.test(ua);
-      const isAndroidApp = isAndroid && (
-        /; wv\)/i.test(ua) ||
-        (typeof document !== 'undefined' && document.referrer && document.referrer.indexOf('android-app://') === 0) ||
-        (typeof window !== 'undefined' && window.matchMedia && (
-          window.matchMedia('(display-mode: standalone)').matches ||
-          window.matchMedia('(display-mode: fullscreen)').matches
-        ))
-      );
+      const isAndroidApp = this.isRunningInsideAndroidApp();
       const FAKE_NAMES = new Set(['Ayesha K.', 'Hamza_Pro', 'ZainRacer', 'Sara_Bus', 'Bilal_99', 'MinaPlays']);
 
       let regObj = {};
@@ -4411,20 +4478,40 @@
             try { localStorage.removeItem('BFP_PENDING_CLOUD_SYNC'); } catch (e) {}
             let profileRestoredOrChanged = false;
 
-            // Bi-directional cloud restore & merge for BOTH Username Accounts & Guest devices!
+            // Bi-directional cloud restore & same-phone Browser/App unification for BOTH Username Accounts & Guest devices!
             if (data.myDevice) {
               const cloud = data.myDevice;
+              if (cloud.canonicalDeviceId) {
+                this.adoptCanonicalDeviceId(cloud.canonicalDeviceId);
+              }
               const cloudLvl = Number(cloud.lvl) || 1;
               const curLvl = (this.profile && this.profile.currentLevel) || 1;
+              const hasRealCloudName = !!(cloud.name && cloud.name !== 'player_60913');
               const shouldMergeProgress =
                 data.restoredFromCloud ||
                 isGuestSwitch ||
-                cloudLvl > curLvl;
+                cloudLvl > curLvl ||
+                (myName === 'player_60913' && hasRealCloudName);
 
               if (shouldMergeProgress) {
-                if (cloud.name && cloud.name !== 'player_60913' && (!forceNameUpdate || myName === 'player_60913')) {
+                if (hasRealCloudName && (!forceNameUpdate || myName === 'player_60913')) {
                   this.profile.playerName = String(cloud.name).trim();
-                  try { localStorage.setItem('BFP_PLAYER_NAME', this.profile.playerName); } catch (e) {}
+                  this.profile.nameUpdatedAt = Number(cloud.nameUpdatedAt) || Date.now();
+                  try {
+                    localStorage.setItem('BFP_PLAYER_NAME', this.profile.playerName);
+                    localStorage.setItem('BFP_NAME_UPDATED_AT', String(this.profile.nameUpdatedAt));
+                  } catch (e) {}
+                }
+                if (cloud.username && !isGuestSwitch) {
+                  this.profile.accountUsername = String(cloud.username).trim();
+                  this.profile.authProvider = 'account';
+                  try { localStorage.setItem('BFP_ACCOUNT_USERNAME', this.profile.accountUsername); } catch (e) {}
+                }
+                if (!isGuestSwitch && (cloud.authCompleted || hasRealCloudName || cloud.username)) {
+                  this.profile.authCompletedV90 = true;
+                  this.profile.authCompletedV87 = true;
+                  try { localStorage.setItem('BFP_AUTH_LOGGED_IN', '1'); } catch (e) {}
+                  this.closeModal('modal-auth-login');
                 }
                 if (cloudLvl >= 1) {
                   this.profile.currentLevel = Math.max(curLvl, cloudLvl);
@@ -4437,7 +4524,7 @@
                 if (typeof cloud.coins === 'number') {
                   this.profile.coins = Math.max(this.profile.coins || 0, cloud.coins);
                 }
-                if (cloud.avatarId && cloudLvl > curLvl && this.profile.selectedAvatarId !== 'custom_photo') {
+                if (cloud.avatarId && (cloudLvl > curLvl || myName === 'player_60913') && this.profile.selectedAvatarId !== 'custom_photo') {
                   this.profile.selectedAvatarId = cloud.avatarId;
                 }
                 if (cloud.boosters && typeof cloud.boosters === 'object') {
@@ -4455,10 +4542,11 @@
                   this.profile.claimedMilestones = { ...this.profile.claimedMilestones, ...cloud.claimedMilestones };
                 }
                 profileRestoredOrChanged = true;
+                this.syncAuthProviderBadgeUI();
                 try {
                   localStorage.setItem(SAVE_KEY, JSON.stringify(this.profile));
                 } catch (e) {}
-              } else if (cloud.name && cloud.name !== 'player_60913') {
+              } else if (hasRealCloudName) {
                 const srvName = String(cloud.name).trim();
                 const srvTs = Number(cloud.nameUpdatedAt) || 0;
                 const curEffName = this.getEffectivePlayerName();
@@ -4604,16 +4692,26 @@
         this.showAdsUnavailableToast('Offline — Connect to internet for Ads');
         return;
       }
-      // 1. Hook into CrazyGames HTML5 SDK v3 if running inside CrazyGames portal
+      // 1. Hook into CrazyGames HTML5 SDK v3 if running inside CrazyGames portal (with mandatory adStarted audio mute/restore!)
       try {
         if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.ad && typeof window.CrazyGames.SDK.ad.requestAd === 'function') {
           this.trackEvent('ad_requested');
+          const prevSfx = sound.sfxEnabled;
+          const prevMusic = sound.musicEnabled;
           window.CrazyGames.SDK.ad.requestAd('rewarded', {
+            adStarted: () => {
+              sound.sfxEnabled = false;
+              sound.stopMusic();
+            },
             adFinished: () => {
+              sound.sfxEnabled = prevSfx;
+              if (prevMusic && !this._inHomeLobby) sound.startMusic();
               this.trackEvent('ad_watched');
               if (onReward) onReward();
             },
             adError: () => {
+              sound.sfxEnabled = prevSfx;
+              if (prevMusic && !this._inHomeLobby) sound.startMusic();
               this.showAdsUnavailableToast('Ads are not available right now');
             }
           });
@@ -4870,63 +4968,43 @@
       if (this._isMapPreviewMode || !this._splashStarted) return;
       try {
         const mid = this.buildMidLevelSnapshot();
-        if (mid) {
-          sessionStorage.setItem('BFP_ACTIVE_SESSION_V107', JSON.stringify({
-            v: 106,
+        if (mid && !this._inHomeLobby && !this.isLevelOver) {
+          sessionStorage.setItem('BFP_ACTIVE_SESSION_V126', JSON.stringify({
+            v: 126,
             screen: 'game',
             levelNum: mid.levelNum,
             midLevel: mid,
             ts: Date.now()
           }));
-        } else if (this._inHomeLobby || this.isLevelOver) {
-          sessionStorage.setItem('BFP_ACTIVE_SESSION_V107', JSON.stringify({
-            v: 106,
-            screen: 'home',
-            levelNum: Math.max(1, (this.profile && this.profile.currentLevel) || 1),
-            ts: Date.now()
-          }));
+        } else {
+          sessionStorage.removeItem('BFP_ACTIVE_SESSION_V126');
         }
       } catch (e) {}
     }
 
     tryRestoreActiveSessionSnapshot() {
       try {
-        const raw = sessionStorage.getItem('BFP_ACTIVE_SESSION_V107');
+        const raw = sessionStorage.getItem('BFP_ACTIVE_SESSION_V126');
         if (!raw) return false;
         const snap = JSON.parse(raw);
         if (!snap || typeof snap !== 'object') return false;
 
-        const studioEl = document.getElementById('splash-studio');
-        const loadingEl = document.getElementById('splash-loading');
-        if (studioEl) {
-          studioEl.classList.add('hidden');
-          studioEl.style.display = 'none';
-        }
-        if (loadingEl) {
-          loadingEl.classList.add('hidden');
-          loadingEl.style.display = 'none';
-        }
-        this._splashStarted = true;
-        this._splashDone = true;
-
-        this.ensureHomeAssetsLoaded();
-        this.initSlots();
-        this.buildPassengerMeshPools();
         const curLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
-        this.buildEnvironment3D(curLvl);
-        this.drawLuckySpinWheel();
-
         if (
           snap.screen === 'game' &&
           snap.midLevel &&
           Number(snap.midLevel.levelNum) === curLvl
         ) {
+          this.ensureHomeAssetsLoaded();
+          this.initSlots();
+          this.buildPassengerMeshPools();
+          this.buildEnvironment3D(curLvl);
+          this.drawLuckySpinWheel();
           this.restoreMidLevelState(snap.midLevel);
           return true;
         }
-
-        this.openHomeScreen();
-        return true;
+        sessionStorage.removeItem('BFP_ACTIVE_SESSION_V126');
+        return false;
       } catch (e) {
         return false;
       }
@@ -15792,6 +15870,10 @@
           if (!this._inHomeLobby) {
             this.onResize();
           }
+          if (this._splashDone && !this._isMapPreviewMode) {
+            this._lastDeviceServerSyncMs = 0;
+            this.syncDevicePlayerRegistry(true, false);
+          }
         }
       });
 
@@ -15876,10 +15958,21 @@
     }
   }
 
-  function bootBusFeverGame() {
+  async function bootBusFeverGame() {
     if (window.BFP_PORTAL_ACTIVE === true) {
       return;
     }
+    try {
+      if (window.CrazyGames && window.CrazyGames.SDK && typeof window.CrazyGames.SDK.init === 'function' && !window._cgSdkInited) {
+        window._cgSdkInited = true;
+        await window.CrazyGames.SDK.init();
+        if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStop === 'function') {
+          setTimeout(() => {
+            try { window.CrazyGames.SDK.game.loadingStop(); } catch (e) {}
+          }, 1200);
+        }
+      }
+    } catch (e) {}
     if (!window.busFeverGame) {
       window.busFeverGame = new BusFeverGame();
     }
