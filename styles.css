@@ -4,6 +4,8 @@
   padding: 0;
   user-select: none;
   -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
   -webkit-touch-callout: none;
 }
 
@@ -37,7 +39,7 @@ html, body {
   overflow: hidden;
 }
 
-@media (min-width: 560px) {
+@media (min-width: 560px) and (max-aspect-ratio: 85/100) {
   #game-container {
     max-width: 500px;
     max-height: 96vh;
@@ -45,6 +47,119 @@ html, body {
     border: 2px solid rgba(56, 189, 248, 0.35);
     box-shadow: 0 20px 60px rgba(0, 0, 0, 0.75);
   }
+}
+
+/* Full 16:9 Widescreen Desktop / PC Browser Mode (Zero Side Blue Bars!) */
+@media (min-aspect-ratio: 85/100) {
+  #game-container {
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    border-radius: 0;
+    border: none;
+    box-shadow: none;
+  }
+  #hud-layer .top-bar {
+    max-width: 780px;
+  }
+  #home-lobby-screen {
+    max-width: 470px;
+    margin: 0 auto;
+    left: 0;
+    right: 0;
+    border-radius: 20px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65);
+  }
+}
+
+/* Compact Desktop Iframe Optimization (e.g. CrazyGames 907x510 & 821x462) */
+@media (min-aspect-ratio: 85/100) and (max-height: 620px) {
+  #hud-layer .top-bar {
+    padding-top: 8px;
+    max-width: 720px;
+  }
+  #hud-layer .circle-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    font-size: 17px;
+  }
+  #hud-layer .level-title {
+    font-size: 22px;
+  }
+  #hud-layer .bottom-bar {
+    padding-bottom: 8px;
+    gap: 12px;
+  }
+  #hud-layer .booster-card {
+    width: 92px;
+    height: 48px;
+    border-radius: 13px;
+  }
+}
+
+/* Browser Mode: Login Box & Real-Money Shop strictly disabled (Mobile App APK only!) */
+body.bfp-browser-mode #modal-auth-login,
+body.bfp-browser-mode #btn-open-auth-from-profile,
+body.bfp-browser-mode #home-panel-shop,
+body.bfp-browser-mode #nav-tab-shop {
+  display: none !important;
+}
+
+#hud-browser-coins {
+  display: none;
+  align-items: center;
+  gap: 5px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 2px solid rgba(253, 224, 71, 0.78);
+  border-radius: 999px;
+  padding: 3px 11px 3px 7px;
+  color: #fde047;
+  font-size: 14px;
+  font-weight: 900;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.32);
+  margin-top: 3px;
+  pointer-events: none;
+}
+
+body.bfp-browser-mode #hud-browser-coins {
+  display: inline-flex;
+}
+
+#btn-hud-mute {
+  display: none;
+}
+
+body.bfp-browser-mode #btn-hud-mute {
+  display: flex;
+}
+
+#browser-l1-hint-pill {
+  display: none;
+  position: absolute;
+  top: 38.5%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  background: linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(30, 41, 59, 0.94) 100%);
+  border: 2px solid #fde047;
+  border-radius: 999px;
+  padding: 6px 16px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.2px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.48);
+  pointer-events: none;
+  z-index: 16;
+  animation: bfpHintBob 1.3s infinite ease-in-out;
+}
+
+@keyframes bfpHintBob {
+  0%, 100% { transform: translate(-50%, -50%); }
+  50% { transform: translate(-50%, calc(-50% + 4px)); }
 }
 
 /* =========================================================================

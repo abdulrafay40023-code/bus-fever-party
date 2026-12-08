@@ -3421,40 +3421,79 @@
           }
         });
       } else {
+        const browserMode = this.isBrowserMode();
+        if (typeof document !== 'undefined' && document.body) {
+          document.body.classList.toggle('bfp-browser-mode', browserMode);
+          document.body.classList.toggle('bfp-app-mode', !browserMode);
+        }
+
         this.loadSaveData();
         this.initThreeScene();
         this.bindUIEvents();
 
-        // ALWAYS display Opening Studio Splash ("TEALS") + 60-FPS Loading Screen (0% -> 100%) on mobile & app startup!
-        this.runOpeningSplashSequence();
-
-        // Stagger heavy 3D mesh pool & environment warmup AFTER the 3.0s loading animation finishes so startup is 100% stutter-free!
-        const scheduleIdle = (fn, delayMs) => {
-          setTimeout(() => {
-            if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
-              window.requestIdleCallback(fn, { timeout: 500 });
-            } else {
-              fn();
+        if (browserMode) {
+          // Browser & CrazyGames Mode: Instant Direct Gameplay Launch (<0.3s, Zero Login Popup, Zero Splash/Menu Delay!)
+          this.profile.authCompletedV90 = true;
+          this.profile.authCompletedV87 = true;
+          this.profile.homeGuideDone = true;
+          this._splashStarted = true;
+          this._splashDone = true;
+          this._inHomeLobby = false;
+          ['splash-studio', 'splash-loading', 'home-lobby-screen', 'modal-auth-login'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) {
+              el.classList.add('hidden');
+              el.classList.remove('active', 'show');
+              el.style.display = 'none';
             }
-          }, delayMs);
-        };
-        scheduleIdle(() => {
-          if (!this.slots || this.slots.length === 0) {
-            this.initSlots();
+          });
+          this.initSlots();
+          this.buildPassengerMeshPools();
+          this.onResize();
+          if (!this.tryRestoreActiveSessionSnapshot()) {
+            const startLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
+            this.loadLevel(startLvl, false);
           }
-        }, 3750);
-        scheduleIdle(() => {
-          if (!this._passengerPoolReady && (!this.ringPawnMeshes || this.ringPawnMeshes.length === 0)) {
-            this.buildPassengerMeshPools();
-          }
-        }, 4150);
-        scheduleIdle(() => {
-          const startLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
-          if (this._inHomeLobby && (this._builtEnvLevelNum !== startLvl || !this.envGroup || this.envGroup.children.length === 0)) {
-            this.buildEnvironment3D(startLvl);
-          }
-          this.drawLuckySpinWheel();
-        }, 4550);
+          try {
+            if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStop === 'function') {
+              window.CrazyGames.SDK.game.loadingStop();
+            }
+          } catch (e) {}
+          setTimeout(() => {
+            try { this.drawLuckySpinWheel(); } catch (e) {}
+          }, 1200);
+        } else {
+          // Downloaded Mobile App (APK): Full Studio Splash ("TEALS") + 60-FPS Loading Screen + Home Lobby + Login + Shop!
+          this.runOpeningSplashSequence();
+
+          // Stagger heavy 3D mesh pool & environment warmup AFTER the 3.0s loading animation finishes so startup is 100% stutter-free!
+          const scheduleIdle = (fn, delayMs) => {
+            setTimeout(() => {
+              if (typeof window !== 'undefined' && typeof window.requestIdleCallback === 'function') {
+                window.requestIdleCallback(fn, { timeout: 500 });
+              } else {
+                fn();
+              }
+            }, delayMs);
+          };
+          scheduleIdle(() => {
+            if (!this.slots || this.slots.length === 0) {
+              this.initSlots();
+            }
+          }, 3750);
+          scheduleIdle(() => {
+            if (!this._passengerPoolReady && (!this.ringPawnMeshes || this.ringPawnMeshes.length === 0)) {
+              this.buildPassengerMeshPools();
+            }
+          }, 4150);
+          scheduleIdle(() => {
+            const startLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
+            if (this._inHomeLobby && (this._builtEnvLevelNum !== startLvl || !this.envGroup || this.envGroup.children.length === 0)) {
+              this.buildEnvironment3D(startLvl);
+            }
+            this.drawLuckySpinWheel();
+          }, 4550);
+        }
       }
 
       this.lastFrameTime = performance.now();
@@ -4120,6 +4159,16 @@
     }
 
     openAuthLoginModal(fromProfile = false) {
+      if (this.isBrowserMode()) {
+        if (this.profile) {
+          this.profile.authCompletedV90 = true;
+          this.profile.authCompletedV87 = true;
+        }
+        this.closeModal('modal-auth-login');
+        const m = document.getElementById('modal-auth-login');
+        if (m) m.style.display = 'none';
+        return;
+      }
       this.stopLevel1Guide();
       this.syncAuthProviderBadgeUI();
       const authInp = document.getElementById('auth-guest-name-input');
@@ -4152,7 +4201,20 @@
       return 'https://bus-fever-party-3d.vercel.app/api/player-name';
     }
 
+    isCrazyGamesPortal() {
+      if (typeof window === 'undefined') return false;
+      if (window.BFP_CRAZYGAMES_BUILD === true) return true;
+      const host = (window.location && window.location.hostname) || '';
+      return /crazygames|poki|gamedistribution|gamemonetize|y8|lagged|kongregate|127\.0\.0\.1|localhost/i.test(host);
+    }
+
     isRunningInsideAndroidApp() {
+      if (this.isCrazyGamesPortal()) return false;
+      try {
+        if (typeof window !== 'undefined' && window.location && new URLSearchParams(window.location.search).get('play') === '1') {
+          return false;
+        }
+      } catch (e) {}
       const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
       if (!/Android/i.test(ua)) return false;
       try {
@@ -4162,11 +4224,12 @@
       return (
         /; wv\)/i.test(ua) ||
         (typeof document !== 'undefined' && document.referrer && document.referrer.indexOf('android-app://') === 0) ||
-        (typeof window !== 'undefined' && window.matchMedia && (
-          window.matchMedia('(display-mode: standalone)').matches ||
-          window.matchMedia('(display-mode: fullscreen)').matches
-        ))
+        (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
       );
+    }
+
+    isBrowserMode() {
+      return !this.isRunningInsideAndroidApp();
     }
 
     adoptCanonicalDeviceId(canonicalId) {
@@ -4270,7 +4333,7 @@
           if (eventName === 'level_complete') window.CrazyGames.SDK.game.happytime();
         }
       } catch (e) {}
-      if (this._isMapPreviewMode || typeof fetch !== 'function' || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+      if (this._isMapPreviewMode || this.isCrazyGamesPortal() || typeof fetch !== 'function' || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
       try {
         fetch(this.getApiEndpointUrl(), {
           method: 'POST',
@@ -4287,7 +4350,7 @@
     }
 
     reportCrash(message) {
-      if (this._lastCrashMsg === message || typeof fetch !== 'function') return;
+      if (this._lastCrashMsg === message || this.isCrazyGamesPortal() || typeof fetch !== 'function') return;
       this._lastCrashMsg = message;
       try {
         fetch(this.getApiEndpointUrl(), {
@@ -4418,6 +4481,16 @@
       try {
         localStorage.setItem('BFP_DEVICE_REGISTRY_V1', JSON.stringify(regObj));
       } catch (e) {}
+
+      // CrazyGames & Web Portals: save progress via CrazyGames SDK Data module + localStorage without external server calls
+      if (this.isCrazyGamesPortal()) {
+        try {
+          if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data && typeof window.CrazyGames.SDK.data.setItem === 'function') {
+            window.CrazyGames.SDK.data.setItem(SAVE_KEY, JSON.stringify(this.profile));
+          }
+        } catch (e) {}
+        return regObj;
+      }
 
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         this._isServerOffline = true;
@@ -5226,6 +5299,11 @@
     }
 
     switchHomeTab(tabName) {
+      if (tabName === 'shop' && this.isBrowserMode()) {
+        this.drawLuckySpinWheel();
+        this.openModal('modal-spin');
+        return;
+      }
       const tabs = ['shop', 'home', 'ranks'];
       tabs.forEach((t) => {
         const btn = document.getElementById(`nav-tab-${t}`);
@@ -6862,7 +6940,11 @@
 
       if (!layer || !targetPill) {
         this.playSkyPlaneTransition(() => {
-          this.openHomeScreen(completedLevel);
+          if (this.isBrowserMode()) {
+            this.loadLevel(this.profile.currentLevel, true);
+          } else {
+            this.openHomeScreen(completedLevel);
+          }
         });
         return;
       }
@@ -6903,7 +6985,11 @@
       setTimeout(() => {
         targetPill.style.display = 'none';
         this.playSkyPlaneTransition(() => {
-          this.openHomeScreen(completedLevel);
+          if (this.isBrowserMode()) {
+            this.loadLevel(this.profile.currentLevel, true);
+          } else {
+            this.openHomeScreen(completedLevel);
+          }
         });
       }, 1250);
     }
@@ -6972,10 +7058,11 @@
       const width = this.container.clientWidth || 450;
       const height = this.container.clientHeight || 850;
       const aspect = width / height;
+      const isWideDesktop = aspect > 0.85;
 
       const minWidthWorld = 13.45;
-      let fHeight = 28.6;
-      if (fHeight * aspect < minWidthWorld) {
+      let fHeight = isWideDesktop ? 27.6 : 28.6;
+      if (!isWideDesktop && fHeight * aspect < minWidthWorld) {
         fHeight = minWidthWorld / aspect;
       }
       this.frustumHeight = fHeight;
@@ -6983,8 +7070,8 @@
       this.camera = new THREE.OrthographicCamera(
         (-fHeight * aspect) / 2,
         (fHeight * aspect) / 2,
-        fHeight / 2,
-        -fHeight / 2,
+        isWideDesktop ? 13.6 : fHeight / 2,
+        isWideDesktop ? -14.0 : -fHeight / 2,
         1,
         100
       );
@@ -7058,18 +7145,19 @@
       this.viewWidth = width;
       this.viewHeight = height;
       const aspect = width / height;
+      const isWideDesktop = aspect > 0.85;
 
       const minWidthWorld = 13.45;
-      let fHeight = 28.6;
-      if (fHeight * aspect < minWidthWorld) {
+      let fHeight = isWideDesktop ? 27.6 : 28.6;
+      if (!isWideDesktop && fHeight * aspect < minWidthWorld) {
         fHeight = minWidthWorld / aspect;
       }
       this.frustumHeight = fHeight;
 
       this.camera.left = (-fHeight * aspect) / 2;
       this.camera.right = (fHeight * aspect) / 2;
-      this.camera.top = fHeight / 2;
-      this.camera.bottom = -fHeight / 2;
+      this.camera.top = isWideDesktop ? 13.6 : fHeight / 2;
+      this.camera.bottom = isWideDesktop ? -14.0 : -fHeight / 2;
       this.camera.updateProjectionMatrix();
 
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -7538,18 +7626,18 @@
       farLot.updateMatrix();
       this.envGroup.add(farLot);
 
-      const worldW = 28;
+      const worldW = 64;
       const worldD = 48;
-      const centerZ = 2.0; // spans z: [-22, +26]
+      const centerZ = 2.0; // spans z: [-22, +26], x: [-32, +32] for seamless 16:9 widescreen!
 
       if (!this._groundTexCache) this._groundTexCache = {};
       let groundTex = this._groundTexCache[cacheKey];
 
       if (!groundTex) {
-        // Fast Studio-Baked Ground Texture (36 px/unit = 1008x1728, zero CPU shadowBlur stall, cached per theme+trackShape!)
-        const S = 36;
-        const cw = worldW * S; // 1008
-        const ch = worldD * S; // 1728
+        // Fast Studio-Baked Widescreen Ground Texture (28 px/unit = 1792x1344, <2048px GPU cap, cached per theme+trackShape!)
+        const S = 28;
+        const cw = worldW * S; // 1792
+        const ch = worldD * S; // 1344
 
         const canvas = document.createElement('canvas');
         canvas.width = cw;
@@ -7568,11 +7656,15 @@
         ctx.fillStyle = grassGrad;
         ctx.fillRect(0, 0, cw, curbY + 2);
 
-        // Soft sunlit lawn dapples
+        // Soft sunlit lawn dapples across full 16:9 width
         const dappleSpots = [
           [0, -13.5, 4.5],
           [-6.2, -7.2, 2.8],
-          [6.2, -7.2, 2.8]
+          [6.2, -7.2, 2.8],
+          [-13.5, -8.5, 4.0],
+          [13.5, -8.5, 4.0],
+          [-21.0, -5.5, 4.6],
+          [21.0, -5.5, 4.6]
         ];
         dappleSpots.forEach(([gx, gz, gr]) => {
           const rg = ctx.createRadialGradient(px(gx), py(gz), 0, px(gx), py(gz), gr * S);
@@ -7584,7 +7676,7 @@
           ctx.fill();
         });
 
-        // Tiny scattered park wildflowers / petals on lawn
+        // Tiny scattered park wildflowers / petals on lawn across full 16:9 width
         const drawTinyCluster = (fx, fz) => {
           const pts = [[0, 0], [-0.19, 0.11], [0.18, 0.13], [-0.12, -0.16], [0.15, -0.12]];
           pts.forEach(([ox, oz], idx) => {
@@ -7608,6 +7700,12 @@
         drawTinyCluster(3.45, -14.2);
         drawTinyCluster(-6.55, -11.4);
         drawTinyCluster(6.55, -11.4);
+        drawTinyCluster(-11.2, -9.8);
+        drawTinyCluster(11.2, -9.8);
+        drawTinyCluster(-15.6, -6.2);
+        drawTinyCluster(15.6, -6.2);
+        drawTinyCluster(-20.4, -8.8);
+        drawTinyCluster(20.4, -8.8);
 
         // 1b. Optional World 2 & World 3 Boardwalk / Pier Quay Promenade Apron around Track & Bay
         if (theme.boardwalkApron) {
@@ -7645,7 +7743,7 @@
             ctx.lineTo(cw, yLine);
             ctx.stroke();
           }
-          for (let wx = -12; wx <= 12; wx += 1.25) {
+          for (let wx = -30; wx <= 30; wx += 1.25) {
             const xLine = px(wx);
             ctx.beginPath();
             ctx.moveTo(xLine, curbY);
@@ -8197,6 +8295,55 @@
         }
       }
 
+      // 2b. Widescreen 16:9 Outer Park & Plaza Scenery (x = ±10..±23) so Desktop Monitors Look Rich Edge-to-Edge!
+      const isSpookyArch = /^world4_/.test(archType);
+      const isHarborArch = archType === 'world2_liberty_harbor' || archType === 'palm_oasis';
+      const isSakuraArch = archType === 'world3_pagoda' || archType === 'world3_lighthouse' || archType === 'sakura_torii';
+      const isAutumnArch = archType === 'world3_windmill' || archType === 'castle_kingdom';
+
+      const addSideFoliage = (sx, sz, flip = false) => {
+        if (isSpookyArch) {
+          if (Math.abs(sx) > 15) this.addGraveyardCrypt3D(sx, sz);
+          else this.addJackOLantern3D(sx, sz);
+        } else if (isHarborArch) {
+          this.addPalmTree3D(sx, sz, flip ? -1 : 1);
+        } else if (isSakuraArch) {
+          this.addSakuraTree3D(sx, sz, 0.96);
+        } else if (isAutumnArch) {
+          this.addMapleTree3D(sx, sz);
+        } else if (lvl % 3 === 0) {
+          this.addPineTree3D(sx, sz, 0.98);
+        } else {
+          this.addTree(sx, sz);
+        }
+      };
+
+      [-1, 1].forEach((side) => {
+        const flip = side > 0;
+        addSideFoliage(side * 10.4, -9.4, flip);
+        addSideFoliage(side * 14.8, -6.2, !flip);
+        addSideFoliage(side * 19.6, -10.2, flip);
+        addSideFoliage(side * 23.4, -4.4, !flip);
+        addSideFoliage(side * 10.6, 2.4, !flip);
+        addSideFoliage(side * 15.2, 6.8, flip);
+        addSideFoliage(side * 11.4, 10.2, flip);
+        addSideFoliage(side * 20.2, 3.2, !flip);
+        addSideFoliage(side * 22.8, 9.4, flip);
+      });
+
+      if (!isSpookyArch) {
+        if (isHarborArch) {
+          this.addSailboat3D(-14.5, -11.6);
+          this.addHarborShop3D(14.5, -11.6);
+        } else if (isSakuraArch) {
+          this.addPagodaTemple3D(-15.0, -11.8);
+          this.addGazeboPavilion3D(15.0, -11.8);
+        } else {
+          this.addCottageHouse3D(-15.0, -11.8);
+          this.addGazeboPavilion3D(15.0, -11.8);
+        }
+      }
+
       // 3. Mount Theme-Matched Pixar-3D Landmark DEAD-CENTER inside the Center Grass Island!
       this.addWorldProp3D(centerPropIdx, 0.0, -8.12, 1.98, false);
       this.syncLevelArchitecturePropsOverlay();
@@ -8435,9 +8582,13 @@
         ? Math.min(4, this.renderer.capabilities.getMaxAnisotropy())
         : 1;
 
+      const dummyCan = document.createElement('canvas');
+      dummyCan.width = 2;
+      dummyCan.height = 2;
+
       this._worldPropTextures = new Array(TOTAL_PROPS);
       for (let i = 0; i < TOTAL_PROPS; i++) {
-        const tex = new THREE.Texture();
+        const tex = new THREE.CanvasTexture(dummyCan);
         tex.anisotropy = maxAniso;
         tex.minFilter = THREE.LinearFilter;
         tex.magFilter = THREE.LinearFilter;
@@ -8445,8 +8596,10 @@
         this._worldPropTextures[i] = tex;
       }
 
+      let atlasSliced = false;
       const sliceAtlas = (imgEl) => {
-        if (!imgEl || !imgEl.naturalWidth) return;
+        if (atlasSliced || !imgEl || !imgEl.naturalWidth) return;
+        atlasSliced = true;
         const cw = Math.floor(imgEl.naturalWidth / COLS);
         const ch = Math.floor(imgEl.naturalHeight / ROWS);
         for (let i = 0; i < TOTAL_PROPS; i++) {
@@ -8469,12 +8622,13 @@
       if (domImg && domImg.complete && domImg.naturalWidth > 0) {
         sliceAtlas(domImg);
       } else {
-        const img = domImg || new Image();
-        if (!domImg) {
-          img.decoding = 'async';
-          img.src = 'world_props_3d_atlas.png?v=123';
+        if (domImg) {
+          domImg.addEventListener('load', () => sliceAtlas(domImg), { once: true });
         }
-        img.addEventListener('load', () => sliceAtlas(img), { once: true });
+        const eagerImg = new Image();
+        eagerImg.decoding = 'async';
+        eagerImg.onload = () => sliceAtlas(eagerImg);
+        eagerImg.src = 'world_props_3d_atlas.png?v=130';
       }
       return this._worldPropTextures;
     }
@@ -10859,10 +11013,15 @@
       const pctVal = this.levelNum === 6 ? '74.5' : `${64 + ((this.levelNum * 7) % 27)}.${(this.levelNum * 3) % 10}`;
       const tagEl = document.getElementById('challenge-tagline');
       const tagTxt = document.getElementById('challenge-tag-text');
-      const shouldRunGuide = (this.levelNum === 1 && !this.profile.level1GuideDone);
+      const browserMode = this.isBrowserMode();
+      const shouldRunGuide = (!browserMode && this.levelNum === 1 && !this.profile.level1GuideDone);
       this.stopLevel1Guide();
       if (shouldRunGuide) {
         this._l1GuidePending = true;
+      }
+      const browserHintEl = document.getElementById('browser-l1-hint-pill');
+      if (browserHintEl) {
+        browserHintEl.style.display = (browserMode && this.levelNum === 1 && !this.profile.level1GuideDone) ? 'inline-block' : 'none';
       }
       if (tagEl && tagTxt) {
         const hasRainbow = this.lotVehicles.some((v) => v.isRainbow);
@@ -10903,7 +11062,7 @@
 
       this._passengersReleased = false;
       this.introMarchSteps = 0;
-      const gateDelay = fromTransition ? 1150 : 850;
+      const gateDelay = browserMode ? (fromTransition ? 750 : 320) : (fromTransition ? 1150 : 850);
       this._goGateDelayTimer = setTimeout(() => {
         if (tagEl) tagEl.classList.remove('show');
         this._passengersReleased = true;
@@ -10912,9 +11071,9 @@
         this._leftFeederSlideOffset = 0;
         this._rightFeederSlideOffset = 0;
         this.spawnGoGatesIntro();
-        if (this.levelNum === 1 && !this.profile.level1GuideDone && !this._inHomeLobby) {
+        if (!browserMode && this.levelNum === 1 && !this.profile.level1GuideDone && !this._inHomeLobby) {
           this._l1GuideStartTimer = setTimeout(() => {
-            if (this.levelNum === 1 && !this.profile.level1GuideDone && !this._inHomeLobby) {
+            if (!this.isBrowserMode() && this.levelNum === 1 && !this.profile.level1GuideDone && !this._inHomeLobby) {
               this.startLevel1Guide();
             } else {
               this._l1GuidePending = false;
@@ -11649,7 +11808,68 @@
       }
     }
 
+    clearHoveredVehicle() {
+      if (this._hoveredVehicle && this._hoveredVehicle.mesh) {
+        const hv = this._hoveredVehicle;
+        if (!hv.isBumping && this.lotVehicles.includes(hv)) {
+          const baseS = hv.baseLotScale || (hv.type === 'bus' ? 0.58 : 0.71);
+          hv.mesh.position.y = 0;
+          hv.mesh.scale.set(baseS, baseS, baseS);
+        }
+      }
+      this._hoveredVehicle = null;
+      if (this.canvas && this.canvas.style.cursor !== '') {
+        this.canvas.style.cursor = '';
+      }
+    }
+
+    onCanvasPointerMove(event) {
+      if (event.pointerType && event.pointerType !== 'mouse') return;
+      if (this._inHomeLobby || this.isLevelOver || this._l1GuideActive || this._l1GuidePending || this.isAnyModalOpen()) {
+        this.clearHoveredVehicle();
+        return;
+      }
+      const rect = this.canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      this.pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      this.pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      this.raycaster.setFromCamera(this.pointer, this.camera);
+
+      const meshes = [];
+      for (let i = 0; i < this.lotVehicles.length; i++) {
+        if (this.lotVehicles[i].mesh) meshes.push(this.lotVehicles[i].mesh);
+      }
+      const intersects = this.raycaster.intersectObjects(meshes, true);
+      let hitVehicle = null;
+      if (intersects.length > 0) {
+        let obj = intersects[0].object;
+        while (obj && !obj.userData.vehicleId && obj.parent) {
+          obj = obj.parent;
+        }
+        if (obj && obj.userData.vehicleId) {
+          hitVehicle = this.lotVehicles.find((v) => v.id === obj.userData.vehicleId) || null;
+        }
+      }
+
+      if (hitVehicle !== this._hoveredVehicle) {
+        this.clearHoveredVehicle();
+        if (hitVehicle && hitVehicle.mesh && !hitVehicle.isBumping) {
+          if (!hitVehicle.baseLotScale) {
+            hitVehicle.baseLotScale = hitVehicle.mesh.scale.x || (hitVehicle.type === 'bus' ? 0.58 : 0.71);
+          }
+          const hs = hitVehicle.baseLotScale * 1.05;
+          hitVehicle.mesh.position.y = 0.12;
+          hitVehicle.mesh.scale.set(hs, hs, hs);
+          this._hoveredVehicle = hitVehicle;
+        }
+      }
+      if (this.canvas) {
+        this.canvas.style.cursor = hitVehicle ? 'pointer' : '';
+      }
+    }
+
     handleVehicleTap(vehicle) {
+      this.clearHoveredVehicle();
       if (
         vehicle.isBumping ||
         (vehicle.rolloutAnim && vehicle.rolloutAnim > 0.15) ||
@@ -11660,6 +11880,13 @@
 
       const hint = document.getElementById('tutorial-hint');
       if (hint) hint.style.display = 'none';
+      const browserHintEl = document.getElementById('browser-l1-hint-pill');
+      if (browserHintEl && browserHintEl.style.display !== 'none') {
+        browserHintEl.style.display = 'none';
+        if (this.profile && !this.profile.level1GuideDone) {
+          this.profile.level1GuideDone = true;
+        }
+      }
 
       // 0A. Check Ice-Frozen Lock ("❄️ Frozen!")
       if ((vehicle.iceMovesLeft || 0) > 0 && this.activeBoosterMode !== 'vip') {
@@ -14546,11 +14773,16 @@
       this._lastShownTimerSec = -1;
       this.updateTimerDisplayOnly();
 
-      const coinIds = ['coin-count-text', 'home-coin-text', 'shop-coin-text', 'oos-coin-count', 'win-total-coins', 'supplies-coin-count', 'spin-coin-count'];
+      const coinIds = ['coin-count-text', 'hud-browser-coin-val', 'home-coin-text', 'shop-coin-text', 'oos-coin-count', 'win-total-coins', 'supplies-coin-count', 'spin-coin-count'];
       coinIds.forEach((cid) => {
         const el = document.getElementById(cid);
         if (el) el.textContent = `${this.profile.coins}`;
       });
+      const muteIco = document.getElementById('hud-mute-ico');
+      if (muteIco) {
+        const isMuted = (sound.sfxEnabled === false && sound.musicEnabled === false);
+        muteIco.textContent = isMuted ? '🔇' : '🔊';
+      }
 
       const homeBusLvl = document.getElementById('home-bus-level-label');
       if (homeBusLvl) homeBusLvl.textContent = `LEVEL ${this.profile.currentLevel || this.levelNum}`;
@@ -14983,6 +15215,60 @@
     // -----------------------------------------------------------------------
     bindUIEvents() {
       this.canvas.addEventListener('pointerdown', (e) => this.onCanvasPointerDown(e));
+      this.canvas.addEventListener('pointermove', (e) => this.onCanvasPointerMove(e), { passive: true });
+      this.canvas.addEventListener('pointerleave', () => this.clearHoveredVehicle(), { passive: true });
+      this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      const toggleAllAudio = () => {
+        const wasMuted = (sound.sfxEnabled === false && sound.musicEnabled === false);
+        const nextState = wasMuted;
+        sound.sfxEnabled = nextState;
+        sound.musicEnabled = nextState;
+        this.profile.sfx = nextState;
+        this.profile.music = nextState;
+        if (nextState) {
+          sound.init();
+          sound.playButtonClick();
+          if (!this._inHomeLobby && !this.isLevelOver) sound.startMusic();
+        } else {
+          sound.stopMusic();
+        }
+        this.syncSettingsButtons();
+        this.updateHUD();
+        this.saveGameProgress(false);
+      };
+
+      const hudMuteBtn = document.getElementById('btn-hud-mute');
+      if (hudMuteBtn) {
+        hudMuteBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          toggleAllAudio();
+        });
+      }
+
+      window.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey) return;
+        const k = (e.key || '').toLowerCase();
+        if (k === 'm') {
+          toggleAllAudio();
+        } else if (!this._inHomeLobby && !this.isLevelOver && !this.isAnyModalOpen()) {
+          if (k === 'u' || k === 'z') {
+            const b = document.getElementById('btn-undo');
+            if (b) b.click();
+          } else if (k === 'h') {
+            const b = document.getElementById('btn-hint');
+            if (b) b.click();
+          } else if (k === 'r') {
+            const b = document.getElementById('btn-restart');
+            if (b) b.click();
+          } else if (k === 'p' || k === 'escape') {
+            const b = document.getElementById('btn-pause');
+            if (b) b.click();
+          }
+        }
+      });
 
       // Press & Hold on Screen (>150ms hold) -> Turbo Fast Spin Revolving Loop (3.25x speed while held, normal speed on release!)
       let fastSpinHoldTimer = null;
