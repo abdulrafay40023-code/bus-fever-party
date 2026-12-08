@@ -458,9 +458,11 @@ body.bfp-browser-mode #btn-hud-mute {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+  contain: layout style;
 }
 
 .top-bar {
+  position: relative;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -574,10 +576,15 @@ body.bfp-browser-mode #btn-hud-mute {
 }
 
 .top-center-group {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
+  pointer-events: none;
+  white-space: nowrap;
 }
 
 .level-header-row {

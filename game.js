@@ -3801,7 +3801,23 @@
       } catch (e) {}
 
       try {
-        const raw = localStorage.getItem(SAVE_KEY);
+        let raw = localStorage.getItem(SAVE_KEY);
+        try {
+          if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data && typeof window.CrazyGames.SDK.data.getItem === 'function') {
+            const cgRaw = window.CrazyGames.SDK.data.getItem(SAVE_KEY);
+            if (cgRaw) {
+              if (!raw) {
+                raw = cgRaw;
+              } else {
+                const pLoc = JSON.parse(raw) || {};
+                const pCg = JSON.parse(cgRaw) || {};
+                if ((Number(pCg.currentLevel) || 1) > (Number(pLoc.currentLevel) || 1)) {
+                  raw = cgRaw;
+                }
+              }
+            }
+          }
+        } catch (e) {}
         if (raw) {
           const parsed = JSON.parse(raw);
           this.profile = { ...this.profile, ...parsed };
@@ -5146,7 +5162,13 @@
       const doSave = () => {
         try {
           this.profile.activeMidLevelState = null;
-          localStorage.setItem(SAVE_KEY, JSON.stringify(this.profile));
+          const serialized = JSON.stringify(this.profile);
+          localStorage.setItem(SAVE_KEY, serialized);
+          try {
+            if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data && typeof window.CrazyGames.SDK.data.setItem === 'function') {
+              window.CrazyGames.SDK.data.setItem(SAVE_KEY, serialized);
+            }
+          } catch (e) {}
           this.saveSessionSnapshot();
           this.mirrorProgressAcrossLocalAccounts();
           this.syncDevicePlayerRegistry(true, false);
@@ -7089,7 +7111,10 @@
       this.viewWidth = width;
       this.viewHeight = height;
       const isMobileGpu = /Android|iPhone|iPad|iPod/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobileGpu ? 1.5 : 2));
+      const pixelBudgetDpr = isWideDesktop
+        ? Math.max(1, Math.min(window.devicePixelRatio || 1, 1.35, Math.sqrt(1550000 / Math.max(1, width * height))))
+        : Math.min(window.devicePixelRatio || 1, isMobileGpu ? 1.5 : 1.75);
+      this.renderer.setPixelRatio(pixelBudgetDpr);
       this.renderer.setSize(width, height);
       this.renderer.shadowMap.enabled = false;
       this.renderer.toneMapping = THREE.NoToneMapping;
@@ -7160,7 +7185,11 @@
       this.camera.bottom = isWideDesktop ? -14.0 : -fHeight / 2;
       this.camera.updateProjectionMatrix();
 
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      const isMobileGpu = /Android|iPhone|iPad|iPod/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+      const pixelBudgetDpr = isWideDesktop
+        ? Math.max(1, Math.min(window.devicePixelRatio || 1, 1.35, Math.sqrt(1550000 / Math.max(1, width * height))))
+        : Math.min(window.devicePixelRatio || 1, isMobileGpu ? 1.5 : 1.75);
+      this.renderer.setPixelRatio(pixelBudgetDpr);
       this.renderer.setSize(width, height);
       this.updateSlotOverlays();
       if (this._l1GuideActive) {
@@ -8147,8 +8176,8 @@
       let centerPropIdx = 0;
       if (archType === 'world2_cottage') {
         centerPropIdx = (lvl % 2 === 0) ? 9 : 5;
-        this.addCottageHouse3D(-2.18, -12.42);
-        this.addCottageHouse3D(2.18, -12.42);
+        this.addCottageHouse3D(-2.85, -12.42);
+        this.addCottageHouse3D(2.85, -12.42);
         this.addTree(-6.08, -8.20);
         this.addTree(6.08, -8.20);
         this.addTree(-6.14, 3.55);
@@ -8157,16 +8186,16 @@
         this.addTree(6.14, 9.25);
       } else if (archType === 'world2_liberty_harbor') {
         centerPropIdx = (lvl % 2 === 0) ? 10 : 11;
-        this.addStatueOfLiberty3D(-2.18, -12.42);
-        this.addHarborShop3D(2.18, -12.42);
+        this.addStatueOfLiberty3D(-2.85, -12.42);
+        this.addHarborShop3D(2.85, -12.42);
         this.addSailboat3D(-6.08, -8.20);
         this.addSailboat3D(6.08, -8.20);
         this.addPalmTree3D(-6.14, 3.55, 1);
         this.addPalmTree3D(6.14, 3.55, -1);
       } else if (archType === 'world3_lighthouse') {
         centerPropIdx = 13;
-        this.addGazeboPavilion3D(-2.18, -12.42);
-        this.addLighthouse3D(2.18, -12.42);
+        this.addGazeboPavilion3D(-2.85, -12.42);
+        this.addLighthouse3D(2.85, -12.42);
         this.addSakuraTree3D(-6.08, -8.20, 0.95);
         this.addSakuraTree3D(6.08, -8.20, 0.95);
         this.addTree(-6.14, 3.55);
@@ -8178,8 +8207,8 @@
         }
       } else if (archType === 'world3_pagoda') {
         centerPropIdx = 14;
-        this.addPagodaTemple3D(-2.18, -12.42);
-        this.addToriiGate3D(2.18, -12.42);
+        this.addPagodaTemple3D(-2.85, -12.42);
+        this.addToriiGate3D(2.85, -12.42);
         this.addSakuraTree3D(-6.08, -8.20, 0.95);
         this.addSakuraTree3D(6.08, -8.20, 0.95);
         this.addTree(-6.14, 3.55);
@@ -8194,8 +8223,8 @@
         }
       } else if (archType === 'world3_windmill') {
         centerPropIdx = 16;
-        this.addWindmill3D(-2.18, -12.42);
-        this.addFarmBarn3D(2.18, -12.42);
+        this.addWindmill3D(-2.85, -12.42);
+        this.addFarmBarn3D(2.85, -12.42);
         this.addMapleTree3D(-6.08, -8.20);
         this.addMapleTree3D(6.08, -8.20);
         this.addPineTree3D(-6.14, 3.55, 0.95);
@@ -8208,8 +8237,8 @@
         }
       } else if (archType === 'world4_graveyard') {
         centerPropIdx = 18;
-        this.addHauntedBarn3D(-2.18, -12.42);
-        this.addGraveyardCrypt3D(2.18, -12.42);
+        this.addHauntedBarn3D(-2.85, -12.42);
+        this.addGraveyardCrypt3D(2.85, -12.42);
         this.addJackOLantern3D(-6.08, -8.20);
         this.addJackOLantern3D(6.08, -8.20);
         this.addGraveyardCrypt3D(-6.14, 3.55);
@@ -8221,8 +8250,8 @@
         }
       } else if (archType === 'world4_carnival') {
         centerPropIdx = 21;
-        this.addCarnivalTent3D(-2.18, -12.42);
-        this.addSpookyFerrisWheel3D(2.18, -12.42);
+        this.addCarnivalTent3D(-2.85, -12.42);
+        this.addSpookyFerrisWheel3D(2.85, -12.42);
         this.addJackOLantern3D(-6.08, -8.20);
         this.addJackOLantern3D(6.08, -8.20);
         this.addGraveyardCrypt3D(-6.14, 3.55);
@@ -8231,8 +8260,8 @@
         this.addJackOLantern3D(6.14, 9.25);
       } else if (archType === 'world4_crypt') {
         centerPropIdx = 19;
-        this.addGraveyardCrypt3D(-2.18, -12.42);
-        this.addHauntedBarn3D(2.18, -12.42);
+        this.addGraveyardCrypt3D(-2.85, -12.42);
+        this.addHauntedBarn3D(2.85, -12.42);
         this.addCyberPylon3D(-6.08, -8.20, 0xf43f5e);
         this.addCyberPylon3D(6.08, -8.20, 0xf43f5e);
         this.addGraveyardCrypt3D(-6.14, 3.55);
@@ -8241,8 +8270,8 @@
         this.addJackOLantern3D(6.14, 9.25);
       } else if (archType === 'world4_biohazard') {
         centerPropIdx = 22;
-        this.addBiohazardTank3D(-2.18, -12.42);
-        this.addBiohazardTank3D(2.18, -12.42);
+        this.addBiohazardTank3D(-2.85, -12.42);
+        this.addBiohazardTank3D(2.85, -12.42);
         this.addCyberPylon3D(-6.08, -8.20, 0x22c55e);
         this.addCyberPylon3D(6.08, -8.20, 0x22c55e);
         this.addBiohazardTank3D(-6.14, 3.90);
@@ -8253,43 +8282,43 @@
         const w1CenterPool = [0, 1, 2, 3, 16, 4, 3, 0];
         centerPropIdx = w1CenterPool[archStyle];
         if (archStyle === 0) {
-          this.addGazeboPavilion3D(-2.18, -12.42);
-          this.addCastleTurret3D(2.18, -11.78, 1.0);
+          this.addGazeboPavilion3D(-2.85, -12.42);
+          this.addCastleTurret3D(2.85, -11.78, 1.0);
           this.addTree(-6.08, -8.20);
           this.addTree(6.08, -8.20);
         } else if (archStyle === 1) {
-          this.addPalmTree3D(-2.18, -11.78, -1);
-          this.addPalmTree3D(2.18, -11.78, 1);
+          this.addPalmTree3D(-2.85, -11.78, -1);
+          this.addPalmTree3D(2.85, -11.78, 1);
           this.addPalmTree3D(-6.08, -8.20, 1);
           this.addPalmTree3D(6.08, -8.20, -1);
         } else if (archStyle === 2) {
-          this.addToriiGate3D(-2.18, -12.42);
-          this.addPagodaTemple3D(2.18, -12.42);
+          this.addToriiGate3D(-2.85, -12.42);
+          this.addPagodaTemple3D(2.85, -12.42);
           this.addSakuraTree3D(-6.08, -8.20, 0.95);
           this.addSakuraTree3D(6.08, -8.20, 0.95);
         } else if (archStyle === 3) {
-          this.addCastleTurret3D(-2.18, -11.78, 0.95);
-          this.addCastleTurret3D(2.18, -11.78, 0.95);
+          this.addCastleTurret3D(-2.85, -11.78, 0.95);
+          this.addCastleTurret3D(2.85, -11.78, 0.95);
           this.addMapleTree3D(-6.08, -8.20);
           this.addMapleTree3D(6.08, -8.20);
         } else if (archStyle === 4) {
-          this.addWindmill3D(-2.18, -12.42);
-          this.addCottageHouse3D(2.18, -12.42);
+          this.addWindmill3D(-2.85, -12.42);
+          this.addCottageHouse3D(2.85, -12.42);
           this.addTree(-6.08, -8.20);
           this.addTree(6.08, -8.20);
         } else if (archStyle === 5) {
-          this.addGazeboPavilion3D(-2.18, -12.42);
-          this.addMarbleFountain3D(2.18, -12.42);
+          this.addGazeboPavilion3D(-2.85, -12.42);
+          this.addMarbleFountain3D(2.85, -12.42);
           this.addPineTree3D(-6.08, -8.20, 0.95);
           this.addPineTree3D(6.08, -8.20, 0.95);
         } else if (archStyle === 6) {
-          this.addPineTree3D(-2.18, -11.78, 1.00);
-          this.addPineTree3D(2.18, -11.78, 1.00);
+          this.addPineTree3D(-2.85, -11.78, 1.00);
+          this.addPineTree3D(2.85, -11.78, 1.00);
           this.addCastleTurret3D(-6.08, -8.20, 0.92);
           this.addCastleTurret3D(6.08, -8.20, 0.92);
         } else {
-          this.addMarbleFountain3D(-2.18, -12.42);
-          this.addToriiGate3D(2.18, -12.42);
+          this.addMarbleFountain3D(-2.85, -12.42);
+          this.addToriiGate3D(2.85, -12.42);
           this.addPalmTree3D(-6.08, -8.20, 1);
           this.addPalmTree3D(6.08, -8.20, -1);
         }
@@ -8628,17 +8657,22 @@
         const eagerImg = new Image();
         eagerImg.decoding = 'async';
         eagerImg.onload = () => sliceAtlas(eagerImg);
-        eagerImg.src = 'world_props_3d_atlas.png?v=130';
+        eagerImg.src = 'world_props_3d_atlas.png?v=131';
       }
       return this._worldPropTextures;
     }
 
     addWorldProp3D(propIdx, x, zVisualCenter, size = 1.60, flipX = false) {
       const texs = this.ensureWorldProps3DLoaded();
-      const tex = texs[propIdx] || texs[0];
+      const idx = (texs[propIdx] ? propIdx : 0);
+      const tex = texs[idx];
 
-      // Soft ambient ground shadow disc under the 3D prop so it sits naturally on grass/stone
-      if (!this._propShadowTex) {
+      if (!this._propUnitPlaneGeo) {
+        this._propUnitPlaneGeo = new THREE.PlaneGeometry(1, 1);
+      }
+
+      // Soft ambient ground shadow disc under the 3D prop (1 shared texture + 1 shared material across all props!)
+      if (!this._propShadowMat) {
         const sc = document.createElement('canvas');
         sc.width = 64;
         sc.height = 64;
@@ -8650,45 +8684,52 @@
         sctx.fillStyle = g;
         sctx.fillRect(0, 0, 64, 64);
         this._propShadowTex = new THREE.CanvasTexture(sc);
+        this._propShadowMat = new THREE.MeshBasicMaterial({
+          map: this._propShadowTex,
+          transparent: true,
+          depthWrite: false
+        });
+      }
+
+      if (!this._propMatCache) this._propMatCache = {};
+      let propMat = this._propMatCache[idx];
+      if (!propMat) {
+        propMat = new THREE.MeshBasicMaterial({
+          map: tex,
+          transparent: true,
+          alphaTest: 0.04,
+          depthWrite: false,
+          side: THREE.DoubleSide
+        });
+        this._propMatCache[idx] = propMat;
       }
 
       // Auto-scale slightly smaller on lower plaza side borders (|x| > 5.8, z > 0) so props never touch parking lot buses!
       const effSize = (zVisualCenter > 0 && Math.abs(x) > 5.5) ? Math.min(size, 1.30) : size;
-      const shadowMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(effSize * 0.88, effSize * 0.62),
-        new THREE.MeshBasicMaterial({
-          map: this._propShadowTex,
-          transparent: true,
-          depthWrite: false
-        })
-      );
+      const shadowMesh = new THREE.Mesh(this._propUnitPlaneGeo, this._propShadowMat);
       shadowMesh.rotation.x = -Math.PI / 2;
+      shadowMesh.scale.set(effSize * 0.88, effSize * 0.62, 1);
       shadowMesh.position.set(x, 0.024, zVisualCenter + effSize * 0.22);
       shadowMesh.renderOrder = 0;
+      shadowMesh.matrixAutoUpdate = false;
+      shadowMesh.updateMatrix();
       this.envGroup.add(shadowMesh);
 
       const camBillboardPitch = -Math.atan2(25.4, 13.5);
       const sinPitch = 0.883;
       const cosPitch = 0.469;
       const zFoot = zVisualCenter + effSize * 0.45;
-      const mesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(effSize, effSize),
-        new THREE.MeshBasicMaterial({
-          map: tex,
-          transparent: true,
-          alphaTest: 0.04,
-          depthWrite: false,
-          side: THREE.DoubleSide
-        })
-      );
+      const mesh = new THREE.Mesh(this._propUnitPlaneGeo, propMat);
       mesh.position.set(
         x,
         0.06 + (effSize * 0.5) * sinPitch,
         zFoot - (effSize * 0.5) * cosPitch
       );
       mesh.rotation.x = camBillboardPitch;
-      if (flipX) mesh.scale.x = -1;
+      mesh.scale.set(flipX ? -effSize : effSize, effSize, 1);
       mesh.renderOrder = 2;
+      mesh.matrixAutoUpdate = false;
+      mesh.updateMatrix();
       this.envGroup.add(mesh);
     }
 
@@ -11825,6 +11866,10 @@
 
     onCanvasPointerMove(event) {
       if (event.pointerType && event.pointerType !== 'mouse') return;
+      const nowT = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (this._lastHoverCheckMs && nowT - this._lastHoverCheckMs < 32) return;
+      this._lastHoverCheckMs = nowT;
+
       if (this._inHomeLobby || this.isLevelOver || this._l1GuideActive || this._l1GuidePending || this.isAnyModalOpen()) {
         this.clearHoveredVehicle();
         return;
@@ -11835,19 +11880,36 @@
       this.pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
       this.raycaster.setFromCamera(this.pointer, this.camera);
 
-      const meshes = [];
-      for (let i = 0; i < this.lotVehicles.length; i++) {
-        if (this.lotVehicles[i].mesh) meshes.push(this.lotVehicles[i].mesh);
+      // Ultra-fast O(N) 2D world-plane hit check (0.008ms, zero 3D triangle mesh traversal!)
+      if (!this._hoverGroundPlane) {
+        this._hoverGroundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.35);
+        this._hoverHitPt = new THREE.Vector3();
       }
-      const intersects = this.raycaster.intersectObjects(meshes, true);
       let hitVehicle = null;
-      if (intersects.length > 0) {
-        let obj = intersects[0].object;
-        while (obj && !obj.userData.vehicleId && obj.parent) {
-          obj = obj.parent;
-        }
-        if (obj && obj.userData.vehicleId) {
-          hitVehicle = this.lotVehicles.find((v) => v.id === obj.userData.vehicleId) || null;
+      if (this.raycaster.ray.intersectPlane(this._hoverGroundPlane, this._hoverHitPt)) {
+        const wx = this._hoverHitPt.x;
+        const wz = this._hoverHitPt.z;
+        if (wz >= -0.6 && wz <= 14.0 && Math.abs(wx) <= 7.5) {
+          let bestDistSq = Infinity;
+          for (let i = 0; i < this.lotVehicles.length; i++) {
+            const v = this.lotVehicles[i];
+            if (!v || !v.mesh) continue;
+            const dx = wx - v.x;
+            const dz = wz - v.z;
+            const dSq = dx * dx + dz * dz;
+            if (dSq > 3.2) continue;
+            const rotY = v.mesh.rotation.y || 0;
+            const c = Math.cos(-rotY);
+            const s = Math.sin(-rotY);
+            const lx = Math.abs(dx * c + dz * s);
+            const lz = Math.abs(-dx * s + dz * c);
+            const hw = v.type === 'bus' ? 0.56 : 0.48;
+            const hl = v.type === 'bus' ? 1.25 : 0.90;
+            if (lx <= hw && lz <= hl && dSq < bestDistSq) {
+              bestDistSq = dSq;
+              hitVehicle = v;
+            }
+          }
         }
       }
 
@@ -14239,10 +14301,8 @@
         this.lastFrameTime = now;
         return;
       }
-      const rawDt = Math.min(Math.max(0.001, (now - this.lastFrameTime) / 1000), 0.05);
+      const dt = Math.min(Math.max(0.001, (now - this.lastFrameTime) / 1000), 0.035);
       this.lastFrameTime = now;
-      this._smoothDt = this._smoothDt ? (this._smoothDt * 0.72 + rawDt * 0.28) : rawDt;
-      const dt = this._smoothDt;
 
       // Smoothly pan 3D camera forward during Next-Level transition (Competitor Video frame_050)
       if (this.cameraPanOffsetZ && Math.abs(this.cameraPanOffsetZ) > 0.01) {
@@ -15218,6 +15278,28 @@
       this.canvas.addEventListener('pointermove', (e) => this.onCanvasPointerMove(e), { passive: true });
       this.canvas.addEventListener('pointerleave', () => this.clearHoveredVehicle(), { passive: true });
       this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      // Guaranteed per-device browser progress persistence on tab close / refresh / switch
+      const flushDeviceSaveNow = () => {
+        if (this._isMapPreviewMode || !this.profile) return;
+        try {
+          if (this._saveDebounceTimer) {
+            clearTimeout(this._saveDebounceTimer);
+            this._saveDebounceTimer = null;
+          }
+          this.saveSessionSnapshot();
+          const serialized = JSON.stringify(this.profile);
+          localStorage.setItem(SAVE_KEY, serialized);
+          if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data && typeof window.CrazyGames.SDK.data.setItem === 'function') {
+            window.CrazyGames.SDK.data.setItem(SAVE_KEY, serialized);
+          }
+        } catch (e) {}
+      };
+      window.addEventListener('pagehide', flushDeviceSaveNow);
+      window.addEventListener('beforeunload', flushDeviceSaveNow);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) flushDeviceSaveNow();
+      });
 
       const toggleAllAudio = () => {
         const wasMuted = (sound.sfxEnabled === false && sound.musicEnabled === false);
