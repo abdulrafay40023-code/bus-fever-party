@@ -7083,7 +7083,7 @@
       const isWideDesktop = aspect > 0.85;
 
       const minWidthWorld = 13.45;
-      let fHeight = isWideDesktop ? 27.6 : 28.6;
+      let fHeight = isWideDesktop ? 28.8 : 28.6;
       if (!isWideDesktop && fHeight * aspect < minWidthWorld) {
         fHeight = minWidthWorld / aspect;
       }
@@ -7092,8 +7092,8 @@
       this.camera = new THREE.OrthographicCamera(
         (-fHeight * aspect) / 2,
         (fHeight * aspect) / 2,
-        isWideDesktop ? 13.6 : fHeight / 2,
-        isWideDesktop ? -14.0 : -fHeight / 2,
+        isWideDesktop ? 15.0 : fHeight / 2,
+        isWideDesktop ? -13.8 : -fHeight / 2,
         1,
         100
       );
@@ -7173,7 +7173,7 @@
       const isWideDesktop = aspect > 0.85;
 
       const minWidthWorld = 13.45;
-      let fHeight = isWideDesktop ? 27.6 : 28.6;
+      let fHeight = isWideDesktop ? 28.8 : 28.6;
       if (!isWideDesktop && fHeight * aspect < minWidthWorld) {
         fHeight = minWidthWorld / aspect;
       }
@@ -7181,8 +7181,8 @@
 
       this.camera.left = (-fHeight * aspect) / 2;
       this.camera.right = (fHeight * aspect) / 2;
-      this.camera.top = isWideDesktop ? 13.6 : fHeight / 2;
-      this.camera.bottom = isWideDesktop ? -14.0 : -fHeight / 2;
+      this.camera.top = isWideDesktop ? 15.0 : fHeight / 2;
+      this.camera.bottom = isWideDesktop ? -13.8 : -fHeight / 2;
       this.camera.updateProjectionMatrix();
 
       const isMobileGpu = /Android|iPhone|iPad|iPod/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
@@ -8176,8 +8176,8 @@
       let centerPropIdx = 0;
       if (archType === 'world2_cottage') {
         centerPropIdx = (lvl % 2 === 0) ? 9 : 5;
-        this.addCottageHouse3D(-2.85, -12.42);
-        this.addCottageHouse3D(2.85, -12.42);
+        this.addCottageHouse3D(-2.90, -12.55);
+        this.addCottageHouse3D(2.90, -12.55);
         this.addTree(-6.08, -8.20);
         this.addTree(6.08, -8.20);
         this.addTree(-6.14, 3.55);
@@ -8186,16 +8186,16 @@
         this.addTree(6.14, 9.25);
       } else if (archType === 'world2_liberty_harbor') {
         centerPropIdx = (lvl % 2 === 0) ? 10 : 11;
-        this.addStatueOfLiberty3D(-2.85, -12.42);
-        this.addHarborShop3D(2.85, -12.42);
+        this.addStatueOfLiberty3D(-2.90, -12.55);
+        this.addHarborShop3D(2.90, -12.55);
         this.addSailboat3D(-6.08, -8.20);
         this.addSailboat3D(6.08, -8.20);
         this.addPalmTree3D(-6.14, 3.55, 1);
         this.addPalmTree3D(6.14, 3.55, -1);
       } else if (archType === 'world3_lighthouse') {
         centerPropIdx = 13;
-        this.addGazeboPavilion3D(-2.85, -12.42);
-        this.addLighthouse3D(2.85, -12.42);
+        this.addGazeboPavilion3D(-2.90, -12.55);
+        this.addLighthouse3D(2.90, -12.55);
         this.addSakuraTree3D(-6.08, -8.20, 0.95);
         this.addSakuraTree3D(6.08, -8.20, 0.95);
         this.addTree(-6.14, 3.55);
@@ -8207,8 +8207,8 @@
         }
       } else if (archType === 'world3_pagoda') {
         centerPropIdx = 14;
-        this.addPagodaTemple3D(-2.85, -12.42);
-        this.addToriiGate3D(2.85, -12.42);
+        this.addPagodaTemple3D(-2.90, -12.55);
+        this.addToriiGate3D(2.90, -12.55);
         this.addSakuraTree3D(-6.08, -8.20, 0.95);
         this.addSakuraTree3D(6.08, -8.20, 0.95);
         this.addTree(-6.14, 3.55);
@@ -8223,8 +8223,8 @@
         }
       } else if (archType === 'world3_windmill') {
         centerPropIdx = 16;
-        this.addWindmill3D(-2.85, -12.42);
-        this.addFarmBarn3D(2.85, -12.42);
+        this.addWindmill3D(-2.90, -12.55);
+        this.addFarmBarn3D(2.90, -12.55);
         this.addMapleTree3D(-6.08, -8.20);
         this.addMapleTree3D(6.08, -8.20);
         this.addPineTree3D(-6.14, 3.55, 0.95);
@@ -8237,8 +8237,8 @@
         }
       } else if (archType === 'world4_graveyard') {
         centerPropIdx = 18;
-        this.addHauntedBarn3D(-2.85, -12.42);
-        this.addGraveyardCrypt3D(2.85, -12.42);
+        this.addHauntedBarn3D(-2.90, -12.55);
+        this.addGraveyardCrypt3D(2.90, -12.55);
         this.addJackOLantern3D(-6.08, -8.20);
         this.addJackOLantern3D(6.08, -8.20);
         this.addGraveyardCrypt3D(-6.14, 3.55);
@@ -8250,8 +8250,8 @@
         }
       } else if (archType === 'world4_carnival') {
         centerPropIdx = 21;
-        this.addCarnivalTent3D(-2.85, -12.42);
-        this.addSpookyFerrisWheel3D(2.85, -12.42);
+        this.addCarnivalTent3D(-2.90, -12.55);
+        this.addSpookyFerrisWheel3D(2.90, -12.55);
         this.addJackOLantern3D(-6.08, -8.20);
         this.addJackOLantern3D(6.08, -8.20);
         this.addGraveyardCrypt3D(-6.14, 3.55);
@@ -8260,8 +8260,8 @@
         this.addJackOLantern3D(6.14, 9.25);
       } else if (archType === 'world4_crypt') {
         centerPropIdx = 19;
-        this.addGraveyardCrypt3D(-2.85, -12.42);
-        this.addHauntedBarn3D(2.85, -12.42);
+        this.addGraveyardCrypt3D(-2.90, -12.55);
+        this.addHauntedBarn3D(2.90, -12.55);
         this.addCyberPylon3D(-6.08, -8.20, 0xf43f5e);
         this.addCyberPylon3D(6.08, -8.20, 0xf43f5e);
         this.addGraveyardCrypt3D(-6.14, 3.55);
@@ -8270,8 +8270,8 @@
         this.addJackOLantern3D(6.14, 9.25);
       } else if (archType === 'world4_biohazard') {
         centerPropIdx = 22;
-        this.addBiohazardTank3D(-2.85, -12.42);
-        this.addBiohazardTank3D(2.85, -12.42);
+        this.addBiohazardTank3D(-2.90, -12.55);
+        this.addBiohazardTank3D(2.90, -12.55);
         this.addCyberPylon3D(-6.08, -8.20, 0x22c55e);
         this.addCyberPylon3D(6.08, -8.20, 0x22c55e);
         this.addBiohazardTank3D(-6.14, 3.90);
@@ -8282,43 +8282,43 @@
         const w1CenterPool = [0, 1, 2, 3, 16, 4, 3, 0];
         centerPropIdx = w1CenterPool[archStyle];
         if (archStyle === 0) {
-          this.addGazeboPavilion3D(-2.85, -12.42);
-          this.addCastleTurret3D(2.85, -11.78, 1.0);
+          this.addGazeboPavilion3D(-2.90, -12.55);
+          this.addCastleTurret3D(2.90, -12.55, 1.0);
           this.addTree(-6.08, -8.20);
           this.addTree(6.08, -8.20);
         } else if (archStyle === 1) {
-          this.addPalmTree3D(-2.85, -11.78, -1);
-          this.addPalmTree3D(2.85, -11.78, 1);
+          this.addPalmTree3D(-2.90, -12.55, -1);
+          this.addPalmTree3D(2.90, -12.55, 1);
           this.addPalmTree3D(-6.08, -8.20, 1);
           this.addPalmTree3D(6.08, -8.20, -1);
         } else if (archStyle === 2) {
-          this.addToriiGate3D(-2.85, -12.42);
-          this.addPagodaTemple3D(2.85, -12.42);
+          this.addToriiGate3D(-2.90, -12.55);
+          this.addPagodaTemple3D(2.90, -12.55);
           this.addSakuraTree3D(-6.08, -8.20, 0.95);
           this.addSakuraTree3D(6.08, -8.20, 0.95);
         } else if (archStyle === 3) {
-          this.addCastleTurret3D(-2.85, -11.78, 0.95);
-          this.addCastleTurret3D(2.85, -11.78, 0.95);
+          this.addCastleTurret3D(-2.90, -12.55, 0.95);
+          this.addCastleTurret3D(2.90, -12.55, 0.95);
           this.addMapleTree3D(-6.08, -8.20);
           this.addMapleTree3D(6.08, -8.20);
         } else if (archStyle === 4) {
-          this.addWindmill3D(-2.85, -12.42);
-          this.addCottageHouse3D(2.85, -12.42);
+          this.addWindmill3D(-2.90, -12.55);
+          this.addCottageHouse3D(2.90, -12.55);
           this.addTree(-6.08, -8.20);
           this.addTree(6.08, -8.20);
         } else if (archStyle === 5) {
-          this.addGazeboPavilion3D(-2.85, -12.42);
-          this.addMarbleFountain3D(2.85, -12.42);
+          this.addGazeboPavilion3D(-2.90, -12.55);
+          this.addMarbleFountain3D(2.90, -12.55);
           this.addPineTree3D(-6.08, -8.20, 0.95);
           this.addPineTree3D(6.08, -8.20, 0.95);
         } else if (archStyle === 6) {
-          this.addPineTree3D(-2.85, -11.78, 1.00);
-          this.addPineTree3D(2.85, -11.78, 1.00);
+          this.addPineTree3D(-2.90, -12.55, 1.00);
+          this.addPineTree3D(2.90, -12.55, 1.00);
           this.addCastleTurret3D(-6.08, -8.20, 0.92);
           this.addCastleTurret3D(6.08, -8.20, 0.92);
         } else {
-          this.addMarbleFountain3D(-2.85, -12.42);
-          this.addToriiGate3D(2.85, -12.42);
+          this.addMarbleFountain3D(-2.90, -12.55);
+          this.addToriiGate3D(2.90, -12.55);
           this.addPalmTree3D(-6.08, -8.20, 1);
           this.addPalmTree3D(6.08, -8.20, -1);
         }
@@ -8657,7 +8657,7 @@
         const eagerImg = new Image();
         eagerImg.decoding = 'async';
         eagerImg.onload = () => sliceAtlas(eagerImg);
-        eagerImg.src = 'world_props_3d_atlas.png?v=131';
+        eagerImg.src = 'world_props_3d_atlas.png?v=132';
       }
       return this._worldPropTextures;
     }
