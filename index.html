@@ -18,11 +18,11 @@
     #app-wrapper { position: fixed; top: 0; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px); width: 100%; height: auto; background: #132238; overflow: hidden; }
   </style>
   <script>
-    window.BFP_HTML_VERSION = 'bus-rush-party-v132';
+    window.BFP_HTML_VERSION = 'bus-rush-party-v133';
   </script>
-  <link rel="preload" as="image" href="loading_bg.jpg?v=132" fetchpriority="high" />
-  <link rel="preload" as="image" href="world_props_3d_atlas.png?v=132" fetchpriority="high" />
-  <link rel="stylesheet" href="styles.css?v=132" />
+  <link rel="preload" as="image" href="loading_bg.jpg?v=133" fetchpriority="high" />
+  <link rel="preload" as="image" href="world_props_3d_atlas.png?v=133" fetchpriority="high" />
+  <link rel="stylesheet" href="styles.css?v=133" />
 </head>
 <body>
   <div id="app-wrapper">
@@ -103,7 +103,7 @@
               if (window.caches && typeof caches.keys === 'function') {
                 caches.keys().then(function (keys) {
                   keys.forEach(function (k) {
-                    if (k.indexOf('bus-rush-party-') === 0 && k !== 'bus-rush-party-v132') {
+                    if (k.indexOf('bus-rush-party-') === 0 && k !== 'bus-rush-party-v133') {
                       caches.delete(k).catch(function () {});
                     }
                   });
@@ -111,7 +111,7 @@
               }
             } catch (e) {}
             window.addEventListener('load', function () {
-              navigator.serviceWorker.register('sw.js?v=132', { scope: '/' }).then(function (reg) {
+              navigator.serviceWorker.register('sw.js?v=133', { scope: '/' }).then(function (reg) {
                 if (navigator.onLine !== false && reg && typeof reg.update === 'function') {
                   reg.update().catch(function () {});
                 }
@@ -228,7 +228,7 @@
                     if (window.caches && typeof caches.keys === 'function') {
                       caches.keys().then(function (keys) {
                         keys.forEach(function (k) {
-                          if (k !== 'bus-rush-party-v132') caches.delete(k).catch(function () {});
+                          if (k !== 'bus-rush-party-v133') caches.delete(k).catch(function () {});
                         });
                       }).catch(function () {});
                     }
@@ -237,8 +237,8 @@
                         regs.forEach(function (r) { if (r && r.update) r.update().catch(function () {}); });
                       }).catch(function () {});
                     }
-                    fetch('game.js?v=132', { cache: 'reload' }).catch(function () {});
-                    fetch('styles.css?v=132', { cache: 'reload' }).catch(function () {});
+                    fetch('game.js?v=133', { cache: 'reload' }).catch(function () {});
+                    fetch('styles.css?v=133', { cache: 'reload' }).catch(function () {});
                   } catch (e) {}
 
                   var startMs = Date.now();
@@ -257,7 +257,7 @@
                         sessionStorage.setItem('BFP_APK_SESSION_V2', '127');
                       } catch (e) {}
                       setTimeout(function () {
-                        window.location.replace('/?appv=2&_v=bus-rush-party-v132');
+                        window.location.replace('/?appv=2&_v=bus-rush-party-v133');
                       }, 180);
                     }
                   };
@@ -338,7 +338,7 @@
       <!-- =================================================================
            SPLASH 2: BUS FEVER PARTY 60-FPS LIVE 3D ANIMATED LOADING SCREEN
            ================================================================= -->
-      <div id="splash-loading" style="background-image:url('loading_bg.jpg?v=132');">
+      <div id="splash-loading" style="background-image:url('loading_bg.jpg?v=133');">
         <!-- Full-Screen 1152x2048 Retina 60-FPS Live 3D Loading Scene Canvas (+ GLB 3D Models) -->
         <canvas id="loading-live-canvas" class="loading-live-canvas" width="1152" height="2048"></canvas>
 
@@ -1447,10 +1447,10 @@
   </div>
 
   <!-- Preload Pixar-3D Isometric World Props Atlas -->
-  <img id="bfp-world-props-img" src="world_props_3d_atlas.png?v=132" decoding="async" alt="" style="display:none;" />
+  <img id="bfp-world-props-img" src="world_props_3d_atlas.png?v=133" decoding="async" alt="" style="display:none;" />
   <!-- Local Bundled Three.js (deferred so Portal 1-tap download responds in 0ms!) -->
   <script defer src="three.min.js"></script>
   <!-- Main Bus Rush Party 3D Engine -->
-  <script defer src="game.js?v=132"></script>
+  <script defer src="game.js?v=133"></script>
 </body>
 </html>

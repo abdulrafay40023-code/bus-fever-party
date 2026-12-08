@@ -3450,10 +3450,9 @@
           this.initSlots();
           this.buildPassengerMeshPools();
           this.onResize();
-          if (!this.tryRestoreActiveSessionSnapshot()) {
-            const startLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
-            this.loadLevel(startLvl, false);
-          }
+          try { sessionStorage.removeItem('BFP_ACTIVE_SESSION_V126'); } catch (e) {}
+          const startLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
+          this.loadLevel(startLvl, false);
           try {
             if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStop === 'function') {
               window.CrazyGames.SDK.game.loadingStop();
@@ -3705,9 +3704,8 @@
           } catch (e) {}
         }
         this._splashDone = true;
-        if (!this.tryRestoreActiveSessionSnapshot()) {
-          this.openHomeScreen();
-        }
+        try { sessionStorage.removeItem('BFP_ACTIVE_SESSION_V126'); } catch (e) {}
+        this.openHomeScreen();
         setTimeout(() => {
           if (loadingEl) loadingEl.classList.add('hidden');
           setTimeout(() => {
@@ -3977,7 +3975,7 @@
           currentLevel: mergedLvl,
           highestLevel: mergedLvl,
           passengersHelped: mergedPass,
-          coins: typeof this.profile.coins === 'number' ? this.profile.coins : (prevGuest.coins || 500),
+          coins: this.getBankedCoins(),
           boosters: { ...(prevGuest.boosters || {}), ...(this.profile.boosters || {}) },
           selectedAvatarId: this.profile.selectedAvatarId || prevGuest.selectedAvatarId || 'aviator_girl',
           customPhotoDataUrl: this.profile.customPhotoDataUrl || prevGuest.customPhotoDataUrl || '',
@@ -4455,7 +4453,7 @@
       const myAvatarId = (this.profile && this.profile.selectedAvatarId) || 'aviator_girl';
       const myProvider = (this.profile && this.profile.authProvider === 'google') ? 'google' : 'guest';
       const myEmail = (this.profile && this.profile.authEmail) ? String(this.profile.authEmail).trim().toLowerCase() : '';
-      const myCoins = Math.max(0, (this.profile && typeof this.profile.coins === 'number') ? this.profile.coins : 500);
+      const myCoins = this.getBankedCoins();
       const myTs = (this.profile && this.profile.nameUpdatedAt) || Date.now();
       const ua = (typeof navigator !== 'undefined' && navigator.userAgent) ? navigator.userAgent : '';
       const isAndroid = /Android/i.test(ua);
@@ -5194,7 +5192,42 @@
     // -----------------------------------------------------------------------
     // HOME LOBBY SCREEN, TABS, SUPPLIES & AIRPLANE SKY TRANSITION
     // -----------------------------------------------------------------------
+    getBankedCoins() {
+      const cur = Math.max(0, Number(this.profile && this.profile.coins) || 0);
+      const pend = Math.max(0, Number(this.profile && this.profile.pendingLevelBonusCoins) || 0);
+      return Math.max(0, cur - pend);
+    }
+
+    addPendingMidLevelBonusCoins(amount) {
+      const add = Math.max(0, Number(amount) || 0);
+      if (add <= 0 || !this.profile) return;
+      this.profile.coins = (Number(this.profile.coins) || 0) + add;
+      this.profile.pendingLevelBonusCoins = (Number(this.profile.pendingLevelBonusCoins) || 0) + add;
+    }
+
+    revertPendingMidLevelBonusCoins(saveNow = true) {
+      if (!this.profile) return;
+      const unbanked = Math.max(0, Number(this.profile.pendingLevelBonusCoins) || 0);
+      if (unbanked > 0) {
+        this.profile.coins = Math.max(0, (Number(this.profile.coins) || 0) - unbanked);
+        this.profile.pendingLevelBonusCoins = 0;
+        if (saveNow) {
+          try {
+            const serialized = JSON.stringify(this.profile);
+            localStorage.setItem(SAVE_KEY, serialized);
+            if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data && typeof window.CrazyGames.SDK.data.setItem === 'function') {
+              window.CrazyGames.SDK.data.setItem(SAVE_KEY, serialized);
+            }
+          } catch (e) {}
+        }
+        this.updateHUD();
+      }
+    }
+
     openHomeScreen(animateBoardingFromPrevLevel = null) {
+      if (!animateBoardingFromPrevLevel) {
+        this.revertPendingMidLevelBonusCoins(true);
+      }
       this.stopLevel1Guide();
       this._inHomeLobby = true;
       this.isLevelOver = true;
@@ -8657,7 +8690,7 @@
         const eagerImg = new Image();
         eagerImg.decoding = 'async';
         eagerImg.onload = () => sliceAtlas(eagerImg);
-        eagerImg.src = 'world_props_3d_atlas.png?v=132';
+        eagerImg.src = 'world_props_3d_atlas.png?v=133';
       }
       return this._worldPropTextures;
     }
@@ -10954,6 +10987,7 @@
     }
 
     loadLevel(levelNum, fromTransition = false) {
+      this.revertPendingMidLevelBonusCoins(false);
       this._inHomeLobby = false;
       const liveVid = document.getElementById('home-live-bg-video');
       if (liveVid && !liveVid.paused) {
@@ -12239,14 +12273,16 @@
         }
       }
 
-      // 💣 Bonus Bomb Defusal Reward (+25 Coins!)
+      // 💣 Bonus Bomb Defusal Reward (+25 Coins — banked permanently only on Level Win!)
+      let grantedBombBonus = 0;
       if ((vehicle.bombMovesLeft || 0) > 0) {
         vehicle.bombMovesLeft = 0;
         if (vehicle.bombGroup && vehicle.mesh) {
           vehicle.mesh.remove(vehicle.bombGroup);
           vehicle.bombGroup = null;
         }
-        this.profile.coins = (this.profile.coins || 0) + 25;
+        grantedBombBonus = 25;
+        this.addPendingMidLevelBonusCoins(25);
         this.spawnConfettiBurst(vehicle.x, vehicle.z);
         this.spawnFloatingText(vehicle.x, vehicle.z, '💣 Defused! +25 Coins!', '#fde047');
         this.updateHUD();
@@ -12348,6 +12384,7 @@
         origColor: vehicle.color,
         isFlipper: !!vehicle.isFlipper,
         isRainbow: !!vehicle.isRainbow,
+        bombBonusGranted: grantedBombBonus,
         didFlipLot: !skipTurnEffects,
         slotIndex: targetSlot.index
       });
@@ -12456,6 +12493,11 @@
         );
         sound.playCarBlocked();
         return;
+      }
+
+      if (rec.bombBonusGranted && rec.bombBonusGranted > 0) {
+        this.profile.coins = Math.max(0, (Number(this.profile.coins) || 0) - rec.bombBonusGranted);
+        this.profile.pendingLevelBonusCoins = Math.max(0, (Number(this.profile.pendingLevelBonusCoins) || 0) - rec.bombBonusGranted);
       }
 
       let vehObj = null;
@@ -12956,9 +12998,10 @@
           }
           if (rowData.vipGold) {
             rowData.vipGold = false;
-            this.profile.coins = (this.profile.coins || 0) + 5;
+            this.addPendingMidLevelBonusCoins(5);
             this.spawnFloatingText(matchingSlot.x, matchingSlot.z, '👑 VIP +5 Coins!', '#fde047');
             this.updateHUD();
+            this.saveGameProgress(false);
           }
 
           this.boardingCooldown = this._isHoldingFastSpin ? 0.025 : 0.065;
@@ -13401,6 +13444,9 @@
       const completedLevel = this.levelNum;
       this.trackEvent('level_complete', completedLevel);
       this._lastCompletedLevel = completedLevel;
+
+      // Permanently bank any mid-level VIP / Bomb bonus coins now that the level is WON!
+      this.profile.pendingLevelBonusCoins = 0;
 
       // Record coin balance before adding level win reward + separate milestone/rank prizes
       const coinsBeforeAll = this.profile.coins || 0;
