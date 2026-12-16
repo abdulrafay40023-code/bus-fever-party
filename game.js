@@ -5434,7 +5434,8 @@
         clearTimeout(this._saveDebounceTimer);
         this._saveDebounceTimer = null;
       }
-      const doSave = () => {
+      const browserMode = this.isBrowserMode();
+      const doSave = (skipSnapshot = false) => {
         try {
           this.profile.activeMidLevelState = null;
           const serialized = JSON.stringify(this.profile);
@@ -5444,17 +5445,22 @@
               window.CrazyGames.SDK.data.setItem(SAVE_KEY, serialized);
             }
           } catch (e) {}
-          this.saveSessionSnapshot();
-          this.mirrorProgressAcrossLocalAccounts();
-          this.syncDevicePlayerRegistry(true, false);
+          if (!skipSnapshot) this.saveSessionSnapshot();
+          if (!browserMode) {
+            this.mirrorProgressAcrossLocalAccounts();
+            this.syncDevicePlayerRegistry(true, false);
+          } else if (immediate && !this.isCrazyGamesPortal()) {
+            this.mirrorProgressAcrossLocalAccounts();
+            this.syncDevicePlayerRegistry(true, false);
+          }
         } catch (e) {}
       };
       if (showToast || immediate) {
-        doSave();
+        doSave(false);
         if (showToast) this.triggerSaveToast();
       } else {
-        this.saveSessionSnapshot();
-        this._saveDebounceTimer = setTimeout(doSave, 350);
+        if (!browserMode) this.saveSessionSnapshot();
+        this._saveDebounceTimer = setTimeout(() => doSave(false), browserMode ? 800 : 350);
       }
     }
 
@@ -7422,7 +7428,9 @@
       this.viewHeight = height;
       const isMobileGpu = /Android|iPhone|iPad|iPod/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
       const pixelBudgetDpr = isWideDesktop
-        ? Math.max(1, Math.min(window.devicePixelRatio || 1, 1.35, Math.sqrt(1550000 / Math.max(1, width * height))))
+        ? (this.isBrowserMode()
+            ? Math.max(1, Math.min(window.devicePixelRatio || 1, 1.15, Math.sqrt(1050000 / Math.max(1, width * height))))
+            : Math.max(1, Math.min(window.devicePixelRatio || 1, 1.35, Math.sqrt(1550000 / Math.max(1, width * height)))))
         : Math.min(window.devicePixelRatio || 1, isMobileGpu ? 1.5 : 1.75);
       this.renderer.setPixelRatio(pixelBudgetDpr);
       this.renderer.setSize(width, height);
@@ -7501,7 +7509,9 @@
 
       const isMobileGpu = /Android|iPhone|iPad|iPod/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
       const pixelBudgetDpr = isWideDesktop
-        ? Math.max(1, Math.min(window.devicePixelRatio || 1, 1.35, Math.sqrt(1550000 / Math.max(1, width * height))))
+        ? (this.isBrowserMode()
+            ? Math.max(1, Math.min(window.devicePixelRatio || 1, 1.15, Math.sqrt(1050000 / Math.max(1, width * height))))
+            : Math.max(1, Math.min(window.devicePixelRatio || 1, 1.35, Math.sqrt(1550000 / Math.max(1, width * height)))))
         : Math.min(window.devicePixelRatio || 1, isMobileGpu ? 1.5 : 1.75);
       this.renderer.setPixelRatio(pixelBudgetDpr);
       this.renderer.setSize(width, height);
@@ -7514,34 +7524,37 @@
     // -----------------------------------------------------------------------
     // SHARED CURVED U-FEEDER GEOMETRY & STUDIO-BAKED 3D ENVIRONMENT
     // -----------------------------------------------------------------------
-    getFeederCurvePoint(side, u) {
+    getFeederCurvePoint(side, u, out = null) {
       // Quadratic Bezier from Wide Oval Junction (u=0) curving steeply up to compact Top Feeder Entrance (u=1+)
       const p0x = side * 4.35, p0z = -8.25;
       const p1x = side * 5.68, p1z = -9.65;
       const p2x = side * 5.88, p2z = -16.10;
+      const res = out || {};
 
       if (u <= 1) {
         const inv = 1 - u;
-        const x = inv * inv * p0x + 2 * inv * u * p1x + u * u * p2x;
-        const z = inv * inv * p0z + 2 * inv * u * p1z + u * u * p2z;
+        res.x = inv * inv * p0x + 2 * inv * u * p1x + u * u * p2x;
+        res.z = inv * inv * p0z + 2 * inv * u * p1z + u * u * p2z;
         const tx = 2 * inv * (p1x - p0x) + 2 * u * (p2x - p1x);
         const tz = 2 * inv * (p1z - p0z) + 2 * u * (p2z - p1z);
         const len = Math.hypot(tx, tz) || 1;
-        // Normal across road width, plus forward unit tangent (-tx/len, -tz/len) pointing down road toward oval!
-        return { x, z, nx: -tz / len, nz: tx / len, fx: -tx / len, fz: -tz / len };
+        res.nx = -tz / len;
+        res.nz = tx / len;
+        res.fx = -tx / len;
+        res.fz = -tz / len;
+        return res;
       } else {
         const extra = u - 1;
         const tx = 2 * (p2x - p1x);
         const tz = 2 * (p2z - p1z);
         const len = Math.hypot(tx, tz) || 1;
-        return {
-          x: p2x + tx * extra,
-          z: p2z + tz * extra,
-          nx: -tz / len,
-          nz: tx / len,
-          fx: -tx / len,
-          fz: -tz / len
-        };
+        res.x = p2x + tx * extra;
+        res.z = p2z + tz * extra;
+        res.nx = -tz / len;
+        res.nz = tx / len;
+        res.fx = -tx / len;
+        res.fz = -tz / len;
+        return res;
       }
     }
 
@@ -7677,6 +7690,44 @@
       const t = (targetS - table.cumLen[lo]) / segLen;
       const eqTheta = table.thetas[lo] + t * (table.thetas[hi] - table.thetas[lo]);
       return this.getTrackLoopPoint(levelNum, eqTheta, centerZ);
+    }
+
+    // Zero-allocation 512-sample Float32Array track lookup table for 60FPS animate()!
+    getTrackLoopPointFast(levelNum, rawTheta, centerZ = -8.25, out = null) {
+      const shape = this.getTrackShapeForLevel(levelNum);
+      if (!this._fastTrackLuts) this._fastTrackLuts = {};
+      let lut = this._fastTrackLuts[shape];
+      const SAMPLES = 512;
+      if (!lut) {
+        lut = new Float32Array((SAMPLES + 1) * 6);
+        for (let i = 0; i <= SAMPLES; i++) {
+          const th = (i / SAMPLES) * Math.PI * 2;
+          const p = this.getTrackLoopPointByArc(levelNum, th, 0);
+          const off = i * 6;
+          lut[off] = p.x;
+          lut[off + 1] = p.z;
+          lut[off + 2] = p.nx;
+          lut[off + 3] = p.nz;
+          lut[off + 4] = p.fx;
+          lut[off + 5] = p.fz;
+        }
+        this._fastTrackLuts[shape] = lut;
+      }
+      const norm = (((rawTheta / (Math.PI * 2)) % 1.0) + 1.0) % 1.0;
+      const fIdx = norm * SAMPLES;
+      const i0 = Math.floor(fIdx) % SAMPLES;
+      const i1 = i0 + 1;
+      const frac = fIdx - Math.floor(fIdx);
+      const o0 = i0 * 6;
+      const o1 = i1 * 6;
+      const res = out || {};
+      res.x = lut[o0] + (lut[o1] - lut[o0]) * frac;
+      res.z = centerZ + lut[o0 + 1] + (lut[o1 + 1] - lut[o0 + 1]) * frac;
+      res.nx = lut[o0 + 2] + (lut[o1 + 2] - lut[o0 + 2]) * frac;
+      res.nz = lut[o0 + 3] + (lut[o1 + 3] - lut[o0 + 3]) * frac;
+      res.fx = lut[o0 + 4] + (lut[o1 + 4] - lut[o0 + 4]) * frac;
+      res.fz = lut[o0 + 5] + (lut[o1 + 5] - lut[o0 + 5]) * frac;
+      return res;
     }
 
     getEnvironmentThemeForLevel(levelNum = 1) {
@@ -8971,7 +9022,7 @@
         const eagerImg = new Image();
         eagerImg.decoding = 'async';
         eagerImg.onload = () => sliceAtlas(eagerImg);
-        eagerImg.src = 'world_props_3d_atlas.png?v=134';
+        eagerImg.src = 'world_props_3d_atlas.png?v=135';
       }
       return this._worldPropTextures;
     }
@@ -9353,6 +9404,10 @@
     initSharedVehicleResources() {
       if (this._vehResReady) return;
       this._vehResReady = true;
+      const isBr = this.isBrowserMode();
+      const mkMat = (opts) => isBr
+        ? new THREE.MeshLambertMaterial({ color: opts.color, vertexColors: !!opts.vertexColors })
+        : new THREE.MeshStandardMaterial(opts);
 
       this._vehBodyMats = {};
       this._vehDarkMats = {};
@@ -9362,64 +9417,21 @@
         const lightCol = baseCol.clone().lerp(new THREE.Color(0xffffff), 0.14);
         const darkCol = new THREE.Color(COLORS[k].darkHex).lerp(new THREE.Color(0x000000), 0.15);
 
-        this._vehBodyMats[k] = new THREE.MeshStandardMaterial({
-          color: baseCol,
-          roughness: 0.44,
-          metalness: 0.02
-        });
-        this._vehDarkMats[k] = new THREE.MeshStandardMaterial({
-          color: darkCol,
-          roughness: 0.52,
-          metalness: 0.02
-        });
-        this._vehLightMats[k] = new THREE.MeshStandardMaterial({
-          color: lightCol,
-          roughness: 0.38,
-          metalness: 0.02
-        });
+        this._vehBodyMats[k] = mkMat({ color: baseCol, roughness: 0.44, metalness: 0.02 });
+        this._vehDarkMats[k] = mkMat({ color: darkCol, roughness: 0.52, metalness: 0.02 });
+        this._vehLightMats[k] = mkMat({ color: lightCol, roughness: 0.38, metalness: 0.02 });
       });
 
       // Competitor Dark Charcoal Inset Windows + Cream-White Trim Belt + Black Mystery Materials
-      this._vehGlassMat = new THREE.MeshStandardMaterial({
-        color: 0x222838,
-        roughness: 0.22,
-        metalness: 0.16
-      });
-      this._vehCreamTrimMat = new THREE.MeshStandardMaterial({
-        color: 0xf4f7fc,
-        roughness: 0.30,
-        metalness: 0.04
-      });
-      this._vehBlackMysteryBodyMat = new THREE.MeshStandardMaterial({
-        color: 0x0d121c,
-        roughness: 0.28,
-        metalness: 0.16
-      });
-      this._vehBlackMysteryTrimMat = new THREE.MeshStandardMaterial({
-        color: 0x1e293b,
-        roughness: 0.34,
-        metalness: 0.14
-      });
-      this._vehBlackMysteryBeltMat = new THREE.MeshStandardMaterial({
-        color: 0x334155,
-        roughness: 0.36,
-        metalness: 0.12
-      });
-      this._vehGoldTrimMat = new THREE.MeshStandardMaterial({
-        color: 0xfacc15,
-        roughness: 0.24,
-        metalness: 0.42
-      });
-      this._vehTireMat = new THREE.MeshStandardMaterial({
-        color: 0x181d26,
-        roughness: 0.80,
-        metalness: 0.05
-      });
-      this._vehChromeMat = new THREE.MeshStandardMaterial({
-        color: 0xe5ebf5,
-        roughness: 0.28,
-        metalness: 0.25
-      });
+      this._vehGlassMat = mkMat({ color: 0x222838, roughness: 0.22, metalness: 0.16 });
+      this._vehCreamTrimMat = mkMat({ color: 0xf4f7fc, roughness: 0.30, metalness: 0.04 });
+      this._vehBlackMysteryBodyMat = mkMat({ color: 0x0d121c, roughness: 0.28, metalness: 0.16 });
+      this._vehBlackMysteryTrimMat = mkMat({ color: 0x1e293b, roughness: 0.34, metalness: 0.14 });
+      this._vehBlackMysteryBeltMat = mkMat({ color: 0x334155, roughness: 0.36, metalness: 0.12 });
+      this._vehGoldTrimMat = mkMat({ color: 0xfacc15, roughness: 0.24, metalness: 0.42 });
+      this._vehTireMat = mkMat({ color: 0x181d26, roughness: 0.80, metalness: 0.05 });
+      this._vehChromeMat = mkMat({ color: 0xe5ebf5, roughness: 0.28, metalness: 0.25 });
+      this._vehVertexDetailMat = isBr ? new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }) : null;
       this._vehHlMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0 });
       this._vehTaillightMat = new THREE.MeshBasicMaterial({ color: 0xff4757 });
       this._vehShadowMat = new THREE.MeshBasicMaterial({
@@ -9436,11 +9448,71 @@
         polygonOffsetFactor: -2
       });
 
-      const tireGeo = new THREE.CylinderGeometry(0.19, 0.19, 0.14, 16);
+      const tireSeg = isBr ? 10 : 16;
+      const hubSeg = isBr ? 8 : 14;
+      const tireGeo = new THREE.CylinderGeometry(0.19, 0.19, 0.14, tireSeg);
       tireGeo.rotateZ(Math.PI / 2);
-      const hubcapGeo = new THREE.CylinderGeometry(0.10, 0.10, 0.15, 14);
+      const hubcapGeo = new THREE.CylinderGeometry(0.10, 0.10, 0.15, hubSeg);
       hubcapGeo.rotateZ(Math.PI / 2);
       const hlPillGeo = new THREE.BoxGeometry(0.19, 0.08, 0.05);
+
+      const mergeVehicleParts = (items, withCol = false) => {
+        let tv = 0, ti = 0;
+        for (const it of items) {
+          const p = it.geo.attributes.position;
+          tv += p.count;
+          ti += it.geo.index ? it.geo.index.count : p.count;
+        }
+        const pos = new Float32Array(tv * 3);
+        const norm = new Float32Array(tv * 3);
+        const uv = new Float32Array(tv * 2);
+        const col = withCol ? new Float32Array(tv * 3) : null;
+        const idx = new Uint16Array(ti);
+        let vo = 0, io = 0;
+        const tmpC = withCol ? new THREE.Color() : null;
+        for (const it of items) {
+          const pArr = it.geo.attributes.position.array;
+          const nArr = it.geo.attributes.normal.array;
+          const uArr = it.geo.attributes.uv ? it.geo.attributes.uv.array : null;
+          const vc = it.geo.attributes.position.count;
+          const ox = it.x || 0, oy = it.y || 0, oz = it.z || 0;
+          if (withCol) tmpC.setHex(it.colorHex || 0xffffff);
+          for (let i = 0; i < vc; i++) {
+            const i3 = i * 3, o3 = (vo + i) * 3;
+            pos[o3] = pArr[i3] + ox;
+            pos[o3 + 1] = pArr[i3 + 1] + oy;
+            pos[o3 + 2] = pArr[i3 + 2] + oz;
+            norm[o3] = nArr[i3];
+            norm[o3 + 1] = nArr[i3 + 1];
+            norm[o3 + 2] = nArr[i3 + 2];
+            if (uArr) {
+              uv[(vo + i) * 2] = uArr[i * 2];
+              uv[(vo + i) * 2 + 1] = uArr[i * 2 + 1];
+            }
+            if (col) {
+              col[o3] = tmpC.r;
+              col[o3 + 1] = tmpC.g;
+              col[o3 + 2] = tmpC.b;
+            }
+          }
+          if (it.geo.index) {
+            const iArr = it.geo.index.array;
+            for (let j = 0; j < iArr.length; j++) idx[io + j] = iArr[j] + vo;
+            io += iArr.length;
+          } else {
+            for (let j = 0; j < vc; j++) idx[io + j] = vo + j;
+            io += vc;
+          }
+          vo += vc;
+        }
+        const out = new THREE.BufferGeometry();
+        out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        out.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+        out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+        if (col) out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        out.setIndex(new THREE.BufferAttribute(idx, 1));
+        return out;
+      };
 
       // 1. Smooth Rounded 3D Sedan ('car')
       this._carGeos = {
@@ -9458,6 +9530,28 @@
         arrowGeo: new THREE.PlaneGeometry(0.58, 0.66),
         arrowMat
       };
+      if (isBr) {
+        const g = this._carGeos;
+        g.mergedBodyGeo = mergeVehicleParts([{ geo: g.bodyGeo, y: 0.12 }, { geo: g.roofDomeGeo, y: 0.58, z: 0.06 }]);
+        g.mergedDetailGeo = mergeVehicleParts([
+          { geo: g.bumperLipGeo, y: 0.09, colorHex: 0xe5ebf5 },
+          { geo: g.fbGlassGeo, y: 0.47, z: 0.06, colorHex: 0x222838 },
+          { geo: g.sideGlassGeo, y: 0.50, z: -0.14, colorHex: 0x222838 },
+          { geo: g.sideGlassGeo, y: 0.50, z: 0.25, colorHex: 0x222838 },
+          { geo: hlPillGeo, x: -0.30, y: 0.28, z: -0.83, colorHex: 0xfff3b0 },
+          { geo: hlPillGeo, x: 0.30, y: 0.28, z: -0.83, colorHex: 0xfff3b0 },
+          { geo: hlPillGeo, x: -0.30, y: 0.29, z: 0.83, colorHex: 0xff4757 },
+          { geo: hlPillGeo, x: 0.30, y: 0.29, z: 0.83, colorHex: 0xff4757 },
+          { geo: tireGeo, x: -0.47, y: 0.19, z: -0.48, colorHex: 0x181d26 },
+          { geo: tireGeo, x: 0.47, y: 0.19, z: -0.48, colorHex: 0x181d26 },
+          { geo: tireGeo, x: -0.47, y: 0.19, z: 0.48, colorHex: 0x181d26 },
+          { geo: tireGeo, x: 0.47, y: 0.19, z: 0.48, colorHex: 0x181d26 },
+          { geo: hubcapGeo, x: -0.47, y: 0.19, z: -0.48, colorHex: 0xe5ebf5 },
+          { geo: hubcapGeo, x: 0.47, y: 0.19, z: -0.48, colorHex: 0xe5ebf5 },
+          { geo: hubcapGeo, x: -0.47, y: 0.19, z: 0.48, colorHex: 0xe5ebf5 },
+          { geo: hubcapGeo, x: 0.47, y: 0.19, z: 0.48, colorHex: 0xe5ebf5 }
+        ], true);
+      }
 
       // 2. Cute Two-Tone Rounded 3D Minivan ('van')
       this._vanGeos = {
@@ -9474,11 +9568,34 @@
         arrowGeo: new THREE.PlaneGeometry(0.62, 0.82),
         arrowMat
       };
+      if (isBr) {
+        const g = this._vanGeos;
+        g.mergedBodyGeo = mergeVehicleParts([{ geo: g.bodyGeo, y: 0.12 }, { geo: g.roofDomeGeo, y: 0.65, z: 0.02 }]);
+        g.mergedDetailGeo = mergeVehicleParts([
+          { geo: g.bumperLipGeo, y: 0.09, colorHex: 0xe5ebf5 },
+          { geo: g.fbGlassGeo, y: 0.51, z: 0.02, colorHex: 0x222838 },
+          { geo: g.sideGlassGeo, y: 0.52, z: -0.43, colorHex: 0x222838 },
+          { geo: g.sideGlassGeo, y: 0.52, z: 0.02, colorHex: 0x222838 },
+          { geo: g.sideGlassGeo, y: 0.52, z: 0.47, colorHex: 0x222838 },
+          { geo: hlPillGeo, x: -0.32, y: 0.29, z: -0.87, colorHex: 0xfff3b0 },
+          { geo: hlPillGeo, x: 0.32, y: 0.29, z: -0.87, colorHex: 0xfff3b0 },
+          { geo: hlPillGeo, x: -0.32, y: 0.30, z: 0.87, colorHex: 0xff4757 },
+          { geo: hlPillGeo, x: 0.32, y: 0.30, z: 0.87, colorHex: 0xff4757 },
+          { geo: tireGeo, x: -0.48, y: 0.19, z: -0.52, colorHex: 0x181d26 },
+          { geo: tireGeo, x: 0.48, y: 0.19, z: -0.52, colorHex: 0x181d26 },
+          { geo: tireGeo, x: -0.48, y: 0.19, z: 0.52, colorHex: 0x181d26 },
+          { geo: tireGeo, x: 0.48, y: 0.19, z: 0.52, colorHex: 0x181d26 },
+          { geo: hubcapGeo, x: -0.48, y: 0.19, z: -0.52, colorHex: 0xe5ebf5 },
+          { geo: hubcapGeo, x: 0.48, y: 0.19, z: -0.52, colorHex: 0xe5ebf5 },
+          { geo: hubcapGeo, x: -0.48, y: 0.19, z: 0.52, colorHex: 0xe5ebf5 },
+          { geo: hubcapGeo, x: 0.48, y: 0.19, z: 0.52, colorHex: 0xe5ebf5 }
+        ], true);
+      }
 
       // 3. Sleek Pill-Rounded 3D Coach Bus ('bus')
-      const busTireGeo = new THREE.CylinderGeometry(0.21, 0.21, 0.15, 16);
+      const busTireGeo = new THREE.CylinderGeometry(0.21, 0.21, 0.15, tireSeg);
       busTireGeo.rotateZ(Math.PI / 2);
-      const busHubGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.16, 14);
+      const busHubGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.16, hubSeg);
       busHubGeo.rotateZ(Math.PI / 2);
 
       this._busGeos = {
@@ -9497,6 +9614,32 @@
         arrowGeo: new THREE.PlaneGeometry(0.74, 1.12),
         arrowMat
       };
+      if (isBr) {
+        const g = this._busGeos;
+        g.mergedBodyGeo = mergeVehicleParts([{ geo: g.bodyGeo, y: 0.13 }, { geo: g.roofDomeGeo, y: 0.76 }]);
+        g.mergedRailsGeo = mergeVehicleParts([{ geo: g.roofRailGeo, x: -0.38, y: 0.91 }, { geo: g.roofRailGeo, x: 0.38, y: 0.91 }]);
+        g.mergedDetailGeo = mergeVehicleParts([
+          { geo: g.bumperLipGeo, y: 0.10, colorHex: 0xe5ebf5 },
+          { geo: g.fbGlassGeo, y: 0.62, colorHex: 0x222838 },
+          { geo: g.sideGlassGeo, y: 0.63, z: -0.80, colorHex: 0x222838 },
+          { geo: g.sideGlassGeo, y: 0.63, z: -0.40, colorHex: 0x222838 },
+          { geo: g.sideGlassGeo, y: 0.63, z: 0.0, colorHex: 0x222838 },
+          { geo: g.sideGlassGeo, y: 0.63, z: 0.40, colorHex: 0x222838 },
+          { geo: g.sideGlassGeo, y: 0.63, z: 0.80, colorHex: 0x222838 },
+          { geo: hlPillGeo, x: -0.36, y: 0.31, z: -1.22, colorHex: 0xfff3b0 },
+          { geo: hlPillGeo, x: 0.36, y: 0.31, z: -1.22, colorHex: 0xfff3b0 },
+          { geo: hlPillGeo, x: -0.36, y: 0.32, z: 1.22, colorHex: 0xff4757 },
+          { geo: hlPillGeo, x: 0.36, y: 0.32, z: 1.22, colorHex: 0xff4757 },
+          { geo: busTireGeo, x: -0.52, y: 0.21, z: -0.76, colorHex: 0x181d26 },
+          { geo: busTireGeo, x: 0.52, y: 0.21, z: -0.76, colorHex: 0x181d26 },
+          { geo: busTireGeo, x: -0.52, y: 0.21, z: 0.76, colorHex: 0x181d26 },
+          { geo: busTireGeo, x: 0.52, y: 0.21, z: 0.76, colorHex: 0x181d26 },
+          { geo: busHubGeo, x: -0.52, y: 0.21, z: -0.76, colorHex: 0xe5ebf5 },
+          { geo: busHubGeo, x: 0.52, y: 0.21, z: -0.76, colorHex: 0xe5ebf5 },
+          { geo: busHubGeo, x: -0.52, y: 0.21, z: 0.76, colorHex: 0xe5ebf5 },
+          { geo: busHubGeo, x: 0.52, y: 0.21, z: 0.76, colorHex: 0xe5ebf5 }
+        ], true);
+      }
     }
 
     getVehicleShadowTexture() {
@@ -9813,50 +9956,61 @@
         shadow.position.set(0, 0.015, 0.03);
         group.add(shadow);
 
-        const bumperLip = new THREE.Mesh(g.bumperLipGeo, this._vehChromeMat);
-        bumperLip.position.y = 0.09;
-        group.add(bumperLip);
+        if (g.mergedBodyGeo && g.mergedDetailGeo && this._vehVertexDetailMat) {
+          group.add(new THREE.Mesh(g.mergedDetailGeo, this._vehVertexDetailMat));
+          group.add(new THREE.Mesh(g.mergedBodyGeo, bodyMat));
+          const hoodAccent = new THREE.Mesh(g.hoodAccentGeo, lightMat);
+          hoodAccent.position.set(0, 0.46, -0.50);
+          group.add(hoodAccent);
+          const cabinTrim = new THREE.Mesh(g.cabinTrimGeo, trimMat);
+          cabinTrim.position.set(0, 0.44, 0.06);
+          group.add(cabinTrim);
+        } else {
+          const bumperLip = new THREE.Mesh(g.bumperLipGeo, this._vehChromeMat);
+          bumperLip.position.y = 0.09;
+          group.add(bumperLip);
 
-        const chassis = new THREE.Mesh(g.bodyGeo, bodyMat);
-        chassis.position.y = 0.12;
-        group.add(chassis);
+          const chassis = new THREE.Mesh(g.bodyGeo, bodyMat);
+          chassis.position.y = 0.12;
+          group.add(chassis);
 
-        const hoodAccent = new THREE.Mesh(g.hoodAccentGeo, lightMat);
-        hoodAccent.position.set(0, 0.46, -0.50);
-        group.add(hoodAccent);
+          const hoodAccent = new THREE.Mesh(g.hoodAccentGeo, lightMat);
+          hoodAccent.position.set(0, 0.46, -0.50);
+          group.add(hoodAccent);
 
-        const cabinTrim = new THREE.Mesh(g.cabinTrimGeo, trimMat);
-        cabinTrim.position.set(0, 0.44, 0.06);
-        group.add(cabinTrim);
+          const cabinTrim = new THREE.Mesh(g.cabinTrimGeo, trimMat);
+          cabinTrim.position.set(0, 0.44, 0.06);
+          group.add(cabinTrim);
 
-        const fbGlass = new THREE.Mesh(g.fbGlassGeo, this._vehGlassMat);
-        fbGlass.position.set(0, 0.47, 0.06);
-        group.add(fbGlass);
+          const fbGlass = new THREE.Mesh(g.fbGlassGeo, this._vehGlassMat);
+          fbGlass.position.set(0, 0.47, 0.06);
+          group.add(fbGlass);
 
-        for (const wz of [-0.14, 0.25]) {
-          const sw = new THREE.Mesh(g.sideGlassGeo, this._vehGlassMat);
-          sw.position.set(0, 0.50, wz);
-          group.add(sw);
-        }
+          for (const wz of [-0.14, 0.25]) {
+            const sw = new THREE.Mesh(g.sideGlassGeo, this._vehGlassMat);
+            sw.position.set(0, 0.50, wz);
+            group.add(sw);
+          }
 
-        const roofDome = new THREE.Mesh(g.roofDomeGeo, bodyMat);
-        roofDome.position.set(0, 0.58, 0.06);
-        group.add(roofDome);
+          const roofDome = new THREE.Mesh(g.roofDomeGeo, bodyMat);
+          roofDome.position.set(0, 0.58, 0.06);
+          group.add(roofDome);
 
-        for (const sx of [-0.30, 0.30]) {
-          const hl = new THREE.Mesh(g.hlPillGeo, this._vehHlMat);
-          hl.position.set(sx, 0.28, -0.83);
-          const tl = new THREE.Mesh(g.hlPillGeo, this._vehTaillightMat);
-          tl.position.set(sx, 0.29, 0.83);
-          group.add(hl, tl);
-        }
+          for (const sx of [-0.30, 0.30]) {
+            const hl = new THREE.Mesh(g.hlPillGeo, this._vehHlMat);
+            hl.position.set(sx, 0.28, -0.83);
+            const tl = new THREE.Mesh(g.hlPillGeo, this._vehTaillightMat);
+            tl.position.set(sx, 0.29, 0.83);
+            group.add(hl, tl);
+          }
 
-        for (const [wx, wz] of [[-0.47, -0.48], [0.47, -0.48], [-0.47, 0.48], [0.47, 0.48]]) {
-          const wg = new THREE.Group();
-          wg.position.set(wx, 0.19, wz);
-          wg.add(new THREE.Mesh(g.tireGeo, this._vehTireMat));
-          wg.add(new THREE.Mesh(g.hubcapGeo, this._vehChromeMat));
-          group.add(wg);
+          for (const [wx, wz] of [[-0.47, -0.48], [0.47, -0.48], [-0.47, 0.48], [0.47, 0.48]]) {
+            const wg = new THREE.Group();
+            wg.position.set(wx, 0.19, wz);
+            wg.add(new THREE.Mesh(g.tireGeo, this._vehTireMat));
+            wg.add(new THREE.Mesh(g.hubcapGeo, this._vehChromeMat));
+            group.add(wg);
+          }
         }
 
         const arrow = new THREE.Mesh(g.arrowGeo, pickRoofMat(g.arrowMat));
@@ -9873,46 +10027,54 @@
         shadow.position.set(0, 0.015, 0.03);
         group.add(shadow);
 
-        const bumperLip = new THREE.Mesh(g.bumperLipGeo, this._vehChromeMat);
-        bumperLip.position.y = 0.09;
-        group.add(bumperLip);
+        if (g.mergedBodyGeo && g.mergedDetailGeo && this._vehVertexDetailMat) {
+          group.add(new THREE.Mesh(g.mergedDetailGeo, this._vehVertexDetailMat));
+          group.add(new THREE.Mesh(g.mergedBodyGeo, bodyMat));
+          const creamBelt = new THREE.Mesh(g.creamBeltGeo, trimMat);
+          creamBelt.position.set(0, 0.44, 0.02);
+          group.add(creamBelt);
+        } else {
+          const bumperLip = new THREE.Mesh(g.bumperLipGeo, this._vehChromeMat);
+          bumperLip.position.y = 0.09;
+          group.add(bumperLip);
 
-        const body = new THREE.Mesh(g.bodyGeo, bodyMat);
-        body.position.y = 0.12;
-        group.add(body);
+          const body = new THREE.Mesh(g.bodyGeo, bodyMat);
+          body.position.y = 0.12;
+          group.add(body);
 
-        const creamBelt = new THREE.Mesh(g.creamBeltGeo, trimMat);
-        creamBelt.position.set(0, 0.44, 0.02);
-        group.add(creamBelt);
+          const creamBelt = new THREE.Mesh(g.creamBeltGeo, trimMat);
+          creamBelt.position.set(0, 0.44, 0.02);
+          group.add(creamBelt);
 
-        const fbGlass = new THREE.Mesh(g.fbGlassGeo, this._vehGlassMat);
-        fbGlass.position.set(0, 0.51, 0.02);
-        group.add(fbGlass);
+          const fbGlass = new THREE.Mesh(g.fbGlassGeo, this._vehGlassMat);
+          fbGlass.position.set(0, 0.51, 0.02);
+          group.add(fbGlass);
 
-        for (const wz of [-0.43, 0.02, 0.47]) {
-          const sw = new THREE.Mesh(g.sideGlassGeo, this._vehGlassMat);
-          sw.position.set(0, 0.52, wz);
-          group.add(sw);
-        }
+          for (const wz of [-0.43, 0.02, 0.47]) {
+            const sw = new THREE.Mesh(g.sideGlassGeo, this._vehGlassMat);
+            sw.position.set(0, 0.52, wz);
+            group.add(sw);
+          }
 
-        const roofDome = new THREE.Mesh(g.roofDomeGeo, bodyMat);
-        roofDome.position.set(0, 0.65, 0.02);
-        group.add(roofDome);
+          const roofDome = new THREE.Mesh(g.roofDomeGeo, bodyMat);
+          roofDome.position.set(0, 0.65, 0.02);
+          group.add(roofDome);
 
-        for (const sx of [-0.32, 0.32]) {
-          const hl = new THREE.Mesh(g.hlPillGeo, this._vehHlMat);
-          hl.position.set(sx, 0.29, -0.87);
-          const tl = new THREE.Mesh(g.hlPillGeo, this._vehTaillightMat);
-          tl.position.set(sx, 0.30, 0.87);
-          group.add(hl, tl);
-        }
+          for (const sx of [-0.32, 0.32]) {
+            const hl = new THREE.Mesh(g.hlPillGeo, this._vehHlMat);
+            hl.position.set(sx, 0.29, -0.87);
+            const tl = new THREE.Mesh(g.hlPillGeo, this._vehTaillightMat);
+            tl.position.set(sx, 0.30, 0.87);
+            group.add(hl, tl);
+          }
 
-        for (const [wx, wz] of [[-0.48, -0.52], [0.48, -0.52], [-0.48, 0.52], [0.48, 0.52]]) {
-          const wg = new THREE.Group();
-          wg.position.set(wx, 0.19, wz);
-          wg.add(new THREE.Mesh(g.tireGeo, this._vehTireMat));
-          wg.add(new THREE.Mesh(g.hubcapGeo, this._vehChromeMat));
-          group.add(wg);
+          for (const [wx, wz] of [[-0.48, -0.52], [0.48, -0.52], [-0.48, 0.52], [0.48, 0.52]]) {
+            const wg = new THREE.Group();
+            wg.position.set(wx, 0.19, wz);
+            wg.add(new THREE.Mesh(g.tireGeo, this._vehTireMat));
+            wg.add(new THREE.Mesh(g.hubcapGeo, this._vehChromeMat));
+            group.add(wg);
+          }
         }
 
         const arrow = new THREE.Mesh(g.arrowGeo, pickRoofMat(g.arrowMat));
@@ -9929,52 +10091,61 @@
         shadow.position.set(0, 0.015, 0.04);
         group.add(shadow);
 
-        const bumperLip = new THREE.Mesh(g.bumperLipGeo, this._vehChromeMat);
-        bumperLip.position.y = 0.10;
-        group.add(bumperLip);
+        if (g.mergedBodyGeo && g.mergedDetailGeo && g.mergedRailsGeo && this._vehVertexDetailMat) {
+          group.add(new THREE.Mesh(g.mergedDetailGeo, this._vehVertexDetailMat));
+          group.add(new THREE.Mesh(g.mergedBodyGeo, bodyMat));
+          group.add(new THREE.Mesh(g.mergedRailsGeo, lightMat));
+          const creamBelt = new THREE.Mesh(g.creamBeltGeo, trimMat);
+          creamBelt.position.set(0, 0.54, 0);
+          group.add(creamBelt);
+        } else {
+          const bumperLip = new THREE.Mesh(g.bumperLipGeo, this._vehChromeMat);
+          bumperLip.position.y = 0.10;
+          group.add(bumperLip);
 
-        const body = new THREE.Mesh(g.bodyGeo, bodyMat);
-        body.position.y = 0.13;
-        group.add(body);
+          const body = new THREE.Mesh(g.bodyGeo, bodyMat);
+          body.position.y = 0.13;
+          group.add(body);
 
-        const creamBelt = new THREE.Mesh(g.creamBeltGeo, trimMat);
-        creamBelt.position.set(0, 0.54, 0);
-        group.add(creamBelt);
+          const creamBelt = new THREE.Mesh(g.creamBeltGeo, trimMat);
+          creamBelt.position.set(0, 0.54, 0);
+          group.add(creamBelt);
 
-        const fbGlass = new THREE.Mesh(g.fbGlassGeo, this._vehGlassMat);
-        fbGlass.position.set(0, 0.62, 0);
-        group.add(fbGlass);
+          const fbGlass = new THREE.Mesh(g.fbGlassGeo, this._vehGlassMat);
+          fbGlass.position.set(0, 0.62, 0);
+          group.add(fbGlass);
 
-        for (const wz of [-0.80, -0.40, 0.0, 0.40, 0.80]) {
-          const sw = new THREE.Mesh(g.sideGlassGeo, this._vehGlassMat);
-          sw.position.set(0, 0.63, wz);
-          group.add(sw);
-        }
+          for (const wz of [-0.80, -0.40, 0.0, 0.40, 0.80]) {
+            const sw = new THREE.Mesh(g.sideGlassGeo, this._vehGlassMat);
+            sw.position.set(0, 0.63, wz);
+            group.add(sw);
+          }
 
-        const roofDome = new THREE.Mesh(g.roofDomeGeo, bodyMat);
-        roofDome.position.set(0, 0.76, 0);
-        group.add(roofDome);
+          const roofDome = new THREE.Mesh(g.roofDomeGeo, bodyMat);
+          roofDome.position.set(0, 0.76, 0);
+          group.add(roofDome);
 
-        for (const rx of [-0.38, 0.38]) {
-          const rail = new THREE.Mesh(g.roofRailGeo, lightMat);
-          rail.position.set(rx, 0.91, 0);
-          group.add(rail);
-        }
+          for (const rx of [-0.38, 0.38]) {
+            const rail = new THREE.Mesh(g.roofRailGeo, lightMat);
+            rail.position.set(rx, 0.91, 0);
+            group.add(rail);
+          }
 
-        for (const sx of [-0.36, 0.36]) {
-          const hl = new THREE.Mesh(g.hlPillGeo, this._vehHlMat);
-          hl.position.set(sx, 0.31, -1.22);
-          const tl = new THREE.Mesh(g.hlPillGeo, this._vehTaillightMat);
-          tl.position.set(sx, 0.32, 1.22);
-          group.add(hl, tl);
-        }
+          for (const sx of [-0.36, 0.36]) {
+            const hl = new THREE.Mesh(g.hlPillGeo, this._vehHlMat);
+            hl.position.set(sx, 0.31, -1.22);
+            const tl = new THREE.Mesh(g.hlPillGeo, this._vehTaillightMat);
+            tl.position.set(sx, 0.32, 1.22);
+            group.add(hl, tl);
+          }
 
-        for (const [wx, wz] of [[-0.52, -0.76], [0.52, -0.76], [-0.52, 0.76], [0.52, 0.76]]) {
-          const wg = new THREE.Group();
-          wg.position.set(wx, 0.21, wz);
-          wg.add(new THREE.Mesh(g.tireGeo, this._vehTireMat));
-          wg.add(new THREE.Mesh(g.hubcapGeo, this._vehChromeMat));
-          group.add(wg);
+          for (const [wx, wz] of [[-0.52, -0.76], [0.52, -0.76], [-0.52, 0.76], [0.52, 0.76]]) {
+            const wg = new THREE.Group();
+            wg.position.set(wx, 0.21, wz);
+            wg.add(new THREE.Mesh(g.tireGeo, this._vehTireMat));
+            wg.add(new THREE.Mesh(g.hubcapGeo, this._vehChromeMat));
+            group.add(wg);
+          }
         }
 
         const arrow = new THREE.Mesh(g.arrowGeo, pickRoofMat(g.arrowMat));
@@ -10593,18 +10764,18 @@
         };
 
         // 1. Plump Glossy 3D Head (r = 0.218 so 4 heads across a row touch snugly shoulder-to-shoulder!)
-        const headGeo = new THREE.SphereGeometry(0.218, 12, 8);
+        const headGeo = new THREE.SphereGeometry(0.218, isBrowserChars ? 9 : 12, isBrowserChars ? 5 : 8);
         headGeo.translate(0, 0.67, 0.03);
         addPart(headGeo, 0.74, 1.00);
 
         if (isBrowserChars) {
           // Browser Upgrade: Sporty 3D Cap Brim + Contrast Hair/Hat Dome & Travel Backpack for crisp overhead character read!
-          const capCrown = new THREE.CylinderGeometry(0.165, 0.195, 0.09, 10, 1);
+          const capCrown = new THREE.CylinderGeometry(0.165, 0.195, 0.09, 7, 1);
           capCrown.rotateX(-0.08);
           capCrown.translate(0, 0.835, 0.02);
           addPart(capCrown, 0.48, 0.68);
 
-          const capVisor = new THREE.CylinderGeometry(0.145, 0.165, 0.028, 10, 1);
+          const capVisor = new THREE.CylinderGeometry(0.145, 0.165, 0.028, 7, 1);
           capVisor.scale(1.05, 1.0, 1.18);
           capVisor.rotateX(0.14);
           capVisor.translate(0, 0.775, 0.175);
@@ -10617,12 +10788,12 @@
         }
 
         // 2. Darkened Neck Collar Crease separating head from shoulders
-        const neckGeo = new THREE.CylinderGeometry(0.088, 0.112, 0.075, 8, 1);
+        const neckGeo = new THREE.CylinderGeometry(0.088, 0.112, 0.075, isBrowserChars ? 6 : 8, 1);
         neckGeo.translate(0, 0.495, 0.01);
         addPart(neckGeo, 0.42, 0.56);
 
         // 3. Rounded Runner Torso (slightly leaned forward in running direction)
-        const torsoGeo = new THREE.CylinderGeometry(isBrowserChars ? 0.142 : 0.125, 0.115, 0.25, 8, 1);
+        const torsoGeo = new THREE.CylinderGeometry(isBrowserChars ? 0.142 : 0.125, 0.115, 0.25, isBrowserChars ? 6 : 8, 1);
         torsoGeo.scale(isBrowserChars ? 1.18 : 1.12, 1.0, 0.92);
         torsoGeo.rotateX(0.10);
         torsoGeo.translate(0, 0.375, 0.01);
@@ -10631,24 +10802,27 @@
         // 4. Articulated Left & Right Arms + Bent Forearms + Hands ("Hath" pumping forward & back!)
         const armX = isBrowserChars ? 0.202 : 0.162;
         const handR = isBrowserChars ? 0.062 : 0.054;
+        const limbSeg = isBrowserChars ? 5 : 6;
+        const endSegW = isBrowserChars ? 5 : 6;
+        const endSegH = isBrowserChars ? 4 : 5;
         for (const side of [-1, 1]) {
           const s = isRunning ? (side === -1 ? 1 : -1) * Math.sin(swingPhase) : (side === -1 ? 0.32 : -0.32);
           const shoulderTheta = -s * 0.98;
 
-          const uArm = new THREE.CylinderGeometry(0.046, 0.042, 0.135, 6, 1);
+          const uArm = new THREE.CylinderGeometry(0.046, 0.042, 0.135, limbSeg, 1);
           uArm.translate(side * 0.01, -0.065, 0);
           uArm.rotateX(shoulderTheta);
           uArm.translate(side * armX, 0.465, 0.01);
           addPart(uArm, 0.60, 0.86);
 
-          const fArm = new THREE.CylinderGeometry(0.042, 0.038, 0.135, 6, 1);
+          const fArm = new THREE.CylinderGeometry(0.042, 0.038, 0.135, limbSeg, 1);
           fArm.rotateX(-0.62);
           fArm.translate(side * 0.015, -0.175, 0.055);
           fArm.rotateX(shoulderTheta);
           fArm.translate(side * armX, 0.465, 0.01);
           addPart(fArm, 0.64, 0.90);
 
-          const hand = new THREE.SphereGeometry(handR, 6, 5);
+          const hand = new THREE.SphereGeometry(handR, endSegW, endSegH);
           hand.translate(side * 0.018, -0.225, 0.105);
           hand.rotateX(shoulderTheta);
           hand.translate(side * armX, 0.465, 0.01);
@@ -10661,13 +10835,13 @@
           const hipTheta = -s * 0.96;
           const kneeBend = Math.max(0, hipTheta * 0.62) + (isRunning ? 0.18 : 0.08);
 
-          const thigh = new THREE.CylinderGeometry(0.056, 0.050, 0.135, 6, 1);
+          const thigh = new THREE.CylinderGeometry(0.056, 0.050, 0.135, limbSeg, 1);
           thigh.translate(0, -0.065, 0);
           thigh.rotateX(hipTheta);
           thigh.translate(side * 0.084, 0.265, 0.0);
           addPart(thigh, 0.46, 0.74);
 
-          const shin = new THREE.CylinderGeometry(0.048, 0.043, 0.125, 6, 1);
+          const shin = new THREE.CylinderGeometry(0.048, 0.043, 0.125, limbSeg, 1);
           shin.translate(0, -0.06, 0);
           shin.rotateX(kneeBend);
           shin.translate(0, -0.125, 0);
@@ -10675,7 +10849,7 @@
           shin.translate(side * 0.084, 0.265, 0.0);
           addPart(shin, 0.42, 0.68);
 
-          const shoe = new THREE.SphereGeometry(isBrowserChars ? 0.066 : 0.060, 6, 5);
+          const shoe = new THREE.SphereGeometry(isBrowserChars ? 0.066 : 0.060, endSegW, endSegH);
           shoe.scale(0.95, 0.66, 1.48);
           shoe.translate(0, -0.122, 0.036);
           shoe.rotateX(kneeBend);
@@ -10729,12 +10903,14 @@
 
       this._stickColorMats = {};
       Object.keys(COLORS).forEach((k) => {
-        this._stickColorMats[k] = new THREE.MeshStandardMaterial({
-          color: COLORS[k].hex,
-          roughness: 0.34,
-          metalness: 0.02,
-          vertexColors: true
-        });
+        this._stickColorMats[k] = isBrowserChars
+          ? new THREE.MeshLambertMaterial({ color: COLORS[k].hex, vertexColors: true })
+          : new THREE.MeshStandardMaterial({
+              color: COLORS[k].hex,
+              roughness: 0.34,
+              metalness: 0.02,
+              vertexColors: true
+            });
       });
     }
 
@@ -10743,12 +10919,14 @@
       if (!this._stickColorMats) this.initSharedStickmanResources();
       if (colorKey === '__vip_gold') {
         if (!this._stickVipGoldMat) {
-          this._stickVipGoldMat = new THREE.MeshStandardMaterial({
-            color: 0xfacc15,
-            roughness: 0.22,
-            metalness: 0.45,
-            vertexColors: true
-          });
+          this._stickVipGoldMat = this.isBrowserMode()
+            ? new THREE.MeshLambertMaterial({ color: 0xfacc15, vertexColors: true })
+            : new THREE.MeshStandardMaterial({
+                color: 0xfacc15,
+                roughness: 0.22,
+                metalness: 0.45,
+                vertexColors: true
+              });
         }
         sm.material = this._stickVipGoldMat;
         sm.userData.colorKey = colorKey;
@@ -11043,6 +11221,8 @@
       const centerZ = -8.05;
       const FEEDER_STOP_U = 0.415;
       const FEEDER_ROW_STEP_U = 0.055;
+      const loopPt = this._tmpLoopPt || (this._tmpLoopPt = {});
+      const mouthPt = this._tmpMouthPt || (this._tmpMouthPt = {});
 
       for (let k = 0; k < RING_SLOT_COUNT; k++) {
         const rowData = this.ovalRingSlots[k];
@@ -11072,19 +11252,19 @@
             if (u > 1.38) {
               hideDuringIntro = true;
             } else {
-              const pt = this.getFeederCurvePoint(side, u);
-              baseX = pt.x;
-              baseZ = pt.z + 0.24;
-              nx = pt.nx;
-              nz = pt.nz;
-              fwdX = pt.fx;
-              fwdZ = pt.fz;
+              this.getFeederCurvePoint(side, u, mouthPt);
+              baseX = mouthPt.x;
+              baseZ = mouthPt.z + 0.24;
+              nx = mouthPt.nx;
+              nz = mouthPt.nz;
+              fwdX = mouthPt.fx;
+              fwdZ = mouthPt.fz;
             }
           } else {
             // Has entered the Revolving Track Loop and is marching clockwise at equal arc-length intervals!
             const slotPos = baseSlot + stepsPastJunction; // 0..15 or 16..31
             const rawTheta = ((slotPos / RING_SLOT_COUNT) * Math.PI * 2) % (Math.PI * 2);
-            const loopPt = this.getTrackLoopPointByArc(this.levelNum, rawTheta, centerZ);
+            this.getTrackLoopPointFast(this.levelNum, rawTheta, centerZ, loopPt);
             baseX = loopPt.x;
             baseZ = loopPt.z;
             nx = loopPt.nx;
@@ -11095,7 +11275,7 @@
             // Smooth 1-step corner blend right at the junction entrance (0 <= stepsPastJunction < 1)
             if (stepsPastJunction < 1.0) {
               const jb = stepsPastJunction;
-              const mouthPt = this.getFeederCurvePoint(side, FEEDER_STOP_U);
+              this.getFeederCurvePoint(side, FEEDER_STOP_U, mouthPt);
               baseX = mouthPt.x + (baseX - mouthPt.x) * jb;
               baseZ = (mouthPt.z + 0.24) + (baseZ - (mouthPt.z + 0.24)) * jb;
               nx = mouthPt.nx + (nx - mouthPt.nx) * jb;
@@ -11106,7 +11286,7 @@
           }
         } else {
           const rawTheta = (this.ringRotationAngle + (k / RING_SLOT_COUNT) * Math.PI * 2) % (Math.PI * 2);
-          const loopPt = this.getTrackLoopPointByArc(this.levelNum, rawTheta, centerZ);
+          this.getTrackLoopPointFast(this.levelNum, rawTheta, centerZ, loopPt);
 
           baseX = loopPt.x;
           baseZ = loopPt.z;
@@ -11119,7 +11299,7 @@
           if (rowData && typeof rowData.joinBlend === 'number' && rowData.joinBlend < 1) {
             rowData.joinBlend = Math.min(1, rowData.joinBlend + dt * (this._isHoldingFastSpin ? 16.0 : 5.5));
             const jb = 1 - Math.pow(1 - rowData.joinBlend, 2);
-            const mouthPt = this.getFeederCurvePoint(rowData.joinSide || -1, FEEDER_STOP_U);
+            this.getFeederCurvePoint(rowData.joinSide || -1, FEEDER_STOP_U, mouthPt);
             baseX = mouthPt.x + (baseX - mouthPt.x) * jb;
             baseZ = (mouthPt.z + 0.24) + (baseZ - (mouthPt.z + 0.24)) * jb;
             nx = mouthPt.nx + (nx - mouthPt.nx) * jb;
@@ -11190,8 +11370,17 @@
         : (side < 0 ? (this._leftFeederSlideOffset || 0) : (this._rightFeederSlideOffset || 0));
 
       const isMarchingForward = isIntroMarching || slideOff > 0.015 || this._isHoldingFastSpin;
+      const headRow = feederQueue[0];
+      const sigKey = side < 0 ? '_feederStaticSigL' : '_feederStaticSigR';
+      const sig = `${feederQueue.length}_${headRow ? headRow.color : ''}_${headRow ? headRow.count : -1}_${this.levelNum}`;
+      if (!isMarchingForward && slideOff === 0 && this[sigKey] === sig) {
+        return;
+      }
+      this[sigKey] = isMarchingForward ? '' : sig;
+
       const frames = this._stickmanRunFrames;
       const frameCount = frames ? frames.length : 0;
+      const pt = this._tmpFeederPt || (this._tmpFeederPt = {});
 
       for (let r = 0; r < meshRows.length; r++) {
         const rowData = feederQueue[r];
@@ -11199,7 +11388,7 @@
         // Start at u = 0.415 (outside the wider revolving loop's outer curb!) with 0.055 row-to-row spacing
         const u = 0.415 + (r + slideOff) * 0.055;
         const hideOffTop = u > 1.38;
-        const pt = this.getFeederCurvePoint(side, Math.min(1.42, u));
+        this.getFeederCurvePoint(side, Math.min(1.42, u), pt);
         const yaw = Math.atan2(pt.fx, pt.fz);
 
         for (let m = 0; m < ROW_PASSENGERS; m++) {
@@ -11306,6 +11495,8 @@
       this._lastDepartTime = 0;
       this._leftFeederSlideOffset = 7.5;
       this._rightFeederSlideOffset = 7.5;
+      this._feederStaticSigL = '';
+      this._feederStaticSigR = '';
       this._ringTravelInitialized = false;
       if (this._failModalTimer) { clearTimeout(this._failModalTimer); this._failModalTimer = null; }
       if (this._winCheckTimer) { clearTimeout(this._winCheckTimer); this._winCheckTimer = null; }
@@ -13923,9 +14114,11 @@
         ctx.translate(cx, cy);
         ctx.rotate(rot);
         ctx.scale(uniformScale, uniformScale);
-        ctx.shadowColor = 'rgba(8, 12, 28, 0.52)';
-        ctx.shadowBlur = shadowBlur;
-        ctx.shadowOffsetY = shadowY;
+        if (!this.isBrowserMode() && shadowBlur > 0) {
+          ctx.shadowColor = 'rgba(8, 12, 28, 0.52)';
+          ctx.shadowBlur = shadowBlur;
+          ctx.shadowOffsetY = shadowY;
+        }
         ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
         ctx.restore();
       };
@@ -14690,6 +14883,8 @@
       });
 
       this.spawnFloatingText(occupiedSlot.x, occupiedSlot.z, `🧲 +${spawnOrigins.length} Magnetized!`, '#5ce68b');
+      this._feederStaticSigL = '';
+      this._feederStaticSigR = '';
       this.updatePassengerCountOnly();
       this.updateHUD();
       this.saveGameProgress(true);

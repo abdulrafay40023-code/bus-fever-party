@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'bus-rush-party-v134';
+﻿const CACHE_NAME = 'bus-rush-party-v135';
 
 const CORE_SHELL_ASSETS = [
   '/',
