@@ -362,6 +362,108 @@
       this.musicTimer = null;
       this.comboCount = 0;
       this.lastBoardTime = 0;
+      this._bgmAudio = null;
+      this._bgmWanted = false;
+    }
+
+    isBrowserAudio() {
+      return typeof window !== 'undefined' && (window._bfpBrowserMode === true || window.BFP_CRAZYGAMES_BUILD === true);
+    }
+
+    // Warm layered note (fundamental + soft octave partial) with smooth attack/decay — used by browser SFX
+    playWarmNote(freq, dur, vol = 0.3, type = 'triangle', delay = 0, partial = 2, partialVol = 0.35) {
+      if (!this.sfxEnabled) return;
+      this.init();
+      if (!this.ctx) return;
+      const t0 = this.ctx.currentTime + delay;
+      const out = this.ctx.createGain();
+      out.gain.setValueAtTime(0.0001, t0);
+      out.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.012);
+      out.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(Math.min(9000, freq * 6), t0);
+      out.connect(lp);
+      lp.connect(this.masterOut || this.ctx.destination);
+      const o1 = this.ctx.createOscillator();
+      o1.type = type;
+      o1.frequency.setValueAtTime(freq, t0);
+      o1.connect(out);
+      o1.start(t0);
+      o1.stop(t0 + dur + 0.02);
+      if (partial) {
+        const g2 = this.ctx.createGain();
+        g2.gain.setValueAtTime(partialVol, t0);
+        const o2 = this.ctx.createOscillator();
+        o2.type = 'sine';
+        o2.frequency.setValueAtTime(freq * partial, t0);
+        o2.connect(g2);
+        g2.connect(out);
+        o2.start(t0);
+        o2.stop(t0 + dur * 0.6 + 0.02);
+      }
+    }
+
+    playNoiseBurst(dur, freqFrom, freqTo, vol = 0.25, q = 1.2, delay = 0) {
+      if (!this.sfxEnabled) return;
+      this.init();
+      if (!this.ctx) return;
+      try {
+        const sr = this.ctx.sampleRate;
+        const buf = this.ctx.createBuffer(1, Math.max(1, Math.floor(sr * dur)), sr);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((i / d.length) * Math.PI);
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const t0 = this.ctx.currentTime + delay;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.Q.setValueAtTime(q, t0);
+        bp.frequency.setValueAtTime(freqFrom, t0);
+        bp.frequency.exponentialRampToValueAtTime(freqTo, t0 + dur);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(vol, t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        src.connect(bp);
+        bp.connect(g);
+        g.connect(this.masterOut || this.ctx.destination);
+        src.start(t0);
+      } catch (e) {}
+    }
+
+    ensureBgmAudio() {
+      if (this._bgmAudio || typeof Audio === 'undefined') return this._bgmAudio;
+      try {
+        const a = new Audio('bgm_sunny_plaza.mp3?v=134');
+        a.loop = true;
+        a.preload = 'auto';
+        a.volume = 0.34;
+        this._bgmAudio = a;
+        const tryResume = () => {
+          if (this._bgmWanted && this.musicEnabled && this._bgmAudio && this._bgmAudio.paused && !document.hidden) {
+            this._bgmAudio.play().catch(() => {});
+          }
+        };
+        ['pointerdown', 'keydown', 'touchend'].forEach((ev) => window.addEventListener(ev, tryResume, { passive: true }));
+        document.addEventListener('visibilitychange', () => {
+          if (!this._bgmAudio) return;
+          if (document.hidden) this._bgmAudio.pause();
+          else tryResume();
+        });
+      } catch (e) {
+        this._bgmAudio = null;
+      }
+      return this._bgmAudio;
+    }
+
+    startBrowserBgm() {
+      if (this.musicTimer) { clearInterval(this.musicTimer); this.musicTimer = null; }
+      if (!this.musicEnabled) return;
+      this._bgmWanted = true;
+      const a = this.ensureBgmAudio();
+      if (a && a.paused && !(typeof document !== 'undefined' && document.hidden)) {
+        a.play().catch(() => {});
+      }
     }
 
     init() {
@@ -378,7 +480,8 @@
           comp.release.setValueAtTime(0.15, this.ctx.currentTime);
 
           const masterGain = this.ctx.createGain();
-          masterGain.gain.setValueAtTime(3.2, this.ctx.currentTime);
+          // Browser / CrazyGames: balanced desktop-headphone level (Mobile APK keeps its loud 3.2x speaker boost)
+          masterGain.gain.setValueAtTime(this.isBrowserAudio() ? 0.9 : 3.2, this.ctx.currentTime);
 
           masterGain.connect(comp);
           comp.connect(this.ctx.destination);
@@ -420,6 +523,10 @@
       const nowMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
       if (this._lastBtnClickMs && nowMs - this._lastBtnClickMs < 95) return;
       this._lastBtnClickMs = nowMs;
+      if (this.isBrowserAudio()) {
+        this.playWarmNote(620, 0.055, 0.18, 'triangle', 0, 2, 0.25);
+        return;
+      }
       this.playTone(560, 'sine', 0.06, 0.45, 760);
     }
 
@@ -516,12 +623,25 @@
 
     playCarStart() {
       this.vibrate(10);
+      if (this.isBrowserAudio()) {
+        // Warm engine ignition purr + breezy drive-off chime
+        this.playWarmNote(146.8, 0.14, 0.22, 'triangle', 0, 2, 0.3);
+        this.playNoiseBurst(0.11, 240, 680, 0.14, 1.4, 0.01);
+        this.playWarmNote(329.6, 0.12, 0.16, 'sine', 0.045, 1.5, 0.2);
+        return;
+      }
       this.playTone(210, 'triangle', 0.14, 0.58, 440);
       setTimeout(() => this.playTone(330, 'sine', 0.11, 0.48, 520), 45);
     }
 
     playCarBlocked() {
       this.vibrate(24);
+      if (this.isBrowserAudio()) {
+        // Classic crisp double-honk ("beep-beep!") instead of harsh low thud
+        this.playWarmNote(392.0, 0.085, 0.22, 'sawtooth', 0, 1.25, 0.45);
+        this.playWarmNote(349.2, 0.11, 0.20, 'sawtooth', 0.11, 1.25, 0.45);
+        return;
+      }
       this.playTone(185, 'triangle', 0.11, 0.80, 78);
       setTimeout(() => this.playTone(135, 'sine', 0.14, 0.75, 64), 65);
     }
@@ -535,12 +655,25 @@
         this.comboCount = 0;
       }
       this.lastBoardTime = nowMs;
+      if (this.isBrowserAudio()) {
+        // Pentatonic marimba streak scale (C5 D5 E5 G5 A5 C6 D6 E6)
+        const penta = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.5];
+        const f = penta[this.comboCount % penta.length];
+        this.playWarmNote(f, 0.085, 0.20, 'sine', 0, 2, 0.22);
+        return;
+      }
       const baseFreq = 490 + (this.comboCount % 14) * 32;
       this.playTone(baseFreq, 'sine', 0.072, 0.62, baseFreq * 1.42);
     }
 
     playBusDepart() {
       this.vibrate(16);
+      if (this.isBrowserAudio()) {
+        this.playNoiseBurst(0.26, 360, 1400, 0.15, 1.1, 0);
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((n, i) => this.playWarmNote(n, 0.22, 0.20, 'triangle', i * 0.055, 2, 0.28));
+        return;
+      }
       const notes = [523.25, 659.25, 783.99, 1046.5];
       notes.forEach((n, i) => {
         setTimeout(() => this.playTone(n, 'sine', 0.20, 0.68, n * 1.02), i * 58);
@@ -548,6 +681,12 @@
     }
 
     playWinFanfare() {
+      if (this.isBrowserAudio()) {
+        // Warm Major-9th brass & marimba victory arpeggio
+        const notes = [523.25, 659.25, 783.99, 987.77, 1046.5, 1174.66];
+        notes.forEach((n, idx) => this.playWarmNote(n, 0.38, 0.24, 'triangle', idx * 0.085, 2, 0.3));
+        return;
+      }
       const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
       notes.forEach((n, idx) => {
         setTimeout(() => this.playTone(n, 'triangle', 0.32, 0.82, n * 1.03), idx * 100);
@@ -572,6 +711,10 @@
       if (this.musicTimer) clearInterval(this.musicTimer);
       if (!this.musicEnabled) return;
       this._musicMode = 'home';
+      if (this.isBrowserAudio()) {
+        this.startBrowserBgm();
+        return;
+      }
       // Warm playful pizzicato/marimba Home Lobby groove (Video 00:18 - 00:27)
       const pattern = [261.6, 329.6, 392.0, 329.6, 293.7, 349.2, 440.0, 349.2];
       let step = 0;
@@ -599,6 +742,10 @@
       if (this.musicTimer) clearInterval(this.musicTimer);
       if (!this.musicEnabled) return;
       this._musicMode = 'game';
+      if (this.isBrowserAudio()) {
+        this.startBrowserBgm();
+        return;
+      }
       // Light, cheerful acoustic pluck / marimba gameplay groove (Video 00:36 - 01:31)
       const notes = [392.0, 493.9, 587.3, 493.9, 349.2, 440.0, 523.2, 440.0, 329.6, 392.0, 523.2, 659.2];
       let step = 0;
@@ -623,6 +770,10 @@
     }
 
     stopMusic() {
+      this._bgmWanted = false;
+      if (this._bgmAudio) {
+        try { this._bgmAudio.pause(); } catch (e) {}
+      }
       if (this.musicTimer) {
         clearInterval(this.musicTimer);
         this.musicTimer = null;
@@ -704,6 +855,10 @@
 
     static generateLevel(levelNum) {
       const clampedLvl = Math.max(1, Math.min(5000, levelNum));
+      const isBrowser = typeof window !== 'undefined' && window._bfpBrowserMode === true;
+      if (isBrowser && clampedLvl <= 4) {
+        return this.buildBrowserOnboardingLevel(clampedLvl);
+      }
       if (clampedLvl === 1) {
         return this.buildLevel1();
       }
@@ -711,6 +866,109 @@
         return this.buildLevel5000VolcanicBoss();
       }
       return this.buildProgressiveHardLevel(clampedLvl);
+    }
+
+    static buildBrowserOnboardingLevel(levelNum) {
+      // Browser/CrazyGames Fast-Hook Onboarding (Levels 1-4: 10 -> 14 -> 18 -> 22 large zoomed-in vehicles!)
+      let layout = [];
+      if (levelNum === 1) {
+        // Level 1: 10 large, crisp vehicles across 3 bright colors (~15s fast win hook!)
+        layout = [
+          { x: -2.45, z: 2.05, dir: 'LEFT',  type: 'bus', subType: 'bus', color: 'yellow', cap: 24 },
+          { x:  2.45, z: 2.05, dir: 'RIGHT', type: 'bus', subType: 'bus', color: 'blue',   cap: 24 },
+          { x: -3.15, z: 4.35, dir: 'UP',    type: 'car', subType: 'car', color: 'red',    cap: 16 },
+          { x:  0.00, z: 4.35, dir: 'UP',    type: 'car', subType: 'van', color: 'yellow', cap: 16 },
+          { x:  3.15, z: 4.35, dir: 'UP',    type: 'car', subType: 'car', color: 'red',    cap: 16 },
+          { x: -1.75, z: 6.70, dir: 'LEFT',  type: 'bus', subType: 'bus', color: 'red',    cap: 24 },
+          { x:  1.75, z: 6.70, dir: 'RIGHT', type: 'bus', subType: 'bus', color: 'yellow', cap: 24 },
+          { x: -2.65, z: 9.00, dir: 'DOWN',  type: 'car', subType: 'car', color: 'blue',   cap: 16 },
+          { x:  0.00, z: 9.00, dir: 'DOWN',  type: 'car', subType: 'van', color: 'blue',   cap: 16 },
+          { x:  2.65, z: 9.00, dir: 'DOWN',  type: 'car', subType: 'car', color: 'red',    cap: 16 }
+        ];
+      } else if (levelNum === 2) {
+        // Level 2: 14 vehicles across 4 bright colors (~22s smooth ramp)
+        layout = [
+          { x: -3.20, z: 1.55, dir: 'LEFT',  type: 'bus', subType: 'bus', color: 'green',  cap: 24 },
+          { x:  0.00, z: 1.55, dir: 'UP',    type: 'car', subType: 'car', color: 'yellow', cap: 16 },
+          { x:  3.20, z: 1.55, dir: 'RIGHT', type: 'bus', subType: 'bus', color: 'red',    cap: 24 },
+          { x: -3.65, z: 3.85, dir: 'UP',    type: 'car', subType: 'van', color: 'blue',   cap: 16 },
+          { x: -1.35, z: 3.85, dir: 'LEFT',  type: 'bus', subType: 'bus', color: 'red',    cap: 24 },
+          { x:  1.35, z: 3.85, dir: 'RIGHT', type: 'bus', subType: 'bus', color: 'green',  cap: 24 },
+          { x:  3.65, z: 3.85, dir: 'UP',    type: 'car', subType: 'car', color: 'yellow', cap: 16 },
+          { x: -3.45, z: 6.25, dir: 'DOWN',  type: 'car', subType: 'car', color: 'yellow', cap: 16 },
+          { x: -1.15, z: 6.25, dir: 'UP',    type: 'car', subType: 'van', color: 'blue',   cap: 16 },
+          { x:  1.15, z: 6.25, dir: 'UP',    type: 'car', subType: 'car', color: 'red',    cap: 16 },
+          { x:  3.45, z: 6.25, dir: 'DOWN',  type: 'car', subType: 'van', color: 'blue',   cap: 16 },
+          { x: -2.85, z: 8.85, dir: 'LEFT',  type: 'bus', subType: 'bus', color: 'blue',   cap: 24 },
+          { x:  0.00, z: 8.85, dir: 'DOWN',  type: 'car', subType: 'car', color: 'green',  cap: 16 },
+          { x:  2.85, z: 8.85, dir: 'RIGHT', type: 'bus', subType: 'bus', color: 'yellow', cap: 24 }
+        ];
+      } else if (levelNum === 3) {
+        // Level 3: 18 vehicles across 5 colors + introduces Mystery Black '?' Buses
+        layout = [
+          { x: -3.35, z: 1.35, dir: 'LEFT',  type: 'bus', subType: 'bus', color: 'yellow', cap: 24 },
+          { x:  0.00, z: 1.35, dir: 'UP',    type: 'car', subType: 'car', color: 'blue',   cap: 16 },
+          { x:  3.35, z: 1.35, dir: 'RIGHT', type: 'bus', subType: 'bus', color: 'green',  cap: 24 },
+          { x: -4.15, z: 3.45, dir: 'UP',    type: 'car', subType: 'van', color: 'red',    cap: 16 },
+          { x: -1.95, z: 3.45, dir: 'RIGHT', type: 'bus', subType: 'bus', color: 'purple', cap: 24 },
+          { x:  1.95, z: 3.45, dir: 'LEFT',  type: 'bus', subType: 'bus', color: 'red',    cap: 24 },
+          { x:  4.15, z: 3.45, dir: 'UP',    type: 'car', subType: 'car', color: 'yellow', cap: 16 },
+          { x: -3.55, z: 5.65, dir: 'LEFT',  type: 'bus', subType: 'bus', color: 'blue',   cap: 24 },
+          { x: -1.15, z: 5.65, dir: 'DOWN',  type: 'car', subType: 'car', color: 'green',  cap: 16 },
+          { x:  1.15, z: 5.65, dir: 'DOWN',  type: 'car', subType: 'van', color: 'purple', cap: 16 },
+          { x:  3.55, z: 5.65, dir: 'RIGHT', type: 'bus', subType: 'bus', color: 'yellow', cap: 24 },
+          { x: -4.15, z: 7.80, dir: 'DOWN',  type: 'car', subType: 'car', color: 'purple', cap: 16 },
+          { x: -1.95, z: 7.80, dir: 'LEFT',  type: 'car', subType: 'van', color: 'yellow', cap: 16 },
+          { x:  1.95, z: 7.80, dir: 'RIGHT', type: 'car', subType: 'car', color: 'blue',   cap: 16 },
+          { x:  4.15, z: 7.80, dir: 'DOWN',  type: 'car', subType: 'van', color: 'green',  cap: 16 },
+          { x: -2.95, z: 9.85, dir: 'LEFT',  type: 'bus', subType: 'bus', color: 'red',    cap: 24 },
+          { x:  0.00, z: 9.85, dir: 'DOWN',  type: 'car', subType: 'car', color: 'blue',   cap: 16 },
+          { x:  2.95, z: 9.85, dir: 'RIGHT', type: 'bus', subType: 'bus', color: 'purple', cap: 24 }
+        ];
+      } else {
+        // Level 4: 22 vehicles across 5 colors + unlocks VIP Booster & Flip-Circle Buses!
+        layout = [
+          { x: -3.65, z: 1.15, dir: 'LEFT',  type: 'bus', subType: 'bus', color: 'blue',   cap: 24 },
+          { x: -1.15, z: 1.15, dir: 'UP',    type: 'car', subType: 'car', color: 'red',    cap: 16 },
+          { x:  1.15, z: 1.15, dir: 'UP',    type: 'car', subType: 'van', color: 'yellow', cap: 16 },
+          { x:  3.65, z: 1.15, dir: 'RIGHT', type: 'bus', subType: 'bus', color: 'purple', cap: 24 },
+          { x: -4.25, z: 3.15, dir: 'UP',    type: 'car', subType: 'van', color: 'green',  cap: 16 },
+          { x: -2.05, z: 3.15, dir: 'DOWN',  type: 'bus', subType: 'bus', color: 'yellow', cap: 24 },
+          { x:  0.00, z: 3.15, dir: 'UP',    type: 'car', subType: 'car', color: 'purple', cap: 16 },
+          { x:  2.05, z: 3.15, dir: 'DOWN',  type: 'bus', subType: 'bus', color: 'red',    cap: 24 },
+          { x:  4.25, z: 3.15, dir: 'UP',    type: 'car', subType: 'car', color: 'blue',   cap: 16 },
+          { x: -3.65, z: 5.45, dir: 'LEFT',  type: 'bus', subType: 'bus', color: 'purple', cap: 24 },
+          { x: -1.20, z: 5.45, dir: 'LEFT',  type: 'car', subType: 'car', color: 'blue',   cap: 16 },
+          { x:  1.20, z: 5.45, dir: 'RIGHT', type: 'car', subType: 'van', color: 'green',  cap: 16 },
+          { x:  3.65, z: 5.45, dir: 'RIGHT', type: 'bus', subType: 'bus', color: 'yellow', cap: 24 },
+          { x: -4.25, z: 7.75, dir: 'DOWN',  type: 'car', subType: 'car', color: 'red',    cap: 16 },
+          { x: -2.05, z: 7.75, dir: 'UP',    type: 'car', subType: 'van', color: 'green',  cap: 16 },
+          { x:  0.00, z: 7.75, dir: 'DOWN',  type: 'car', subType: 'car', color: 'yellow', cap: 16 },
+          { x:  2.05, z: 7.75, dir: 'UP',    type: 'car', subType: 'van', color: 'blue',   cap: 16 },
+          { x:  4.25, z: 7.75, dir: 'DOWN',  type: 'car', subType: 'car', color: 'purple', cap: 16 },
+          { x: -3.65, z: 9.95, dir: 'LEFT',  type: 'bus', subType: 'bus', color: 'green',  cap: 24 },
+          { x: -1.15, z: 9.95, dir: 'DOWN',  type: 'car', subType: 'car', color: 'purple', cap: 16 },
+          { x:  1.15, z: 9.95, dir: 'DOWN',  type: 'car', subType: 'van', color: 'red',    cap: 16 },
+          { x:  3.65, z: 9.95, dir: 'RIGHT', type: 'bus', subType: 'bus', color: 'blue',   cap: 24 }
+        ];
+      }
+
+      const busScale = levelNum === 1 ? 0.78 : levelNum === 2 ? 0.74 : levelNum === 3 ? 0.71 : 0.69;
+      const carScale = levelNum === 1 ? 0.92 : levelNum === 2 ? 0.88 : levelNum === 3 ? 0.85 : 0.82;
+      const vehicles = layout.map((v, idx) => ({
+        id: `blvl${levelNum}_v${idx}`,
+        x: v.x,
+        z: v.z,
+        dir: v.dir,
+        type: v.type,
+        subType: v.subType || (v.type === 'bus' ? 'bus' : 'car'),
+        color: v.color,
+        cap: v.cap,
+        tilt: 0,
+        scale: v.type === 'bus' ? busScale : carScale
+      }));
+      this.enforceCleanVehicleSpacing(vehicles, 0.22);
+      return this.finalizeWithRevolvingFeederQueues(levelNum, vehicles);
     }
 
     static buildLevel5000VolcanicBoss() {
@@ -994,6 +1252,20 @@
       const subCycle = Math.floor(offsetInEra / pool.length);
 
       let slots = this.buildDistinctFormationArchetype(archetype, levelNum, rand);
+
+      // Browser Mode Levels 5-7: smooth ramp (26 -> 30 -> 36 vehicles) before full 48+ density on Lv 8+
+      const isBrowser = typeof window !== 'undefined' && window._bfpBrowserMode === true;
+      if (isBrowser && levelNum >= 5 && levelNum <= 7) {
+        const capMap = { 5: 26, 6: 30, 7: 36 };
+        const maxSlots = capMap[levelNum] || slots.length;
+        if (slots.length > maxSlots) {
+          const picked = [];
+          for (let k = 0; k < maxSlots; k++) {
+            picked.push(slots[Math.floor((k * slots.length) / maxSlots)]);
+          }
+          slots = picked;
+        }
+      }
 
       // Proportionally expand formation outward & enlarge 3D buses/cars with clean open gaps across the lot!
       const isPondArch = (archetype === 5 || archetype === 7 || archetype === 8 || archetype === 9);
@@ -3422,6 +3694,7 @@
         });
       } else {
         const browserMode = this.isBrowserMode();
+        if (typeof window !== 'undefined') window._bfpBrowserMode = browserMode;
         if (typeof document !== 'undefined' && document.body) {
           document.body.classList.toggle('bfp-browser-mode', browserMode);
           document.body.classList.toggle('bfp-app-mode', !browserMode);
@@ -3454,7 +3727,7 @@
           const startLvl = Math.max(1, (this.profile && this.profile.currentLevel) || 1);
           this.loadLevel(startLvl, false);
           try {
-            if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStop === 'function') {
+            if (window._cgSdkReady === true && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStop === 'function') {
               window.CrazyGames.SDK.game.loadingStop();
             }
           } catch (e) {}
@@ -3801,7 +4074,7 @@
       try {
         let raw = localStorage.getItem(SAVE_KEY);
         try {
-          if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data && typeof window.CrazyGames.SDK.data.getItem === 'function') {
+          if (window._cgSdkReady === true && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data && typeof window.CrazyGames.SDK.data.getItem === 'function') {
             const cgRaw = window.CrazyGames.SDK.data.getItem(SAVE_KEY);
             if (cgRaw) {
               if (!raw) {
@@ -4261,9 +4534,13 @@
     }
 
     async callAccountApi(payload) {
+      const apiUrl = this.getApiEndpointUrl();
+      if (!apiUrl || this.isCrazyGamesPortal()) {
+        return { status: 200, ok: false, data: {} };
+      }
       const myDevId = this.getOrCreateDeviceId();
       const token = (this.profile && this.profile.authToken) || (() => { try { return localStorage.getItem('BFP_ACCOUNT_TOKEN') || ''; } catch (e) { return ''; } })();
-      const r = await fetch(this.getApiEndpointUrl(), {
+      const r = await fetch(apiUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -4341,7 +4618,7 @@
 
     trackEvent(eventName, lvlOverride = null) {
       try {
-        if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
+        if (window._cgSdkReady === true && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
           if (eventName === 'level_start') window.CrazyGames.SDK.game.gameplayStart();
           else if (eventName === 'level_complete' || eventName === 'level_fail') window.CrazyGames.SDK.game.gameplayStop();
           if (eventName === 'level_complete') window.CrazyGames.SDK.game.happytime();
@@ -4499,7 +4776,7 @@
       // CrazyGames & Web Portals: save progress via CrazyGames SDK Data module + localStorage without external server calls
       if (this.isCrazyGamesPortal()) {
         try {
-          if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data && typeof window.CrazyGames.SDK.data.setItem === 'function') {
+          if (window._cgSdkReady === true && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data && typeof window.CrazyGames.SDK.data.setItem === 'function') {
             window.CrazyGames.SDK.data.setItem(SAVE_KEY, JSON.stringify(this.profile));
           }
         } catch (e) {}
@@ -4789,7 +5066,7 @@
       }
       // 1. Hook into CrazyGames HTML5 SDK v3 if running inside CrazyGames portal (with mandatory adStarted audio mute/restore!)
       try {
-        if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.ad && typeof window.CrazyGames.SDK.ad.requestAd === 'function') {
+        if (window._cgSdkReady === true && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.ad && typeof window.CrazyGames.SDK.ad.requestAd === 'function') {
           this.trackEvent('ad_requested');
           const prevSfx = sound.sfxEnabled;
           const prevMusic = sound.musicEnabled;
@@ -5163,7 +5440,7 @@
           const serialized = JSON.stringify(this.profile);
           localStorage.setItem(SAVE_KEY, serialized);
           try {
-            if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data && typeof window.CrazyGames.SDK.data.setItem === 'function') {
+            if (window._cgSdkReady === true && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data && typeof window.CrazyGames.SDK.data.setItem === 'function') {
               window.CrazyGames.SDK.data.setItem(SAVE_KEY, serialized);
             }
           } catch (e) {}
@@ -5215,7 +5492,7 @@
           try {
             const serialized = JSON.stringify(this.profile);
             localStorage.setItem(SAVE_KEY, serialized);
-            if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data && typeof window.CrazyGames.SDK.data.setItem === 'function') {
+            if (window._cgSdkReady === true && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data && typeof window.CrazyGames.SDK.data.setItem === 'function') {
               window.CrazyGames.SDK.data.setItem(SAVE_KEY, serialized);
             }
           } catch (e) {}
@@ -7206,7 +7483,11 @@
       const isWideDesktop = aspect > 0.85;
 
       const minWidthWorld = 13.45;
-      let fHeight = isWideDesktop ? 28.8 : 28.6;
+      const lvl = Math.max(1, this.levelNum || 1);
+      const earlyZoom = (isWideDesktop && this.isBrowserMode())
+        ? (lvl <= 2 ? 0.94 : lvl <= 4 ? 0.97 : 1.0)
+        : 1.0;
+      let fHeight = (isWideDesktop ? 28.8 : 28.6) * earlyZoom;
       if (!isWideDesktop && fHeight * aspect < minWidthWorld) {
         fHeight = minWidthWorld / aspect;
       }
@@ -7214,8 +7495,8 @@
 
       this.camera.left = (-fHeight * aspect) / 2;
       this.camera.right = (fHeight * aspect) / 2;
-      this.camera.top = isWideDesktop ? 15.0 : fHeight / 2;
-      this.camera.bottom = isWideDesktop ? -13.8 : -fHeight / 2;
+      this.camera.top = isWideDesktop ? 15.0 * earlyZoom : fHeight / 2;
+      this.camera.bottom = isWideDesktop ? -13.8 * earlyZoom : -fHeight / 2;
       this.camera.updateProjectionMatrix();
 
       const isMobileGpu = /Android|iPhone|iPad|iPod/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
@@ -8690,7 +8971,7 @@
         const eagerImg = new Image();
         eagerImg.decoding = 'async';
         eagerImg.onload = () => sliceAtlas(eagerImg);
-        eagerImg.src = 'world_props_3d_atlas.png?v=133';
+        eagerImg.src = 'world_props_3d_atlas.png?v=134';
       }
       return this._worldPropTextures;
     }
@@ -10275,6 +10556,8 @@
     initSharedStickmanResources() {
       if (this._mergedStickmanGeo) return;
 
+      const isBrowserChars = this.isBrowserMode();
+
       // Build a 10-frame Indexed 3D Articulated Running Character Table (this._stickmanRunFrames[0..9]) + Standing Pose (this._stickmanIdleGeo)
       // - Preserves .index buffer (NEVER calls .toNonIndexed()!), reducing vertex count 12x (308 indexed vertices vs 3,720 non-indexed!)
       // - Head & Torso stay 100% steady (ZERO vertical/sideways jiggle!)
@@ -10314,19 +10597,40 @@
         headGeo.translate(0, 0.67, 0.03);
         addPart(headGeo, 0.74, 1.00);
 
+        if (isBrowserChars) {
+          // Browser Upgrade: Sporty 3D Cap Brim + Contrast Hair/Hat Dome & Travel Backpack for crisp overhead character read!
+          const capCrown = new THREE.CylinderGeometry(0.165, 0.195, 0.09, 10, 1);
+          capCrown.rotateX(-0.08);
+          capCrown.translate(0, 0.835, 0.02);
+          addPart(capCrown, 0.48, 0.68);
+
+          const capVisor = new THREE.CylinderGeometry(0.145, 0.165, 0.028, 10, 1);
+          capVisor.scale(1.05, 1.0, 1.18);
+          capVisor.rotateX(0.14);
+          capVisor.translate(0, 0.775, 0.175);
+          addPart(capVisor, 0.26, 0.38);
+
+          const backpack = new THREE.BoxGeometry(0.20, 0.21, 0.11);
+          backpack.rotateX(-0.08);
+          backpack.translate(0, 0.39, -0.135);
+          addPart(backpack, 0.36, 0.54);
+        }
+
         // 2. Darkened Neck Collar Crease separating head from shoulders
         const neckGeo = new THREE.CylinderGeometry(0.088, 0.112, 0.075, 8, 1);
         neckGeo.translate(0, 0.495, 0.01);
         addPart(neckGeo, 0.42, 0.56);
 
         // 3. Rounded Runner Torso (slightly leaned forward in running direction)
-        const torsoGeo = new THREE.CylinderGeometry(0.125, 0.112, 0.25, 8, 1);
-        torsoGeo.scale(1.12, 1.0, 0.92);
+        const torsoGeo = new THREE.CylinderGeometry(isBrowserChars ? 0.142 : 0.125, 0.115, 0.25, 8, 1);
+        torsoGeo.scale(isBrowserChars ? 1.18 : 1.12, 1.0, 0.92);
         torsoGeo.rotateX(0.10);
         torsoGeo.translate(0, 0.375, 0.01);
-        addPart(torsoGeo, 0.55, 0.86);
+        addPart(torsoGeo, 0.55, 0.88);
 
         // 4. Articulated Left & Right Arms + Bent Forearms + Hands ("Hath" pumping forward & back!)
+        const armX = isBrowserChars ? 0.202 : 0.162;
+        const handR = isBrowserChars ? 0.062 : 0.054;
         for (const side of [-1, 1]) {
           const s = isRunning ? (side === -1 ? 1 : -1) * Math.sin(swingPhase) : (side === -1 ? 0.32 : -0.32);
           const shoulderTheta = -s * 0.98;
@@ -10334,21 +10638,21 @@
           const uArm = new THREE.CylinderGeometry(0.046, 0.042, 0.135, 6, 1);
           uArm.translate(side * 0.01, -0.065, 0);
           uArm.rotateX(shoulderTheta);
-          uArm.translate(side * 0.162, 0.465, 0.01);
+          uArm.translate(side * armX, 0.465, 0.01);
           addPart(uArm, 0.60, 0.86);
 
           const fArm = new THREE.CylinderGeometry(0.042, 0.038, 0.135, 6, 1);
           fArm.rotateX(-0.62);
           fArm.translate(side * 0.015, -0.175, 0.055);
           fArm.rotateX(shoulderTheta);
-          fArm.translate(side * 0.162, 0.465, 0.01);
+          fArm.translate(side * armX, 0.465, 0.01);
           addPart(fArm, 0.64, 0.90);
 
-          const hand = new THREE.SphereGeometry(0.054, 6, 5);
+          const hand = new THREE.SphereGeometry(handR, 6, 5);
           hand.translate(side * 0.018, -0.225, 0.105);
           hand.rotateX(shoulderTheta);
-          hand.translate(side * 0.162, 0.465, 0.01);
-          addPart(hand, 0.72, 0.96);
+          hand.translate(side * armX, 0.465, 0.01);
+          addPart(hand, 0.82, 1.00);
         }
 
         // 5. Articulated Left & Right Running Legs + Bending Knees + Shoes ("Pair" scissoring wide forward & back!)
@@ -10371,14 +10675,14 @@
           shin.translate(side * 0.084, 0.265, 0.0);
           addPart(shin, 0.42, 0.68);
 
-          const shoe = new THREE.SphereGeometry(0.060, 6, 5);
-          shoe.scale(0.95, 0.66, 1.42);
+          const shoe = new THREE.SphereGeometry(isBrowserChars ? 0.066 : 0.060, 6, 5);
+          shoe.scale(0.95, 0.66, 1.48);
           shoe.translate(0, -0.122, 0.036);
           shoe.rotateX(kneeBend);
           shoe.translate(0, -0.125, 0);
           shoe.rotateX(hipTheta);
           shoe.translate(side * 0.084, 0.265, 0.0);
-          addPart(shoe, 0.38, 0.64);
+          addPart(shoe, isBrowserChars ? 0.24 : 0.38, isBrowserChars ? 0.42 : 0.64);
         }
 
         const mergedPos = new Float32Array(totalVerts * 3);
@@ -10958,6 +11262,7 @@
       this.smokePuffs = [];
       this.confettiParticles = [];
       this.shockwaves = [];
+      this._hintSpotlights = [];
       this.activeTrainTracks = [];
       this.activeBoosterMode = null;
       const bm = document.getElementById('booster-mode-banner');
@@ -11029,6 +11334,9 @@
       this.trackEvent('level_start', targetLvl);
       this.profile.currentLevel = this.levelNum;
       this.profile.highestLevel = this.levelNum;
+      if (this.camera && this.isBrowserMode()) {
+        this.onResize();
+      }
 
       // Refresh 3D World & Park Architecture so every Level Up reveals a fresh architectural theme!
       if (this._builtEnvLevelNum !== this.levelNum || this.envGroup.children.length === 0) {
@@ -12729,7 +13037,24 @@
         bestVeh.shuffleArcSide = 0;
         bestVeh.shuffleAnim = 0.72;
         this.spawnShockwave(bestVeh.x, bestVeh.z);
-        this.spawnFloatingText(bestVeh.x, bestVeh.z, `💡 Best Move (${bestVeh.cap})!`, '#4ade80');
+        if (this.isBrowserMode()) {
+          const ringGeo = new THREE.RingGeometry(0.75, 1.15, 28);
+          const ringMat = new THREE.MeshBasicMaterial({
+            color: 0xfde047,
+            side: THREE.DoubleSide,
+            transparent: true,
+            opacity: 0.95
+          });
+          const spot = new THREE.Mesh(ringGeo, ringMat);
+          spot.rotation.x = -Math.PI / 2;
+          spot.position.set(bestVeh.x, 0.06, bestVeh.z);
+          this.fxGroup.add(spot);
+          if (!this._hintSpotlights) this._hintSpotlights = [];
+          this._hintSpotlights.push({ mesh: spot, life: 2.2, maxLife: 2.2 });
+          this.spawnFloatingText(bestVeh.x, bestVeh.z, `💡 Tap This Bus!`, '#fde047');
+        } else {
+          this.spawnFloatingText(bestVeh.x, bestVeh.z, `💡 Best Move (${bestVeh.cap})!`, '#4ade80');
+        }
       }
     }
 
@@ -13491,8 +13816,8 @@
           : `+${coinsEarned}`;
       }
 
-      // Show "Having Fun?" rating popup on Level 3 (just like Video 01:22!)
-      if (completedLevel === 3 && !this.profile.ratedGame) {
+      // Show "Having Fun?" rating popup on Level 3 ONLY in Mobile App (Browser Mode skips rating & goes straight to Win screen!)
+      if (!this.isBrowserMode() && completedLevel === 3 && !this.profile.ratedGame) {
         this.profile.ratedGame = true;
         this.openModal('modal-rate');
       } else {
@@ -13913,15 +14238,25 @@
       if (this.lotVehicles.length < 1) return;
 
       if (this.profile.boosters.shuffle <= 0) {
-        this.playRewardedAd(() => {
+        if (this.isBrowserMode()) {
+          if (this.profile.coins < 60) {
+            this.spawnFloatingText(0, 5, 'Need $ 60 Coins!', '#fde047');
+            sound.playCarBlocked();
+            return;
+          }
+          this.profile.coins -= 60;
           this.profile.boosters.shuffle = 1;
           this.updateHUD();
-          this.useShuffleBooster();
-        }, 'Watch Video for +1 Shuffle Booster!');
-        return;
-      } else {
-        this.profile.boosters.shuffle = Math.max(0, this.profile.boosters.shuffle - 1);
+        } else {
+          this.playRewardedAd(() => {
+            this.profile.boosters.shuffle = 1;
+            this.updateHUD();
+            this.useShuffleBooster();
+          }, 'Watch Video for +1 Shuffle Booster!');
+          return;
+        }
       }
+      this.profile.boosters.shuffle = Math.max(0, this.profile.boosters.shuffle - 1);
 
       sound.playBooster();
 
@@ -14151,8 +14486,22 @@
         return;
       }
 
-      // If count is 0 (+ badge shown), watch short ad to get +1 VIP and enter selection mode!
+      // If count is 0: in Browser Mode buy +1 VIP for $60 coins (zero dead ad buttons); in Mobile App watch Rewarded Ad!
       if (this.profile.boosters.vip <= 0) {
+        if (this.isBrowserMode()) {
+          if (this.profile.coins < 60) {
+            this.spawnFloatingText(0, 5, 'Need $ 60 Coins!', '#fde047');
+            sound.playCarBlocked();
+            return;
+          }
+          this.profile.coins -= 60;
+          this.profile.boosters.vip = 1;
+          this.updateHUD();
+          this.activeBoosterMode = 'vip';
+          if (vipOverlay) vipOverlay.style.display = 'block';
+          sound.playButtonClick();
+          return;
+        }
         this.playRewardedAd(() => {
           this.profile.boosters.vip = 1;
           this.updateHUD();
@@ -14178,6 +14527,18 @@
       }
 
       if (this.profile.boosters.magnet <= 0) {
+        if (this.isBrowserMode()) {
+          if (this.profile.coins < 60) {
+            this.spawnFloatingText(0, 5, 'Need $ 60 Coins!', '#fde047');
+            sound.playCarBlocked();
+            return;
+          }
+          this.profile.coins -= 60;
+          this.profile.boosters.magnet = 1;
+          this.updateHUD();
+          this.useMagnetBooster();
+          return;
+        }
         this.playRewardedAd(() => {
           this.profile.boosters.magnet = 1;
           this.updateHUD();
@@ -14767,7 +15128,7 @@
         }
       }
 
-      // 9. Animate collision shockwave rings
+      // 9. Animate collision shockwave rings & Smart Hint golden spotlights
       for (let i = this.shockwaves.length - 1; i >= 0; i--) {
         const sw = this.shockwaves[i];
         sw.scale += dt * 7;
@@ -14778,6 +15139,22 @@
         } else {
           sw.mesh.scale.set(sw.scale, sw.scale, 1);
           sw.mesh.material.opacity = sw.opacity;
+        }
+      }
+      if (this._hintSpotlights && this._hintSpotlights.length > 0) {
+        for (let i = this._hintSpotlights.length - 1; i >= 0; i--) {
+          const hs = this._hintSpotlights[i];
+          hs.life -= dt;
+          if (hs.life <= 0) {
+            this.fxGroup.remove(hs.mesh);
+            hs.mesh.geometry.dispose();
+            hs.mesh.material.dispose();
+            this._hintSpotlights.splice(i, 1);
+          } else {
+            const pulse = 1.0 + 0.22 * Math.sin((hs.maxLife - hs.life) * 10);
+            hs.mesh.scale.set(pulse, pulse, 1);
+            hs.mesh.material.opacity = Math.min(0.95, hs.life * 1.4);
+          }
         }
       }
 
@@ -14961,8 +15338,8 @@
           countEl.textContent = `${count}`;
           countEl.classList.remove('plus-mode');
         } else {
-          // Exact Video 01:21.0: When booster count is 0, show Green '+' Circle!
-          countEl.textContent = '+';
+          // Browser Mode: show coin cost '$60' instead of misleading '+' ad badge
+          countEl.textContent = this.isBrowserMode() ? '$60' : '+';
           countEl.classList.add('plus-mode');
         }
       }
@@ -15262,6 +15639,17 @@
         return;
       }
 
+      if (this.isBrowserMode()) {
+        if (!this.profile.dailySpinsResetAt || this.profile.dailySpinsResetAt <= Date.now()) {
+          this.profile.dailySpinsResetAt = Date.now() + 24 * 60 * 60 * 1000;
+        }
+        this.profile.dailySpinsLeft = Math.max(0, (this.profile.dailySpinsLeft || 10) - 1);
+        this.syncSpinModalUI();
+        this.saveGameProgress(false);
+        this._executeWheelSpin();
+        return;
+      }
+
       // Each of the 10 Daily Free Spins requires watching 1 Rewarded Ad:
       // 1 Ad watched -> 1 Spin plays (10/10 -> 9/10); 2nd Spin -> 2nd Ad, etc.
       this.playRewardedAd(() => {
@@ -15336,7 +15724,7 @@
           this.saveSessionSnapshot();
           const serialized = JSON.stringify(this.profile);
           localStorage.setItem(SAVE_KEY, serialized);
-          if (window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data && typeof window.CrazyGames.SDK.data.setItem === 'function') {
+          if (window._cgSdkReady === true && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.data && typeof window.CrazyGames.SDK.data.setItem === 'function') {
             window.CrazyGames.SDK.data.setItem(SAVE_KEY, serialized);
           }
         } catch (e) {}
@@ -15958,7 +16346,7 @@
             return; // already claimed
           }
           if (tIdx > curTier && !(tIdx === 1 && curTier === 0)) {
-            this.showAdsUnavailableToast('Ads are not available right now');
+            this.showAdsUnavailableToast('Claim previous reward tier first!');
             return;
           }
 
@@ -15978,6 +16366,10 @@
             this.saveGameProgress(true);
           };
 
+          if (this.isBrowserMode()) {
+            grantTier();
+            return;
+          }
           // All "Free ▶" tiers in Bus Supplies require Rewarded Video Ads ("Ads are not available right now" while ads are off!)
           this.playRewardedAd(grantTier, `Bus Supplies — Claim +${tierAmounts[tIdx]} Free Coins!`);
         });
@@ -16145,6 +16537,29 @@
         setTimeout(() => { _winAdvancing = false; }, 1400);
         try { sound.playButtonClick(); } catch (err) {}
         const completedLvl = this._lastCompletedLevel || this.levelNum;
+        if (window._cgSdkReady === true && this.isBrowserMode() && completedLvl >= 3 && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.ad && typeof window.CrazyGames.SDK.ad.requestAd === 'function') {
+          const prevSfx = sound.sfxEnabled;
+          const prevMusic = sound.musicEnabled;
+          let finished = false;
+          const proceed = () => {
+            if (finished) return;
+            finished = true;
+            sound.sfxEnabled = prevSfx;
+            if (prevMusic) sound.startMusic();
+            this.playFlyingCoinsAndReturnHome(50, completedLvl);
+          };
+          try {
+            window.CrazyGames.SDK.ad.requestAd('midgame', {
+              adStarted: () => {
+                sound.sfxEnabled = false;
+                sound.stopMusic();
+              },
+              adFinished: proceed,
+              adError: proceed
+            });
+            return;
+          } catch (e) {}
+        }
         this.playFlyingCoinsAndReturnHome(50, completedLvl);
       }, 600);
 
@@ -16165,7 +16580,7 @@
       bindTap('btn-revive-slot', () => {
         const cost = this.profile.coins >= 150 ? 150 : (this.profile.coins >= 40 ? 40 : 0);
         if (this.profile.coins < 40) {
-          this.spawnFloatingText(0, -2, 'Tap Boost Pack or ▶ Free!', '#fde047');
+          this.spawnFloatingText(0, -2, this.isBrowserMode() ? 'Need $ 40 Coins — Tap Restart!' : 'Tap Boost Pack or ▶ Free!', '#fde047');
           sound.playCarBlocked();
           return;
         }
@@ -16410,18 +16825,22 @@
   }
 
   async function bootBusFeverGame() {
-    if (window.BFP_PORTAL_ACTIVE === true) {
+    if (window.BFP_PORTAL_ACTIVE === true || window._bfpBootStarted) {
       return;
     }
+    window._bfpBootStarted = true;
     try {
       if (window.CrazyGames && window.CrazyGames.SDK && typeof window.CrazyGames.SDK.init === 'function' && !window._cgSdkInited) {
         window._cgSdkInited = true;
-        await window.CrazyGames.SDK.init();
-        if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStop === 'function') {
-          setTimeout(() => {
-            try { window.CrazyGames.SDK.game.loadingStop(); } catch (e) {}
-          }, 1200);
-        }
+        await Promise.race([
+          Promise.resolve(window.CrazyGames.SDK.init()).then(() => {
+            window._cgSdkReady = true;
+            if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStop === 'function') {
+              try { window.CrazyGames.SDK.game.loadingStop(); } catch (e) {}
+            }
+          }),
+          new Promise((res) => setTimeout(res, 1200))
+        ]);
       }
     } catch (e) {}
     if (!window.busFeverGame) {

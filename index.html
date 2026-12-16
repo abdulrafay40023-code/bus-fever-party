@@ -18,11 +18,11 @@
     #app-wrapper { position: fixed; top: 0; left: 0; right: 0; bottom: env(safe-area-inset-bottom, 0px); width: 100%; height: auto; background: #132238; overflow: hidden; }
   </style>
   <script>
-    window.BFP_HTML_VERSION = 'bus-rush-party-v133';
+    window.BFP_HTML_VERSION = 'bus-rush-party-v134';
   </script>
-  <link rel="preload" as="image" href="loading_bg.jpg?v=133" fetchpriority="high" />
-  <link rel="preload" as="image" href="world_props_3d_atlas.png?v=133" fetchpriority="high" />
-  <link rel="stylesheet" href="styles.css?v=133" />
+  <link rel="preload" as="image" href="loading_bg.jpg?v=134" fetchpriority="high" />
+  <link rel="preload" as="image" href="world_props_3d_atlas.png?v=134" fetchpriority="high" />
+  <link rel="stylesheet" href="styles.css?v=134" />
 </head>
 <body>
   <div id="app-wrapper">
@@ -103,7 +103,7 @@
               if (window.caches && typeof caches.keys === 'function') {
                 caches.keys().then(function (keys) {
                   keys.forEach(function (k) {
-                    if (k.indexOf('bus-rush-party-') === 0 && k !== 'bus-rush-party-v133') {
+                    if (k.indexOf('bus-rush-party-') === 0 && k !== 'bus-rush-party-v134') {
                       caches.delete(k).catch(function () {});
                     }
                   });
@@ -111,7 +111,7 @@
               }
             } catch (e) {}
             window.addEventListener('load', function () {
-              navigator.serviceWorker.register('sw.js?v=133', { scope: '/' }).then(function (reg) {
+              navigator.serviceWorker.register('sw.js?v=134', { scope: '/' }).then(function (reg) {
                 if (navigator.onLine !== false && reg && typeof reg.update === 'function') {
                   reg.update().catch(function () {});
                 }
@@ -228,7 +228,7 @@
                     if (window.caches && typeof caches.keys === 'function') {
                       caches.keys().then(function (keys) {
                         keys.forEach(function (k) {
-                          if (k !== 'bus-rush-party-v133') caches.delete(k).catch(function () {});
+                          if (k !== 'bus-rush-party-v134') caches.delete(k).catch(function () {});
                         });
                       }).catch(function () {});
                     }
@@ -237,8 +237,8 @@
                         regs.forEach(function (r) { if (r && r.update) r.update().catch(function () {}); });
                       }).catch(function () {});
                     }
-                    fetch('game.js?v=133', { cache: 'reload' }).catch(function () {});
-                    fetch('styles.css?v=133', { cache: 'reload' }).catch(function () {});
+                    fetch('game.js?v=134', { cache: 'reload' }).catch(function () {});
+                    fetch('styles.css?v=134', { cache: 'reload' }).catch(function () {});
                   } catch (e) {}
 
                   var startMs = Date.now();
@@ -257,7 +257,7 @@
                         sessionStorage.setItem('BFP_APK_SESSION_V2', '127');
                       } catch (e) {}
                       setTimeout(function () {
-                        window.location.replace('/?appv=2&_v=bus-rush-party-v133');
+                        window.location.replace('/?appv=2&_v=bus-rush-party-v134');
                       }, 180);
                     }
                   };
@@ -338,7 +338,7 @@
       <!-- =================================================================
            SPLASH 2: BUS FEVER PARTY 60-FPS LIVE 3D ANIMATED LOADING SCREEN
            ================================================================= -->
-      <div id="splash-loading" style="background-image:url('loading_bg.jpg?v=133');">
+      <div id="splash-loading" style="background-image:url('loading_bg.jpg?v=134');">
         <!-- Full-Screen 1152x2048 Retina 60-FPS Live 3D Loading Scene Canvas (+ GLB 3D Models) -->
         <canvas id="loading-live-canvas" class="loading-live-canvas" width="1152" height="2048"></canvas>
 
@@ -956,7 +956,7 @@
               </button>
             </div>
 
-            <div class="comp-setting-row">
+            <div class="comp-setting-row" id="pause-vibe-row">
               <div class="csr-left">
                 <span class="csr-icon">📳</span>
                 <span class="csr-label">Vibration</span>
@@ -969,11 +969,11 @@
           </div>
 
           <!-- Legal & Account Deletion Controls (Google Play & Teals Compliance) -->
-          <div style="display:flex; gap:8px; justify-content:space-between; margin-top:10px; padding:0 4px;">
+          <div id="pause-legal-row" style="display:flex; gap:8px; justify-content:space-between; margin-top:10px; padding:0 4px;">
             <a href="privacy.html" target="_blank" rel="noopener" style="flex:1; text-align:center; background:#1e293b; color:#93c5fd; border:1.5px solid #475569; border-radius:10px; padding:7px 8px; font-size:11.5px; font-weight:800; text-decoration:none;">📜 Privacy Policy</a>
             <button type="button" id="btn-settings-delete-account" style="flex:1; background:#7f1d1d; color:#fecaca; border:1.5px solid #ef4444; border-radius:10px; padding:7px 8px; font-size:11.5px; font-weight:800; cursor:pointer;">🗑️ Delete Account</button>
           </div>
-          <div style="text-align:center; font-size:10.5px; color:#64748b; font-weight:700; margin-top:6px;">
+          <div id="pause-support-row" style="text-align:center; font-size:10.5px; color:#64748b; font-weight:700; margin-top:6px;">
             Teals Support: <a href="mailto:careers@teals.co" style="color:#60a5fa; text-decoration:none;">careers@teals.co</a>
           </div>
 
@@ -1447,10 +1447,10 @@
   </div>
 
   <!-- Preload Pixar-3D Isometric World Props Atlas -->
-  <img id="bfp-world-props-img" src="world_props_3d_atlas.png?v=133" decoding="async" alt="" style="display:none;" />
+  <img id="bfp-world-props-img" src="world_props_3d_atlas.png?v=134" decoding="async" alt="" style="display:none;" />
   <!-- Local Bundled Three.js (deferred so Portal 1-tap download responds in 0ms!) -->
   <script defer src="three.min.js"></script>
   <!-- Main Bus Rush Party 3D Engine -->
-  <script defer src="game.js?v=133"></script>
+  <script defer src="game.js?v=134"></script>
 </body>
 </html>

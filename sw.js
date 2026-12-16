@@ -1,4 +1,4 @@
-﻿const CACHE_NAME = 'bus-rush-party-v133';
+﻿const CACHE_NAME = 'bus-rush-party-v134';
 
 const CORE_SHELL_ASSETS = [
   '/',
@@ -8,6 +8,7 @@ const CORE_SHELL_ASSETS = [
   '/styles.css',
   '/three.min.js',
   '/game.js',
+  '/bgm_sunny_plaza.mp3',
   '/manifest.json',
   '/icon_192.png',
   '/loading_bg.jpg'
